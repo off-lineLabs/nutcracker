@@ -50,6 +50,7 @@ import com.offlinelabs.nutcracker.data.model.MealCategory
 import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
+import kotlinx.coroutines.flow.first
 import com.offlinelabs.nutcracker.data.model.Recipe
 import com.offlinelabs.nutcracker.data.model.Routine
 import com.offlinelabs.nutcracker.data.model.RoutineExercise
@@ -93,7 +94,9 @@ internal class DashboardSavedState(
     val exerciseGrouping: MutableState<ExerciseGrouping>,
     val showMealCategories: MutableState<Boolean>,
     val showRoutines: MutableState<Boolean>,
-    val editingRoutineId: MutableState<Long?>
+    val editingRoutineId: MutableState<Long?>,
+    val showAddPillDialog: MutableState<Boolean>,
+    val editingPillId: MutableState<Long?>
 )
 
 /**
@@ -183,9 +186,11 @@ internal class DashboardState(
     var showCalendarDialog by mutableStateOf(false)
     var showEditMealDialog by mutableStateOf<DailyNutritionEntry?>(null)
     var showEditExerciseDialog by mutableStateOf<DailyExerciseEntry?>(null)
-    var showEditPillDialog by mutableStateOf<Pill?>(null)
+    // Supplement dialogs: saveable; the edited pill is re-resolved from [pills] by id
+    var editingPillId by saved.editingPillId
+    val editingPill: Pill? get() = editingPillId?.let { id -> pills.firstOrNull { it.id == id } }
     var pendingDelete by mutableStateOf<PendingDelete?>(null)
-    var showAddPillDialog by mutableStateOf(false)
+    var showAddPillDialog by saved.showAddPillDialog
     var showMealCategories by saved.showMealCategories
     // Routines dialogs: the list, and the editor (NEW_ROUTINE_ID = creating one)
     var showRoutines by saved.showRoutines
@@ -364,6 +369,47 @@ internal class DashboardState(
         }
     }
 
+    // ----- Supplements: every save and delete goes through these two (a hook for reminders) -----
+
+    /** Inserts a new supplement (id 0) or updates an existing one, then shows a snackbar. */
+    fun savePill(pill: Pill) {
+        val isNew = pill.id == 0L
+        coroutineScope.launch {
+            try {
+                if (isNew) foodLogRepository.insertPill(pill) else foodLogRepository.updatePill(pill)
+                snackbarHostState.showSnackbar(
+                    message = context.getString(if (isNew) R.string.pill_added_success else R.string.pill_updated_success)
+                )
+            } catch (e: Exception) {
+                AppLogger.exception("DashboardScreen", "Failed to save pill", e, mapOf("pillId" to pill.id.toString()))
+                snackbarHostState.showSnackbar(
+                    message = context.getString(
+                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason,
+                        e.message.orEmpty()
+                    )
+                )
+            }
+        }
+    }
+
+    /** Deletes a supplement together with its check-ins, then shows a snackbar. */
+    fun deletePill(pill: Pill) {
+        coroutineScope.launch {
+            try {
+                foodLogRepository.getPillCheckInsByPillId(pill.id).first().forEach { checkIn ->
+                    foodLogRepository.deletePillCheckIn(checkIn)
+                }
+                foodLogRepository.deletePill(pill)
+                snackbarHostState.showSnackbar(message = context.getString(R.string.pill_deleted_success))
+            } catch (e: Exception) {
+                AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))
+                snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.failed_to_delete_pill_with_reason, e.message.orEmpty())
+                )
+            }
+        }
+    }
+
     // ----- Home toggles -----
     fun togglePill(pillId: Long) {
         coroutineScope.launch {
@@ -516,7 +562,9 @@ internal fun rememberDashboardState(
         exerciseGrouping = rememberSaveable { mutableStateOf(settingsManager?.exerciseListGrouping ?: ExerciseGrouping.GYM) },
         showMealCategories = rememberSaveable { mutableStateOf(false) },
         showRoutines = rememberSaveable { mutableStateOf(false) },
-        editingRoutineId = rememberSaveable { mutableStateOf<Long?>(null) }
+        editingRoutineId = rememberSaveable { mutableStateOf<Long?>(null) },
+        showAddPillDialog = rememberSaveable { mutableStateOf(false) },
+        editingPillId = rememberSaveable { mutableStateOf<Long?>(null) }
     )
     return remember {
         DashboardState(

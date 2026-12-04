@@ -1,15 +1,37 @@
 package com.offlinelabs.nutcracker.ui.components
 
+import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -18,9 +40,20 @@ import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
-import com.offlinelabs.nutcracker.ui.theme.*
+import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
+import com.offlinelabs.nutcracker.ui.components.supplements.SupplementIcons
+import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import java.time.format.DateTimeFormatter
 
+private val TileShape = RoundedCornerShape(16.dp)
+private val TileMinHeight = 92.dp
+
+/**
+ * A supplement tile: icon, full name (up to two lines), and the taken time or the reminder time.
+ * Tap toggles taken, long press edits. Taken tiles are filled with the accent color.
+ * The caller gives it the width and height ([androidx.compose.foundation.layout.RowScope.weight] and
+ * `fillMaxHeight`), so tiles in a row are equally tall.
+ */
 @Composable
 fun PillTracker(
     pill: Pill,
@@ -29,63 +62,130 @@ fun PillTracker(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isPillTaken = pillCheckIn != null
-    
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val colors = FormDefaults.colors()
+    val taken = pillCheckIn != null
+    val context = LocalContext.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+    val contentColor = if (taken) colors.onAccent else colors.content
+    val secondaryColor = if (taken) colors.onAccent else colors.contentSecondary
+    val toggleLabel = stringResource(R.string.supplement_tile_toggle_action)
+    val editLabel = stringResource(R.string.supplement_tile_edit_action)
+    val takenText = stringResource(R.string.supplement_taken)
+    val reminderText = pill.reminderMinutes?.let { SupplementLogic.formatMinutes(it, is24Hour) }
+    val reminderDescription = reminderText?.let { stringResource(R.string.supplement_reminder_at, it) }
+    val icon = SupplementIcons.forKey(pill.iconKey)
+
+    Surface(
         modifier = modifier
+            .heightIn(min = TileMinHeight)
+            .semantics(mergeDescendants = true) {
+                if (taken) stateDescription = takenText
+            },
+        shape = TileShape,
+        color = if (taken) colors.accent else colors.section,
+        contentColor = contentColor,
+        border = if (taken) null else BorderStroke(1.dp, colors.fieldBorder)
     ) {
-        // Pill name above icon (small font)
-        Text(
-            text = pill.name,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = appTextSecondaryColor(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .widthIn(max = 60.dp)
-                .padding(bottom = 4.dp)
-        )
-        
-        // Pill icon button with glow effect when taken
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .glowEffect(
-                    isGlowing = isPillTaken,
-                    glowColor = pillTakenColor()
-                )
                 .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = toggleLabel,
                     onClick = onPillToggle,
+                    onLongClickLabel = editLabel,
                     onLongClick = onLongPress
-                ),
+                )
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+        ) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon.imageVector,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.size(4.dp))
+                Text(
+                    text = pill.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = contentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                if (pillCheckIn != null) {
+                    Spacer(Modifier.size(2.dp))
+                    Text(
+                        text = pillCheckIn.timestamp.format(DateTimeFormatter.ofPattern("HH:mm")),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = secondaryColor
+                    )
+                } else if (reminderText != null) {
+                    Spacer(Modifier.size(2.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.semantics { contentDescription = reminderDescription.orEmpty() }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Alarm,
+                            contentDescription = null,
+                            tint = secondaryColor,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = reminderText,
+                            fontSize = 12.sp,
+                            color = secondaryColor,
+                            modifier = Modifier.clearAndSetSemantics { }
+                        )
+                    }
+                }
+            }
+            if (taken) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/** The last tile of the grid: adds a supplement. Same look as an untaken tile. */
+@Composable
+fun AddPillTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = FormDefaults.colors()
+    Surface(
+        modifier = modifier.heightIn(min = TileMinHeight),
+        shape = TileShape,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = colors.contentSecondary,
+        border = BorderStroke(1.dp, colors.fieldBorder)
+    ) {
+        Box(
+            modifier = Modifier.combinedClickable(
+                role = Role.Button,
+                onClick = onClick
+            ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_pill_24),
-                contentDescription = stringResource(R.string.pill_content_description),
-                tint = if (isPillTaken) pillTakenColor() else pillNotTakenColor(),
-                modifier = Modifier.size(24.dp)
+                imageVector = Icons.Filled.Add,
+                contentDescription = stringResource(R.string.add_pill),
+                tint = colors.contentSecondary,
+                modifier = Modifier.size(30.dp)
             )
-        }
-        
-        // Always reserve space for timestamp to prevent layout shift
-        Box(
-            modifier = Modifier.height(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            // Show timestamp when pill is taken
-            if (pillCheckIn != null) {
-                Text(
-                    text = pillCheckIn.timestamp.format(DateTimeFormatter.ofPattern("HH:mm")),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = pillTakenColor()
-                )
-            }
         }
     }
 }

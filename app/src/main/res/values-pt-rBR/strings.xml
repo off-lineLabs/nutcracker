@@ -51,6 +51,27 @@
     <string name="add_pill">Adicionar suplemento</string>
     <string name="pill_name">Nome do suplemento</string>
     <string name="pill_name_placeholder">Digite o nome do suplemento</string>
+    <string name="supplement_choose_icon">Escolha um ícone</string>
+    <string name="supplement_daily_reminder">Lembrete diário</string>
+    <string name="supplement_reminder_time">Horário do lembrete</string>
+    <string name="supplement_reminder_at">Lembrete às %1$s</string>
+    <string name="supplement_taken">Tomado</string>
+    <string name="supplement_tile_toggle_action">Marcar como tomado ou não tomado</string>
+    <string name="supplement_tile_edit_action">Editar suplemento</string>
+    <string name="supplement_icon_pill">Comprimido</string>
+    <string name="supplement_icon_liquid">Líquido ou seringa</string>
+    <string name="supplement_icon_sun">Sol (vitamina D)</string>
+    <string name="supplement_icon_drop">Gota (óleo ou gotas)</string>
+    <string name="supplement_icon_fish">Peixe (ômega-3)</string>
+    <string name="supplement_icon_strength">Halter (proteína ou creatina)</string>
+    <string name="supplement_icon_blood">Gota de sangue (ferro)</string>
+    <string name="supplement_icon_herbal">Ervas</string>
+    <string name="supplement_icon_sleep">Lua (sono)</string>
+    <string name="supplement_icon_brain">Cérebro</string>
+    <string name="supplement_icon_heart">Coração</string>
+    <string name="supplement_icon_drink">Bebida ou pó</string>
+    <string name="supplement_icon_science">Frasco</string>
+    <string name="supplement_icon_leaf">Folha</string>
     <string name="confirm_delete_pill_message">Tem certeza de que deseja excluir este suplemento? Todos os registros de registro serão removidos.</string>
     <string name="confirm_delete_pill_title">Excluir suplemento?</string>
     <string name="confirm_delete_meal_title">Excluir alimento?</string>
@@ -446,7 +467,7 @@
     <string name="tutorial_edit_goals_description">Você pode (e deve) editar suas metas diárias de acordo com suas necessidades. Toque neste ícone para personalizar seus objetivos de calorias e nutrientes.</string>
     
     <string name="tutorial_supplement_pill_title">Rastrear Suplementos</string>
-    <string name="tutorial_supplement_pill_description">Acompanhe sua ingestão diária de suplementos. Você pode clicar para marcar/desmarcar como tomado ou pressionar para renomear. É possível adicionar até 5 suplementos.</string>
+    <string name="tutorial_supplement_pill_description">Acompanhe sua ingestão diária de suplementos. Toque para marcar como tomado, ou pressione e segure para editar o nome, o ícone e o lembrete diário.</string>
 
     <string name="tutorial_check_in_history_title">Histórico de registros recentes</string>
     <string name="tutorial_check_in_history_description">Aqui você pode ver as refeições e exercícios que registrou hoje. Role para ver todas as entradas e toque em qualquer item para editá-lo.</string>

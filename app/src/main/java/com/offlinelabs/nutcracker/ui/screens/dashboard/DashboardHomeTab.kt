@@ -145,8 +145,8 @@ internal fun DashboardState.HomeTab() {
                     pills = pills,
                     pillCheckIns = pillCheckInsMap,
                     onPillToggle = { togglePill(it) },
-                    onPillLongPress = { pill -> showEditPillDialog = pill },
-                    onAddPill = { if (pills.size < 5) showAddPillDialog = true }
+                    onPillLongPress = { pill -> editingPillId = pill.id },
+                    onAddPill = { showAddPillDialog = true }
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))

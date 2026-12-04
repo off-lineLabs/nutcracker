@@ -40,6 +40,7 @@ import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.ui.components.dialogs.SetGoalDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.UnifiedCheckInDialog
 import com.offlinelabs.nutcracker.ui.components.form.ConfirmDeleteDialog
+import com.offlinelabs.nutcracker.ui.components.supplements.SupplementDialog
 import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
 import com.offlinelabs.nutcracker.ui.theme.appTextInverseColor
 import com.offlinelabs.nutcracker.ui.theme.appTextPrimaryColor
@@ -59,7 +60,7 @@ import kotlinx.coroutines.launch
 internal fun DashboardState.HomeDialogs() {
     if (showSetGoalDialog) SetGoalDialogHost()
     if (showCalendarDialog) CalendarDialogHost()
-    showEditPillDialog?.let { EditPillDialogHost(it) }
+    editingPill?.let { EditPillDialogHost(it) }
     if (showAddPillDialog) AddPillDialogHost()
     showEditMealDialog?.let { EditMealCheckInDialogHost(it) }
     showEditExerciseDialog?.let { EditExerciseLogDialogHost(it) }
@@ -157,147 +158,35 @@ private fun DashboardState.CalendarDialogHost() {
 
 @Composable
 private fun DashboardState.EditPillDialogHost(pill: Pill) {
-    var pillName by remember { mutableStateOf(pill.name) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    val dialogTextFieldColors = dialogOutlinedTextFieldColorsMaxContrast()
-
-    if (showDeleteConfirm) {
-        ConfirmDeleteDialog(
-            title = stringResource(R.string.confirm_delete_pill_title),
-            message = stringResource(R.string.confirm_delete_pill_message),
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                coroutineScope.launch {
-                    try {
-                        // The pill's check-ins first, then the pill
-                        foodLogRepository.getPillCheckInsByPillId(pill.id).first().forEach { checkIn ->
-                            foodLogRepository.deletePillCheckIn(checkIn)
-                        }
-                        foodLogRepository.deletePill(pill)
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.pill_deleted_success))
-                    } catch (e: Exception) {
-                        AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))
-                        snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.failed_to_delete_pill_with_reason, e.message.orEmpty())
-                        )
-                    }
-                }
-                showDeleteConfirm = false
-                showEditPillDialog = null
+    SupplementDialog(
+        initial = pill,
+        title = stringResource(R.string.edit_pill),
+        onDismiss = { editingPillId = null },
+        onSave = { updated ->
+            savePill(updated)
+            editingPillId = null
+        },
+        // The default pill (id 1) can't be deleted
+        onDelete = if (pill.id != 1L) {
+            {
+                deletePill(pill)
+                editingPillId = null
             }
-        )
-    } else {
-        AlertDialog(
-            onDismissRequest = { showEditPillDialog = null },
-            title = { Text(stringResource(R.string.edit_pill)) },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = pillName,
-                        onValueChange = { pillName = it },
-                        label = { Text(stringResource(R.string.pill_name)) },
-                        placeholder = { Text(stringResource(R.string.pill_name_placeholder)) },
-                        colors = dialogTextFieldColors,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (pillName.isNotBlank()) {
-                            coroutineScope.launch {
-                                try {
-                                    foodLogRepository.updatePill(pill.copy(name = pillName.trim()))
-                                    snackbarHostState.showSnackbar(message = context.getString(R.string.pill_updated_success))
-                                } catch (e: Exception) {
-                                    AppLogger.exception("DashboardScreen", "Failed to update pill", e, mapOf("pillId" to pill.id.toString()))
-                                    snackbarHostState.showSnackbar(
-                                        message = context.getString(R.string.failed_to_update_pill_with_reason, e.message.orEmpty())
-                                    )
-                                }
-                            }
-                            showEditPillDialog = null
-                        }
-                    },
-                    enabled = pillName.isNotBlank() && pillName.trim() != pill.name
-                ) {
-                    Text(stringResource(R.string.save))
-                }
-            },
-            dismissButton = {
-                Row {
-                    // The default pill (id 1) can't be deleted
-                    if (pill.id != 1L) {
-                        TextButton(
-                            onClick = { showDeleteConfirm = true },
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text(stringResource(R.string.delete))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    TextButton(onClick = { showEditPillDialog = null }) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                        )
-                    }
-                }
-            }
-        )
-    }
+        } else {
+            null
+        }
+    )
 }
 
 @Composable
 private fun DashboardState.AddPillDialogHost() {
-    var pillName by remember { mutableStateOf("") }
-    val dialogTextFieldColors = dialogOutlinedTextFieldColorsMaxContrast()
-    AlertDialog(
-        onDismissRequest = { showAddPillDialog = false },
-        title = { Text(stringResource(R.string.add_pill)) },
-        text = {
-            OutlinedTextField(
-                value = pillName,
-                onValueChange = { pillName = it },
-                label = { Text(stringResource(R.string.pill_name)) },
-                placeholder = { Text(stringResource(R.string.pill_name_placeholder)) },
-                colors = dialogTextFieldColors,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (pillName.isNotBlank() && pills.size < 5) {
-                        coroutineScope.launch {
-                            try {
-                                foodLogRepository.insertPill(Pill(name = pillName.trim()))
-                                snackbarHostState.showSnackbar(message = context.getString(R.string.pill_added_success))
-                            } catch (e: Exception) {
-                                AppLogger.exception("DashboardScreen", "Failed to add pill", e)
-                                snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.failed_to_add_pill_with_reason, e.message.orEmpty())
-                                )
-                            }
-                        }
-                        showAddPillDialog = false
-                    }
-                },
-                enabled = pillName.isNotBlank() && pills.size < 5
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { showAddPillDialog = false }) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                )
-            }
+    SupplementDialog(
+        initial = null,
+        title = stringResource(R.string.add_pill),
+        onDismiss = { showAddPillDialog = false },
+        onSave = { pill ->
+            savePill(pill)
+            showAddPillDialog = false
         }
     )
 }

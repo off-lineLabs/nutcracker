@@ -441,8 +441,16 @@ object ImportValidators {
         )
     }
     
+    /** Reminder minute of day from a backup cell: 0..1439, anything else (blank, text, out of range) is null. */
+    fun parseReminderMinutes(value: String?): Int? =
+        value?.trim()?.toIntOrNull()?.takeIf { it in 0..1439 }
+
+    /** Icon key from a backup cell: blank is null; unknown keys are kept and show the default icon. */
+    fun parseIconKey(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
+
     /**
-     * Validate pill data from TSV row
+     * Validate pill data from TSV row. The `iconKey` and `reminderMinutes` columns are optional
+     * (older backups only have `id` and `name`), so they are never required here.
      */
     fun validatePillData(row: CsvRow): ValidationResult {
         val errors = mutableListOf<ImportError>()
