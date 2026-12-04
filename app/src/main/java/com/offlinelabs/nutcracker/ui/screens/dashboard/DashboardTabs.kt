@@ -300,6 +300,8 @@ private fun DashboardState.setMealGroupTotal(logs: GroupDayLogs, totalMultiplier
     coroutineScope.launch {
         try {
             foodLogRepository.applyCheckInUpdate(plan)
+            // Replace a showing "Logged · View" so the Undo lands under the finger right away
+            snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
                 message = context.getString(R.string.food_log_updated),
                 actionLabel = context.getString(R.string.undo),
@@ -322,6 +324,7 @@ private fun DashboardState.removeMealCheckIn(checkIn: MealCheckIn) {
             AppLogger.exception("DashboardScreen", "Food log removal failed", e)
             return@launch
         }
+        snackbarHostState.currentSnackbarData?.dismiss()
         val result = snackbarHostState.showSnackbar(
             message = context.getString(R.string.food_log_removed),
             actionLabel = context.getString(R.string.undo),
@@ -350,6 +353,7 @@ internal fun DashboardState.hideMeal(meal: Meal, onHidden: () -> Unit = {}) {
             return@launch
         }
         onHidden()
+        snackbarHostState.currentSnackbarData?.dismiss()
         val result = snackbarHostState.showSnackbar(
             message = context.getString(R.string.food_hidden),
             actionLabel = context.getString(R.string.undo),
