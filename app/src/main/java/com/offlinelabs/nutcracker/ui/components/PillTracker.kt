@@ -45,8 +45,9 @@ import com.offlinelabs.nutcracker.ui.components.supplements.SupplementIcons
 import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import java.time.format.DateTimeFormatter
 
-private val TileShape = RoundedCornerShape(16.dp)
-private val TileMinHeight = 92.dp
+private val TileShape = RoundedCornerShape(12.dp)
+private val TileMinHeight = 60.dp
+private val TileIconSize = 22.dp
 
 /**
  * A supplement tile: icon, full name (up to two lines), and the taken time or the reminder time.
@@ -95,7 +96,7 @@ fun PillTracker(
                     onLongClickLabel = editLabel,
                     onLongClick = onLongPress
                 )
-                .padding(horizontal = 8.dp, vertical = 10.dp)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -106,12 +107,12 @@ fun PillTracker(
                     imageVector = icon.imageVector,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(TileIconSize)
                 )
-                Spacer(Modifier.size(4.dp))
+                Spacer(Modifier.size(2.dp))
                 Text(
                     text = pill.name,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = contentColor,
                     maxLines = 2,
@@ -119,15 +120,13 @@ fun PillTracker(
                     textAlign = TextAlign.Center
                 )
                 if (pillCheckIn != null) {
-                    Spacer(Modifier.size(2.dp))
                     Text(
                         text = pillCheckIn.timestamp.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = secondaryColor
                     )
                 } else if (reminderText != null) {
-                    Spacer(Modifier.size(2.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.semantics { contentDescription = reminderDescription.orEmpty() }
@@ -136,12 +135,12 @@ fun PillTracker(
                             imageVector = Icons.Filled.Alarm,
                             contentDescription = null,
                             tint = secondaryColor,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(11.dp)
                         )
                         Spacer(Modifier.width(3.dp))
                         Text(
                             text = reminderText,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = secondaryColor,
                             modifier = Modifier.clearAndSetSemantics { }
                         )
@@ -155,7 +154,7 @@ fun PillTracker(
                     tint = contentColor,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(16.dp)
+                        .size(14.dp)
                 )
             }
         }
@@ -184,7 +183,7 @@ fun AddPillTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 imageVector = Icons.Filled.Add,
                 contentDescription = stringResource(R.string.add_pill),
                 tint = colors.contentSecondary,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(TileIconSize)
             )
         }
     }

@@ -14,10 +14,11 @@ class SupplementLogicTest {
     fun columnCount_isAtLeastTwo_andGrowsWithWidth() {
         assertEquals(2, SupplementLogic.columnCount(0f))
         assertEquals(2, SupplementLogic.columnCount(200f))
-        assertEquals(3, SupplementLogic.columnCount(340f))
-        assertEquals(3, SupplementLogic.columnCount(415f))
-        assertEquals(4, SupplementLogic.columnCount(416f))
-        assertEquals(6, SupplementLogic.columnCount(700f))
+        assertEquals(2, SupplementLogic.columnCount(251f))
+        assertEquals(3, SupplementLogic.columnCount(252f))
+        assertEquals(3, SupplementLogic.columnCount(335f))
+        assertEquals(4, SupplementLogic.columnCount(336f))
+        assertEquals(8, SupplementLogic.columnCount(700f))
     }
 
     @Test

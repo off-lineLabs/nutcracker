@@ -10,7 +10,7 @@ object SupplementLogic {
     const val DEFAULT_REMINDER_MINUTES = 8 * 60
 
     /** Minimum tile width including spacing; the column count is derived from it. */
-    const val TILE_MIN_WIDTH_DP = 104f
+    const val TILE_MIN_WIDTH_DP = 84f
 
     const val MINUTES_PER_DAY = 24 * 60
 
