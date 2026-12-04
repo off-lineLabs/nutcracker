@@ -46,8 +46,8 @@ import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import java.time.format.DateTimeFormatter
 
 private val TileShape = RoundedCornerShape(12.dp)
-private val TileMinHeight = 60.dp
-private val TileIconSize = 22.dp
+private val TileMinHeight = 56.dp
+private val TileIconSize = 20.dp
 
 /**
  * A supplement tile: icon, full name (up to two lines), and the taken time or the reminder time.
@@ -96,7 +96,7 @@ fun PillTracker(
                     onLongClickLabel = editLabel,
                     onLongClick = onLongPress
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -112,7 +112,7 @@ fun PillTracker(
                 Spacer(Modifier.size(2.dp))
                 Text(
                     text = pill.name,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     color = contentColor,
                     maxLines = 2,
@@ -122,7 +122,7 @@ fun PillTracker(
                 if (pillCheckIn != null) {
                     Text(
                         text = pillCheckIn.timestamp.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = secondaryColor
                     )
@@ -135,12 +135,12 @@ fun PillTracker(
                             imageVector = Icons.Filled.Alarm,
                             contentDescription = null,
                             tint = secondaryColor,
-                            modifier = Modifier.size(11.dp)
+                            modifier = Modifier.size(10.dp)
                         )
-                        Spacer(Modifier.width(3.dp))
+                        Spacer(Modifier.width(2.dp))
                         Text(
                             text = reminderText,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             color = secondaryColor,
                             modifier = Modifier.clearAndSetSemantics { }
                         )
