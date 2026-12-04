@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-04
+
+### Added
+- Supplement icons: pick one from a preset (pill, vitamin D, omega-3, protein, iron, herbal, sleep and more) for each supplement
+- Supplement reminders: set a daily time for a supplement and get a notification around then, with a "Mark as taken" button. It is skipped when you've already taken it that day, and reminders come back after a restart
+- Meal types when adding a food from the barcode scan or the food database search, as in the manual form; a check-in made there is logged under the chosen meal type
+- An eye button next to the Food tab's sort and group bar shows your hidden foods, struck through, so you can restore them and log them again
+
+### Changed
+- The Food tab rows no longer have a check-in box: tap the amount to open its wheel and Log it. A logged food's row is highlighted and its amount box turns solid with the amount logged that day; tap it again to Update the amount (e.g. 200 ml of milk becomes 400 ml), Log again as a separate entry, or Remove the last entry. A count shows when you logged it more than once
+- The amount wheel starts from what you last logged under the same meal type, so Breakfast and Snack keep their own usual portions
+- Supplements show as tiles with their full name, icon and taken or reminder time, and there is no longer a limit of 5
+- Deleting a food from the Food tab now hides it (with Undo) and keeps its picture, so it can be restored later
+- The day at the top returns to today when you come back to the app after 30 minutes or on a new day; quick app switches keep the day you were browsing
+
 ## [2.0.0] - 2026-11-24
 
 ### Added
