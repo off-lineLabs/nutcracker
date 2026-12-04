@@ -57,7 +57,7 @@
     <string name="supplement_choose_icon">Elige un icono</string>
     <string name="supplement_daily_reminder">Recordatorio diario</string>
     <string name="supplement_reminder_time">Hora del recordatorio</string>
-    <string name="supplement_notifications_off">Las notificaciones est├ín desactivadas para esta app, as├¡ que los recordatorios no se mostrar├ín.</string>
+    <string name="supplement_notifications_off">Las notificaciones están desactivadas para esta app, así que los recordatorios no se mostrarán.</string>
     <string name="supplement_open_notification_settings">Ajustes de notificaciones</string>
     <string name="notification_channel_supplements">Recordatorios de suplementos</string>
     <string name="notification_channel_supplements_description">Recordatorios diarios para tomar tus suplementos</string>
@@ -813,9 +813,9 @@
     <string name="set_remove">Quitar la serie %1$d de %2$s</string>
     <string name="faq_section_general">General</string>
     <string name="faq_quick_food_q">¿Cómo registro una comida rápidamente?</string>
-    <string name="faq_quick_food_a">En la pestaña Comida, cada alimento tiene una casilla de ración y una casilla de registro. Ajusta la ración (empieza en la cantidad que registraste la última vez y muestra sus calorías) y marca la casilla: el alimento se registra en el día que se muestra arriba. Desmárcala para quitar el registro de ese día; Deshacer lo recupera.</string>
+    <string name="faq_quick_food_a">En la pestaña Comida, toca la cantidad de un alimento para abrir su rueda, elige la cantidad (empieza en lo que registraste la última vez en ese tipo de comida y muestra sus calorías) y toca Registrar: el alimento se registra en el día que se muestra arriba. La fila de un alimento registrado se resalta y su casilla de cantidad se rellena. Tócala de nuevo para Actualizar la cantidad, Registrar otra vez como un registro aparte o Quitar el último registro; Deshacer lo recupera.</string>
     <string name="faq_meal_types_q">¿Qué son los tipos de comida?</string>
-    <string name="faq_meal_types_a">Etiqueta los alimentos como Desayuno, Almuerzo, Cena, Merienda o tus propios tipos al añadirlos o editarlos, y agrupa la lista de Comida por tipo. Un alimento puede estar en varios tipos. Al marcarlo dentro de un tipo se recuerda: un plátano marcado en Desayuno sigue sin marcar en Merienda.</string>
+    <string name="faq_meal_types_a">Etiqueta los alimentos como Desayuno, Almuerzo, Cena, Merienda o tus propios tipos al añadirlos o editarlos, y agrupa la lista de Comida por tipo. Un alimento puede estar en varios tipos. Al registrarlo dentro de un tipo se recuerda: un plátano registrado en Desayuno no aparece como registrado en Merienda, y cada tipo empieza su rueda en la cantidad que registraste por última vez en él.</string>
     <string name="faq_food_swipe_q">¿Cómo edito o elimino un alimento de la lista?</string>
     <string name="faq_food_swipe_a">Desliza el alimento hacia la derecha para ver Editar y Eliminar (y el asa para arrastrar en tu orden personalizado). Deslizar hacia la izquierda cambia de página, como siempre.</string>
     <string name="faq_quick_exercise_q">¿Cómo registro un ejercicio rápidamente?</string>

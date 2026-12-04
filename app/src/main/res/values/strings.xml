@@ -885,9 +885,9 @@
     <string name="set_remove">Remove set %1$d of %2$s</string>
     <string name="faq_section_general">General</string>
     <string name="faq_quick_food_q">How do I check in a food quickly?</string>
-    <string name="faq_quick_food_a">In the Food tab, each food has a portion box and a check-in box. Set the portion (it starts at the amount you logged last time and shows its calories) and tick the box: the food is logged on the day shown at the top. Untick it to remove that day’s check-in; Undo brings it back.</string>
+    <string name="faq_quick_food_a">In the Food tab, tap a food’s amount to open its wheel, choose the amount (it starts at what you last logged under that meal type and shows its calories) and tap Log: the food is logged on the day shown at the top. A logged food’s row is highlighted and its amount box turns solid. Tap it again to Update the amount, Log again as a separate entry, or Remove the last entry; Undo brings it back.</string>
     <string name="faq_meal_types_q">What are meal types?</string>
-    <string name="faq_meal_types_a">Tag foods as Breakfast, Lunch, Dinner, Snack or your own types when adding or editing them, then group the Food list by meal type. A food can be in several types. Ticking a food under a meal type remembers it, so a banana ticked under Breakfast stays unticked under Snack.</string>
+    <string name="faq_meal_types_a">Tag foods as Breakfast, Lunch, Dinner, Snack or your own types when adding or editing them, then group the Food list by meal type. A food can be in several types. Logging a food under a meal type remembers it, so a banana logged under Breakfast isn’t shown as logged under Snack, and each meal type starts its wheel at the amount you last logged there.</string>
     <string name="faq_food_swipe_q">How do I edit or delete a food from the list?</string>
     <string name="faq_food_swipe_a">Swipe the food to the right to show Edit and Delete (and the drag handle in your own order). Swiping to the left changes the page, as usual.</string>
     <string name="faq_quick_exercise_q">How do I check in an exercise quickly?</string>
