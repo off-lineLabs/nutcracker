@@ -78,6 +78,28 @@ interface MealCheckInDao {
     """)
     fun getLastServings(): Flow<Map<@MapColumn(columnName = "mealId") Long, @MapColumn(columnName = "servingSize") Double>>
 
+    /**
+     * Serving multiplier of the most recent check-in of each (meal, meal type) pair, so a row's
+     * wheel can start from what was last logged under that meal type. [mealCategoryId] is null for
+     * check-ins without a meal type, hence `IS` (plain `=` never matches NULL).
+     */
+    @Query("""
+        SELECT c.mealId AS mealId, c.mealCategoryId AS mealCategoryId, c.servingSize AS servingSize FROM meal_check_ins c
+        WHERE c.id = (
+            SELECT id FROM meal_check_ins
+            WHERE mealId = c.mealId AND mealCategoryId IS c.mealCategoryId
+            ORDER BY checkInDateTime DESC, id DESC LIMIT 1
+        )
+    """)
+    fun getLastServingsByCategory(): Flow<List<LastServingRow>>
+
+    /** Writes [updated] and removes [deleted] in one transaction. */
+    @Transaction
+    suspend fun updateAndDelete(updated: MealCheckIn, deleted: List<MealCheckIn>) {
+        updateMealCheckIn(updated)
+        deleted.forEach { deleteMealCheckIn(it) }
+    }
+
     // Complex query to get daily calorie consumption with meal details
     @Transaction
     @Query("""
@@ -226,6 +248,13 @@ data class DailyNutritionEntry(
     val totalCalcium: Double?,
     val totalIron: Double?,
     val mealCategoryId: Long? = null // Meal type it was checked in under, if any
+)
+
+/** Last serving multiplier of one (meal, meal type) pair; [mealCategoryId] null = no meal type. */
+data class LastServingRow(
+    val mealId: Long,
+    val mealCategoryId: Long?,
+    val servingSize: Double
 )
 
 // Data class for daily nutrient totals

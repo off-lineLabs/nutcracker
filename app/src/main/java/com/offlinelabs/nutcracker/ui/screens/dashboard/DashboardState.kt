@@ -136,6 +136,7 @@ internal class DashboardState(
     var exerciseLastReps by mutableStateOf<Map<Long, Int>>(emptyMap())
     /** Serving multiplier of each food's last check-in (where its portion wheel starts). */
     var mealLastServings by mutableStateOf<Map<Long, Double>>(emptyMap())
+    var mealLastServingsByCategory by mutableStateOf<Map<Pair<Long, Long?>, Double>>(emptyMap())
     var refreshCheckIns by mutableIntStateOf(0)
     var dailyTotalsConsumed by mutableStateOf<DailyTotals?>(null)
     var foodCalories by mutableDoubleStateOf(0.0)
@@ -542,6 +543,7 @@ internal fun DashboardState.CollectDashboardData(
         launch { foodLogRepository.getMaxWeights().collectLatest { exerciseMaxWeights = it } }
         launch { foodLogRepository.getLastReps().collectLatest { exerciseLastReps = it } }
         launch { foodLogRepository.getLastServings().collectLatest { mealLastServings = it } }
+        launch { foodLogRepository.getLastServingsByCategory().collectLatest { mealLastServingsByCategory = it } }
         launch {
             foodLogRepository.getMealLastCheckIns().collectLatest { rows ->
                 mealLastCheckIns = rows.mapNotNull { r -> r.lastCheckIn?.let { r.id to it } }.toMap()

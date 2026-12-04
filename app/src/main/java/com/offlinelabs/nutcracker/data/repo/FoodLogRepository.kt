@@ -164,6 +164,10 @@ interface FoodLogRepository {
     suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>)
     /** Serving multiplier of each meal's most recent check-in; meals never checked in are absent. */
     fun getLastServings(): Flow<Map<Long, Double>>
+    /** Last serving multiplier per (meal id, meal type id or null). */
+    fun getLastServingsByCategory(): Flow<Map<Pair<Long, Long?>, Double>>
+    /** Saves the plan's updated check-in and deletes its removed ones, in one transaction. */
+    suspend fun applyCheckInUpdate(plan: com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan)
     fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>>
     fun getRecentExerciseLogs(limit: Int = 10): Flow<List<ExerciseLog>>
     fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?>
@@ -422,6 +426,12 @@ class OfflineFoodLogRepository(
         checkIns.forEach { mealCheckInDao.insertMealCheckIn(it) }
     }
     override fun getLastServings(): Flow<Map<Long, Double>> = mealCheckInDao.getLastServings()
+    override fun getLastServingsByCategory(): Flow<Map<Pair<Long, Long?>, Double>> =
+        mealCheckInDao.getLastServingsByCategory().map { rows ->
+            rows.associate { (it.mealId to it.mealCategoryId) to it.servingSize }
+        }
+    override suspend fun applyCheckInUpdate(plan: com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan) =
+        mealCheckInDao.updateAndDelete(plan.updated, plan.deleted)
     override fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>> = exerciseLogDao.getDailyExerciseSummary(date)
     override fun getRecentExerciseLogs(limit: Int): Flow<List<ExerciseLog>> = exerciseLogDao.getRecentLogs(limit)
     override fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?> = exerciseLogDao.getLastLogForExercise(exerciseId)
