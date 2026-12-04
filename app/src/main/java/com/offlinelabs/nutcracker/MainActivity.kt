@@ -9,7 +9,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.offlinelabs.nutcracker.data.SettingsManager
+import com.offlinelabs.nutcracker.ui.screens.dashboard.shouldResetToToday
+import java.time.ZoneId
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DashboardScreen
 import com.offlinelabs.nutcracker.ui.screens.settings.SettingsScreen
 import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsScreen
@@ -60,6 +65,27 @@ fun AppNavigation(settingsManager: SettingsManager) {
     var dashboardPage by rememberSaveable { mutableIntStateOf(DASHBOARD_PAGE_HOME) }
     var dashboardEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var analyticsSection by rememberSaveable { mutableStateOf(AnalyticsSection.NUTRITION) }
+    // When the app was last backgrounded; after 30+ min or a new day the dashboard returns to today
+    var leftAtMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    var resetToTodaySignal by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> leftAtMillis = System.currentTimeMillis()
+                Lifecycle.Event.ON_START -> {
+                    if (shouldResetToToday(leftAtMillis, System.currentTimeMillis(), ZoneId.systemDefault())) {
+                        dashboardEpochDay = null
+                        resetToTodaySignal++
+                    }
+                    leftAtMillis = null
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     
     // Check if user has agreed to terms - use state to track changes
     var hasAgreedToTerms by remember { mutableStateOf(settingsManager.hasAgreedToTerms()) }
@@ -93,6 +119,7 @@ fun AppNavigation(settingsManager: SettingsManager) {
             initialDate = dashboardEpochDay?.let { java.time.LocalDate.ofEpochDay(it) },
             onPageChanged = { dashboardPage = it },
             onDateChanged = { dashboardEpochDay = it.toEpochDay() },
+            resetToTodaySignal = resetToTodaySignal,
             onNavigateToHelp = { currentScreen = "help" },
             isDarkTheme = settingsManager.isDarkTheme(LocalContext.current),
             settingsManager = settingsManager,
