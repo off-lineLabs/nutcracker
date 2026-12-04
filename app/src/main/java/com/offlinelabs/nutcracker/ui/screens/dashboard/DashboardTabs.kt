@@ -2,6 +2,15 @@ package com.offlinelabs.nutcracker.ui.screens.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -47,6 +56,8 @@ import kotlinx.coroutines.launch
 /** The Food tab: the food list with search, scan, recipes, order and grouping. */
 @Composable
 internal fun DashboardState.FoodTab() {
+    // Session-level (not persisted): the eye toggle lists the hidden foods for restoring
+    var showHidden by rememberSaveable { mutableStateOf(false) }
     MealPickerContent(
         meals = meals,
         onAddMeal = { showAddMealDialog = true },
@@ -60,17 +71,32 @@ internal fun DashboardState.FoodTab() {
         canReorder = { mealSort == ListSort.CUSTOM },
         onReorder = { key, ids -> saveMealOrder(key, ids) },
         arrangementBar = {
-            ListArrangementBar(
-                sort = mealSort,
-                descending = mealDescending,
-                onSortChange = { changeMealSort(it) },
-                onDescendingChange = { changeMealDescending(it) },
-                grouping = mealGrouping,
-                groupings = MealGrouping.entries,
-                groupingLabel = { mealGroupingLabel(it) },
-                onGroupingChange = { changeMealGrouping(it) }
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ListArrangementBar(
+                    sort = mealSort,
+                    descending = mealDescending,
+                    onSortChange = { changeMealSort(it) },
+                    onDescendingChange = { changeMealDescending(it) },
+                    grouping = mealGrouping,
+                    groupings = MealGrouping.entries,
+                    groupingLabel = { mealGroupingLabel(it) },
+                    onGroupingChange = { changeMealGrouping(it) },
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { showHidden = !showHidden }) {
+                    Icon(
+                        imageVector = if (showHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                        contentDescription = stringResource(
+                            if (showHidden) R.string.hide_hidden_foods else R.string.show_hidden_foods
+                        ),
+                        tint = if (showHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
+        hiddenMeals = hiddenFoods,
+        showHidden = showHidden,
+        onRestoreMeal = { restoreMeal(it) },
         controlsFirst = controlsFirst,
         dayCheckIns = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.toMealCheckIn() } },
         lastServings = mealLastServings,
@@ -78,7 +104,7 @@ internal fun DashboardState.FoodTab() {
         onQuickCheckIn = { meal, multiplier, categoryId -> quickCheckInMeal(meal, multiplier, categoryId) },
         onSetGroupTotal = { _, logs, total -> setMealGroupTotal(logs, total) },
         onRemoveCheckIn = { removeMealCheckIn(it) },
-        onDeleteMeal = { confirmDeleteMeal(it) }
+        onHideMeal = { hideMeal(it) }
     )
 }
 
@@ -305,27 +331,44 @@ private fun DashboardState.removeMealCheckIn(checkIn: MealCheckIn) {
     }
 }
 
-/** Asks before deleting [meal] (from the row's swipe actions or its edit form). */
-internal fun DashboardState.confirmDeleteMeal(meal: Meal, onDeleted: () -> Unit = {}) {
-    pendingDelete = PendingDelete(
-        title = context.getString(R.string.confirm_delete_meal_title),
-        message = context.getString(R.string.confirm_delete_meal_message, meal.name)
-    ) {
-        coroutineScope.launch {
-            try {
-                foodLogRepository.deleteMeal(meal)
-                snackbarHostState.showSnackbar(message = context.getString(R.string.meal_deleted_success))
-            } catch (e: Exception) {
-                AppLogger.exception("DashboardScreen", "Failed to delete meal", e, mapOf(
-                    "mealId" to meal.id.toString(),
-                    "mealName" to meal.name
-                ))
-                snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_delete_meal_with_reason, e.message.orEmpty())
-                )
-            }
+/**
+ * Hides [meal] at once (from the row's swipe actions or its edit form), with Undo. Its picture and
+ * check-ins stay; the Food tab's eye toggle lists it for restoring.
+ */
+internal fun DashboardState.hideMeal(meal: Meal, onHidden: () -> Unit = {}) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.hideMeal(meal)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to hide meal", e, mapOf(
+                "mealId" to meal.id.toString(),
+                "mealName" to meal.name
+            ))
+            snackbarHostState.showSnackbar(
+                message = context.getString(R.string.failed_to_delete_meal_with_reason, e.message.orEmpty())
+            )
+            return@launch
         }
-        onDeleted()
+        onHidden()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.food_hidden),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMeal(meal.id)
+    }
+}
+
+/** Makes a hidden food visible again (the eye button of a hidden row). */
+internal fun DashboardState.restoreMeal(meal: Meal) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.restoreMeal(meal.id)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to restore meal", e, mapOf("mealId" to meal.id.toString()))
+            return@launch
+        }
+        snackbarHostState.showSnackbar(message = context.getString(R.string.food_restored), duration = SnackbarDuration.Short)
     }
 }
 

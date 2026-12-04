@@ -71,6 +71,10 @@ interface MealCheckInDao {
         }
     }
 
+    /** Meals that recipe check-ins (notes "recipe:<id>") point at: hidden nutrition snapshots. */
+    @Query("SELECT DISTINCT mealId FROM meal_check_ins WHERE notes LIKE 'recipe:%'")
+    fun getRecipeSnapshotMealIds(): Flow<List<Long>>
+
     /** Serving multiplier of each meal's most recent check-in (where the row's portion wheel starts). */
     @Query("""
         SELECT c.mealId AS mealId, c.servingSize AS servingSize FROM meal_check_ins c

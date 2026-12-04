@@ -815,6 +815,13 @@
     <string name="food_amount_logged_count_description">%1$s: %2$s %3$s logged in %4$d logs. Tap to change</string>
     <string name="food_log_updated">Log updated</string>
     <string name="food_log_removed">Log removed</string>
+    <string name="hide_food">Hide</string>
+    <string name="group_hidden">Hidden</string>
+    <string name="show_hidden_foods">Show hidden foods</string>
+    <string name="hide_hidden_foods">Hide hidden foods</string>
+    <string name="restore_food">Restore %1$s</string>
+    <string name="food_hidden">Food hidden</string>
+    <string name="food_restored">Food restored</string>
     <string name="routine_group_empty">No exercises yet. Add some from Routines.</string>
     <string name="routine_saved_other_gym">%1$s was saved at %2$s</string>
     <string name="routine_show_gym">Show</string>

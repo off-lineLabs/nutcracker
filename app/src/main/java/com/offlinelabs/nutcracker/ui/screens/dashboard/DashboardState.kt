@@ -38,6 +38,7 @@ import com.offlinelabs.nutcracker.data.dao.DailyTotals
 import com.offlinelabs.nutcracker.data.exercisesForGym
 import com.offlinelabs.nutcracker.data.groupExercises
 import com.offlinelabs.nutcracker.data.groupMeals
+import com.offlinelabs.nutcracker.data.hiddenFoodsToShow
 import com.offlinelabs.nutcracker.data.mapper.FoodInfoToMealMapper
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
@@ -137,6 +138,8 @@ internal class DashboardState(
     /** Serving multiplier of each food's last check-in (where its portion wheel starts). */
     var mealLastServings by mutableStateOf<Map<Long, Double>>(emptyMap())
     var mealLastServingsByCategory by mutableStateOf<Map<Pair<Long, Long?>, Double>>(emptyMap())
+    var hiddenMealRows by mutableStateOf(emptyList<Meal>())
+    var recipeSnapshotMealIds by mutableStateOf(emptySet<Long>())
     var refreshCheckIns by mutableIntStateOf(0)
     var dailyTotalsConsumed by mutableStateOf<DailyTotals?>(null)
     var foodCalories by mutableDoubleStateOf(0.0)
@@ -272,6 +275,11 @@ internal class DashboardState(
             sortMeals(meals, mealSort, mealLastCheckIns, nameComparator, mealDescending),
             mealGrouping, mealCategories, mealCategoryLinks
         )
+    }
+
+    /** Hidden foods the Food tab's eye toggle offers to restore (no recipe snapshots or duplicates). */
+    val hiddenFoods: List<Meal> by derivedStateOf {
+        hiddenFoodsToShow(hiddenMealRows, meals, recipeSnapshotMealIds, nameComparator)
     }
 
     fun changeMealSort(sort: ListSort) {
@@ -542,6 +550,8 @@ internal fun DashboardState.CollectDashboardData(
         launch { foodLogRepository.getAllExercises().collectLatest { exercises = it } }
         launch { foodLogRepository.getMaxWeights().collectLatest { exerciseMaxWeights = it } }
         launch { foodLogRepository.getLastReps().collectLatest { exerciseLastReps = it } }
+        launch { foodLogRepository.getHiddenMeals().collectLatest { hiddenMealRows = it } }
+        launch { foodLogRepository.getRecipeSnapshotMealIds().collectLatest { recipeSnapshotMealIds = it.toSet() } }
         launch { foodLogRepository.getLastServings().collectLatest { mealLastServings = it } }
         launch { foodLogRepository.getLastServingsByCategory().collectLatest { mealLastServingsByCategory = it } }
         launch {

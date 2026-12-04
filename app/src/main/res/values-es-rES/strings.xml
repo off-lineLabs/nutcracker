@@ -742,6 +742,13 @@
     <string name="food_amount_logged_count_description">%1$s: %2$s %3$s registrados en %4$d registros. Toca para cambiar</string>
     <string name="food_log_updated">Registro actualizado</string>
     <string name="food_log_removed">Registro eliminado</string>
+    <string name="hide_food">Ocultar</string>
+    <string name="group_hidden">Ocultos</string>
+    <string name="show_hidden_foods">Mostrar alimentos ocultos</string>
+    <string name="hide_hidden_foods">Ocultar alimentos ocultos</string>
+    <string name="restore_food">Restaurar %1$s</string>
+    <string name="food_hidden">Alimento oculto</string>
+    <string name="food_restored">Alimento restaurado</string>
     <string name="routine_group_empty">Aún no hay ejercicios. Añádelos desde Rutinas.</string>
     <string name="routine_saved_other_gym">%1$s se guardó en %2$s</string>
     <string name="routine_show_gym">Ver</string>

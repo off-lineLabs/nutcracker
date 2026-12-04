@@ -241,6 +241,7 @@ fun FormDialogActions(
     dismissText: String = stringResource(R.string.cancel),
     onDelete: (() -> Unit)? = null,
     deleteContentDescription: String = stringResource(R.string.delete),
+    deleteIcon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Delete,
     colors: FormColors = FormDefaults.colors()
 ) {
     Row(
@@ -251,7 +252,7 @@ fun FormDialogActions(
         if (onDelete != null) {
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Filled.Delete,
+                    imageVector = deleteIcon,
                     contentDescription = deleteContentDescription,
                     tint = colors.error
                 )

@@ -391,6 +391,6 @@ private fun DashboardState.EditMealDefinitionDialogHost(meal: Meal) {
                 }
             }
         },
-        onDelete = { confirmDeleteMeal(meal) { openEditMealDefinition(null) } }
+        onDelete = { hideMeal(meal) { openEditMealDefinition(null) } }
     )
 }

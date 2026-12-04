@@ -51,7 +51,14 @@ interface FoodLogRepository {
     fun getMealById(mealId: Long): Flow<Meal?>
     suspend fun insertMeal(meal: Meal): Long
     suspend fun updateMeal(meal: Meal)
-    suspend fun deleteMeal(meal: Meal)
+    /** Hides the food from the list; keeps its picture and check-ins. */
+    suspend fun hideMeal(meal: Meal)
+    /** Makes a hidden food visible again. */
+    suspend fun restoreMeal(mealId: Long)
+    /** Hidden meals, newest first (includes recipe snapshots; see [getRecipeSnapshotMealIds]). */
+    fun getHiddenMeals(): Flow<List<Meal>>
+    /** Ids of the meals that recipe check-ins point at (hidden nutrition snapshots). */
+    fun getRecipeSnapshotMealIds(): Flow<List<Long>>
     suspend fun deleteAllMeals()
 
     // UserGoal operations
@@ -256,13 +263,11 @@ class OfflineFoodLogRepository(
         if (meal.id == 0L && meal.isVisible) meal.copy(sortOrder = mealDao.nextSortOrder()) else meal
     ).let { if (it == -1L) meal.id else it } // @Upsert returns -1 when it updated
     override suspend fun updateMeal(meal: Meal) = mealDao.updateMeal(meal)
-    override suspend fun deleteMeal(meal: Meal) {
-        // Delete the associated image if it exists
-        meal.localImagePath?.let { imagePath ->
-            imageDownloadService?.deleteLocalImage(imagePath)
-        }
-        mealDao.hideMeal(meal.id)
-    }
+    // The picture is kept so the food looks the same when restored
+    override suspend fun hideMeal(meal: Meal) = mealDao.hideMeal(meal.id)
+    override suspend fun restoreMeal(mealId: Long) = mealDao.unhideMeal(mealId)
+    override fun getHiddenMeals(): Flow<List<Meal>> = mealDao.getHiddenMeals()
+    override fun getRecipeSnapshotMealIds(): Flow<List<Long>> = mealCheckInDao.getRecipeSnapshotMealIds()
     override suspend fun deleteAllMeals() = mealDao.deleteAllMeals()
 
     // UserGoal operations

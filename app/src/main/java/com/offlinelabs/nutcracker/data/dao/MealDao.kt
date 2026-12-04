@@ -38,6 +38,13 @@ interface MealDao {
     @Query("UPDATE meals SET isVisible = 0 WHERE id = :mealId")
     suspend fun hideMeal(mealId: Long) // Soft delete - hide meal
 
+    @Query("UPDATE meals SET isVisible = 1 WHERE id = :mealId")
+    suspend fun unhideMeal(mealId: Long)
+
+    /** Hidden meals (deleted foods, check-in-only foods and recipe snapshots; the caller filters). */
+    @Query("SELECT * FROM meals WHERE isVisible = 0 ORDER BY id DESC")
+    fun getHiddenMeals(): Flow<List<Meal>>
+
     @Query("DELETE FROM meals")
     suspend fun deleteAllMeals() // Useful for clearing all meals if needed
 

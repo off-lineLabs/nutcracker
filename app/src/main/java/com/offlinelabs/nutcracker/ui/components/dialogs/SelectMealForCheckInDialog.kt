@@ -7,7 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -28,7 +29,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -90,8 +93,14 @@ fun MealPickerContent(
     onSetGroupTotal: (meal: Meal, logs: GroupDayLogs, totalMultiplier: Double) -> Unit = { _, _, _ -> },
     /** Deletes one check-in: the group's latest (Remove; the caller offers Undo). */
     onRemoveCheckIn: (checkIn: MealCheckIn) -> Unit = {},
-    /** Delete from the row's swipe panel (the caller confirms). */
-    onDeleteMeal: (Meal) -> Unit = {}
+    /** Hide from the row's swipe panel (the caller hides at once and offers Undo). */
+    onHideMeal: (Meal) -> Unit = {},
+    /** Hidden foods the "Hidden" group lists (already without recipe snapshots and duplicates). */
+    hiddenMeals: List<Meal> = emptyList(),
+    /** Whether the "Hidden" group is shown (the eye toggle). */
+    showHidden: Boolean = false,
+    /** Makes a hidden food visible again. */
+    onRestoreMeal: (Meal) -> Unit = {}
 ) {
     // Only the id is saved so the details dialog survives rotation; the meal is looked up again.
     var selectedMealId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -189,7 +198,8 @@ fun MealPickerContent(
             }
         }
 
-        if (meals.isEmpty()) {
+        // With hidden foods around, the bar (and its eye toggle) stays even when no food is visible
+        if (meals.isEmpty() && hiddenMeals.isEmpty()) {
             item(key = "no_meals") {
                 Text(
                     text = stringResource(R.string.no_meals_added),
@@ -253,9 +263,20 @@ fun MealPickerContent(
                             },
                             onClick = { selectedMealId = meal.id },
                             onEdit = { openRowKey = null; onEditMeal(meal) },
-                            onDelete = { openRowKey = null; onDeleteMeal(meal) }
+                            onHide = { openRowKey = null; onHideMeal(meal) }
                         )
                     }
+                }
+            }
+            if (showHidden && hiddenMeals.isNotEmpty()) {
+                item(key = "hidden_header") {
+                    ListGroupHeader(
+                        stringResource(R.string.group_hidden),
+                        Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp)
+                    )
+                }
+                items(hiddenMeals, key = { "hidden_${it.id}" }) { meal ->
+                    HiddenMealRow(meal, controlsFirst) { onRestoreMeal(meal) }
                 }
             }
         }
@@ -266,7 +287,7 @@ fun MealPickerContent(
  * One food as a full-width row: image, name and kcal, and the amount box in the food's unit at
  * the outer edge. Not logged in its group on the day shown, the kcal and box preview the pending
  * [portion]; logged, the row is tinted and they show the group's total. Tap opens the details;
- * swipe reveals Edit and Delete (plus the drag handle in custom order).
+ * swipe reveals Edit and Hide (plus the drag handle in custom order).
  */
 @Composable
 private fun MealRow(
@@ -283,7 +304,7 @@ private fun MealRow(
     onAction: (AmountAction, Double) -> Unit,
     onClick: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onHide: () -> Unit
 ) {
     val colors = FormDefaults.colors()
     val unit = stringResource(meal.servingSize_unit.abbreviationResId)
@@ -321,7 +342,7 @@ private fun MealRow(
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), colors.accent, colors.onAccent, onClick = onEdit)
-            SwipeAction(Icons.Filled.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onDelete)
+            SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
         },
         onClick = onClick,
         controls = {
@@ -370,10 +391,60 @@ private fun MealRow(
     }
 }
 
+/**
+ * A hidden food: faded, name struck through, with an eye button (instead of the amount box) that
+ * restores it. No swipe actions, no dragging, and a tap does nothing, so it can't be logged by accident.
+ */
+@Composable
+private fun HiddenMealRow(meal: Meal, controlsFirst: Boolean, onRestore: () -> Unit) {
+    val restore: @Composable () -> Unit = {
+        IconButton(onClick = onRestore) {
+            Icon(
+                Icons.Filled.Visibility,
+                contentDescription = stringResource(R.string.restore_food, meal.name),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().listSidePadding().padding(vertical = 4.dp)
+    ) {
+        if (controlsFirst) restore()
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp).alpha(HIDDEN_ROW_ALPHA)) {
+            Text(
+                text = meal.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                textDecoration = TextDecoration.LineThrough,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                MealThumbnail(meal)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.kcal_value_format, meal.calories.toString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (!controlsFirst) restore()
+    }
+}
+
+/** Alpha of a hidden food's name and picture. */
+private const val HIDDEN_ROW_ALPHA = 0.5f
+
 /** The food's picture, or a neutral plate icon so the names line up. */
 @Composable
 private fun MealThumbnail(meal: Meal) {
-    val model = meal.localImagePath ?: meal.imageUrl
+    // Foods deleted before 2.1.0 lost their local picture; fall back to the online one when restored
+    val localPath = meal.localImagePath
+    val localExists = remember(localPath) { localPath != null && java.io.File(localPath).exists() }
+    val model = localPath?.takeIf { localExists } ?: meal.imageUrl
     val shape = RoundedCornerShape(8.dp)
     if (model != null) {
         AsyncImage(
