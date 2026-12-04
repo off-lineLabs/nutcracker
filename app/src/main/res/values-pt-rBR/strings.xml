@@ -54,6 +54,12 @@
     <string name="supplement_choose_icon">Escolha um ícone</string>
     <string name="supplement_daily_reminder">Lembrete diário</string>
     <string name="supplement_reminder_time">Horário do lembrete</string>
+    <string name="supplement_notifications_off">As notifica├º├Áes est├úo desativadas para este app, ent├úo os lembretes n├úo ser├úo exibidos.</string>
+    <string name="supplement_open_notification_settings">Configura├º├Áes de notifica├º├Áes</string>
+    <string name="notification_channel_supplements">Lembretes de suplementos</string>
+    <string name="notification_channel_supplements_description">Lembretes di├írios para tomar seus suplementos</string>
+    <string name="notification_supplement_text">Hora de tomar</string>
+    <string name="notification_mark_taken">Marcar como tomado</string>
     <string name="supplement_reminder_at">Lembrete às %1$s</string>
     <string name="supplement_taken">Tomado</string>
     <string name="supplement_tile_toggle_action">Marcar como tomado ou não tomado</string>

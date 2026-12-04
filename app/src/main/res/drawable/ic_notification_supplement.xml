@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Capsule rotated 45 degrees, split in the middle -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.22,11.29l7.07,-7.07a4.5,4.5 0,0 1,6.36 6.36l-7.07,7.07a4.5,4.5 0,0 1,-6.36 -6.36zM8.46,9.88l5.66,5.66l1.42,-1.42l-5.66,-5.66z" />
+</vector>

@@ -192,6 +192,12 @@
     <string name="supplement_choose_icon">Choose an icon</string>
     <string name="supplement_daily_reminder">Daily reminder</string>
     <string name="supplement_reminder_time">Reminder time</string>
+    <string name="supplement_notifications_off">Notifications are off for this app, so reminders won\'t show.</string>
+    <string name="supplement_open_notification_settings">Notification settings</string>
+    <string name="notification_channel_supplements">Supplement reminders</string>
+    <string name="notification_channel_supplements_description">Daily reminders to take your supplements</string>
+    <string name="notification_supplement_text">Time to take it</string>
+    <string name="notification_mark_taken">Mark as taken</string>
     <string name="supplement_reminder_at">Reminder at %1$s</string>
     <string name="supplement_taken">Taken</string>
     <string name="supplement_tile_toggle_action">Mark as taken or not taken</string>

@@ -376,7 +376,16 @@ internal class DashboardState(
         val isNew = pill.id == 0L
         coroutineScope.launch {
             try {
-                if (isNew) foodLogRepository.insertPill(pill) else foodLogRepository.updatePill(pill)
+                val savedId = if (isNew) foodLogRepository.insertPill(pill) else {
+                    foodLogRepository.updatePill(pill)
+                    pill.id
+                }
+                com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler(context)
+                    .schedule(pill.copy(id = savedId))
+                // A reminder that was turned off shouldn't leave its notification behind
+                if (pill.reminderMinutes == null) {
+                    com.offlinelabs.nutcracker.reminders.SupplementNotifications.cancel(context, savedId)
+                }
                 snackbarHostState.showSnackbar(
                     message = context.getString(if (isNew) R.string.pill_added_success else R.string.pill_updated_success)
                 )
@@ -400,6 +409,8 @@ internal class DashboardState(
                     foodLogRepository.deletePillCheckIn(checkIn)
                 }
                 foodLogRepository.deletePill(pill)
+                com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler(context).cancel(pill.id)
+                com.offlinelabs.nutcracker.reminders.SupplementNotifications.cancel(context, pill.id)
                 snackbarHostState.showSnackbar(message = context.getString(R.string.pill_deleted_success))
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))

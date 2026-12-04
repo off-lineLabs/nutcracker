@@ -57,6 +57,12 @@
     <string name="supplement_choose_icon">Elige un icono</string>
     <string name="supplement_daily_reminder">Recordatorio diario</string>
     <string name="supplement_reminder_time">Hora del recordatorio</string>
+    <string name="supplement_notifications_off">Las notificaciones est├ín desactivadas para esta app, as├¡ que los recordatorios no se mostrar├ín.</string>
+    <string name="supplement_open_notification_settings">Ajustes de notificaciones</string>
+    <string name="notification_channel_supplements">Recordatorios de suplementos</string>
+    <string name="notification_channel_supplements_description">Recordatorios diarios para tomar tus suplementos</string>
+    <string name="notification_supplement_text">Es hora de tomarlo</string>
+    <string name="notification_mark_taken">Marcar como tomado</string>
     <string name="supplement_reminder_at">Recordatorio a las %1$s</string>
     <string name="supplement_taken">Tomado</string>
     <string name="supplement_tile_toggle_action">Marcar como tomado o no tomado</string>

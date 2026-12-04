@@ -7,6 +7,10 @@
     
     <!-- Camera permission for barcode scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Daily supplement reminders (approximate alarms, no exact-alarm permission) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- play-services-code-scanner locks its scanner activity to portrait, which makes Google Play
@@ -38,6 +42,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".reminders.SupplementReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".reminders.MarkSupplementTakenReceiver"
+            android:exported="false" />
+        <!-- Exported only so the system can deliver these broadcasts; unexpected actions are ignored in code -->
+        <receiver
+            android:name=".reminders.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
