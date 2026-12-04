@@ -14,6 +14,7 @@ import com.offlinelabs.nutcracker.data.model.FoodInfo
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCategory
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
+import com.offlinelabs.nutcracker.data.model.firstSelectedCategoryId
 import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
 import com.offlinelabs.nutcracker.data.model.RecipeIngredient
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
@@ -287,7 +288,7 @@ private fun DashboardState.ServingSizeDialogHost(foodInfo: FoodInfo) {
      * Saves the food as a meal ([isVisible] false: only for this check-in) and optionally checks
      * it in on the day shown. The dialog state is cleared first so it can't show again meanwhile.
      */
-    fun save(servingSizeValue: Double, servingSizeUnit: ServingSizeUnit, isVisible: Boolean, checkIn: Boolean, successMessage: String) {
+    fun save(servingSizeValue: Double, servingSizeUnit: ServingSizeUnit, isVisible: Boolean, checkIn: Boolean, categoryIds: List<Long>, successMessage: String) {
         val barcode = currentBarcode
         showServingSizeDialog = null
         showFoodInfoDialog = null
@@ -295,9 +296,16 @@ private fun DashboardState.ServingSizeDialogHost(foodInfo: FoodInfo) {
         coroutineScope.launch {
             try {
                 val mealId = insertMealFromFoodInfo(foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible)
+                if (categoryIds.isNotEmpty()) foodLogRepository.setMealCategories(mealId, categoryIds)
                 if (checkIn) {
                     foodLogRepository.insertMealCheckIn(
-                        MealCheckIn.create(mealId = mealId, servingSize = 1.0, notes = null, customDateTime = newCheckInDateTime())
+                        MealCheckIn.create(
+                            mealId = mealId,
+                            servingSize = 1.0,
+                            notes = null,
+                            customDateTime = newCheckInDateTime(),
+                            mealCategoryId = firstSelectedCategoryId(mealCategories, categoryIds)
+                        )
                     )
                     showCheckInLoggedSnackbar(successMessage)
                     refreshCheckIns++
@@ -321,16 +329,18 @@ private fun DashboardState.ServingSizeDialogHost(foodInfo: FoodInfo) {
             showFoodInfoDialog = null
             currentBarcode = null
         },
-        onSaveAndCheckIn = { value, unit ->
-            save(value, unit, isVisible = true, checkIn = true, context.getString(R.string.meal_saved_and_checked_in))
+        onSaveAndCheckIn = { value, unit, ids ->
+            save(value, unit, isVisible = true, checkIn = true, ids, context.getString(R.string.meal_saved_and_checked_in))
         },
-        onJustSave = { value, unit ->
-            save(value, unit, isVisible = true, checkIn = false, context.getString(R.string.meal_saved_success))
+        onJustSave = { value, unit, ids ->
+            save(value, unit, isVisible = true, checkIn = false, ids, context.getString(R.string.meal_saved_success))
         },
-        onJustCheckIn = { value, unit ->
+        onJustCheckIn = { value, unit, ids ->
             // Not listed in the Food tab, only logged
-            save(value, unit, isVisible = false, checkIn = true, context.getString(R.string.check_in_completed_success))
-        }
+            save(value, unit, isVisible = false, checkIn = true, ids, context.getString(R.string.check_in_completed_success))
+        },
+        categories = mealCategories,
+        onManageCategories = { showMealCategories = true }
     )
 }
 
