@@ -31,7 +31,10 @@ import com.offlinelabs.nutcracker.ui.components.dialogs.PlannedSet
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.ExercisePickerContent
+import com.offlinelabs.nutcracker.ui.components.dialogs.GroupDayLogs
 import com.offlinelabs.nutcracker.ui.components.dialogs.MealPickerContent
+import com.offlinelabs.nutcracker.ui.components.dialogs.planSetGroupTotal
+import com.offlinelabs.nutcracker.ui.components.dialogs.toMealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.quickCheckIn
 import com.offlinelabs.nutcracker.ui.components.gym.GymDropdown
 import com.offlinelabs.nutcracker.ui.components.gym.selectedGymOrNull
@@ -69,11 +72,12 @@ internal fun DashboardState.FoodTab() {
             )
         },
         controlsFirst = controlsFirst,
-        checkedInIds = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.mealId }.toSet() },
-        checkedInCategoryKeys = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.mealId to it.mealCategoryId }.toSet() },
+        dayCheckIns = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.toMealCheckIn() } },
         lastServings = mealLastServings,
+        lastServingsByCategory = mealLastServingsByCategory,
         onQuickCheckIn = { meal, multiplier, categoryId -> quickCheckInMeal(meal, multiplier, categoryId) },
-        onRemoveCheckIns = { meal, categoryId -> removeMealDayCheckIns(meal, categoryId) },
+        onSetGroupTotal = { _, logs, total -> setMealGroupTotal(logs, total) },
+        onRemoveCheckIn = { removeMealCheckIn(it) },
         onDeleteMeal = { confirmDeleteMeal(it) }
     )
 }
@@ -261,20 +265,43 @@ private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Doubl
 }
 
 /**
- * Unticking a food removes that day's check-ins of it, with Undo: in a meal type group that type's
- * (and those without a type, which show there too), elsewhere all of them.
+ * Update from a food row: the group's day total becomes [totalMultiplier] ([planSetGroupTotal]),
+ * with Undo putting the changed and merged-away check-ins back as they were.
  */
-private fun DashboardState.removeMealDayCheckIns(meal: Meal, mealCategoryId: Long?) {
+private fun DashboardState.setMealGroupTotal(logs: GroupDayLogs, totalMultiplier: Double) {
+    val plan = planSetGroupTotal(logs, totalMultiplier) ?: return
+    val before = listOfNotNull(logs.latest) + plan.deleted
     coroutineScope.launch {
-        val removed = foodLogRepository.removeMealCheckIns(meal.id, selectedDateString, mealCategoryId)
-        if (removed.isNotEmpty()) {
+        try {
+            foodLogRepository.applyCheckInUpdate(plan)
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(R.string.quick_check_ins_removed),
+                message = context.getString(R.string.food_log_updated),
                 actionLabel = context.getString(R.string.undo),
                 duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(removed)
+            if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(before)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Food log update failed", e)
+            snackbarHostState.showSnackbar(message = context.getString(R.string.check_in_completed_error))
         }
+    }
+}
+
+/** Remove from a food row: deletes that one check-in (the group's latest), with Undo. */
+private fun DashboardState.removeMealCheckIn(checkIn: MealCheckIn) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.deleteMealCheckIn(checkIn)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Food log removal failed", e)
+            return@launch
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.food_log_removed),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(listOf(checkIn))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 
 /*
@@ -65,3 +66,53 @@ fun planSetGroupTotal(logs: GroupDayLogs, newTotalMultiplier: Double): UpdatePla
         UpdatePlan(latest.copy(servingSize = newTotalMultiplier), logs.others)
     }
 }
+
+/** The check-in behind a row of the day's nutrition summary (same id, so it can be updated or deleted). */
+fun com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry.toMealCheckIn(): MealCheckIn = MealCheckIn(
+    id = checkInId,
+    mealId = mealId,
+    checkInDate = checkInDate,
+    checkInDateTime = checkInDateTime,
+    servingSize = servingSize,
+    notes = notes,
+    mealCategoryId = mealCategoryId
+)
+
+/**
+ * A group's logged total in the food's unit, rounded like the portion wheel so it is one of
+ * [portionWheelValues] built from it; never zero (the wheel's values are all above zero).
+ */
+fun loggedAmount(totalMultiplier: Double, meal: Meal): Double =
+    roundPortion(totalMultiplier * baseServing(meal), meal.servingSize_unit)
+        .takeIf { it > 0 } ?: portionStep(meal.servingSize_unit)
+
+/** Serving multiplier to store for a wheel [amount], never below [MIN_SERVING_MULTIPLIER]. */
+fun amountToLogMultiplier(amount: Double, meal: Meal): Double =
+    maxOf(MIN_SERVING_MULTIPLIER, portionMultiplier(amount, meal))
+
+/** The buttons under a row's amount wheel. */
+enum class AmountAction { LOG, UPDATE, LOG_AGAIN, REMOVE }
+
+/** Not logged: only Log. Logged: Update, Log again and Remove. */
+fun amountActions(logged: Boolean): List<AmountAction> =
+    if (logged) listOf(AmountAction.UPDATE, AmountAction.LOG_AGAIN, AmountAction.REMOVE) else listOf(AmountAction.LOG)
+
+/**
+ * New total multiplier for Update, or null when the wheel still shows the logged amount
+ * ([loggedAmount]): nothing to write, so a rounded total (e.g. 33.3 g shown as 33) isn't changed.
+ */
+fun updateTargetMultiplier(wheelAmount: Double, logs: GroupDayLogs, meal: Meal): Double? =
+    if (logs.count == 0 || kotlin.math.abs(wheelAmount - loggedAmount(logs.totalMultiplier, meal)) < 1e-6) null
+    else amountToLogMultiplier(wheelAmount, meal)
+
+/** Which content description the amount box uses. */
+enum class AmountDescriptionKind { NOT_LOGGED, LOGGED, LOGGED_SEVERAL }
+
+fun amountDescriptionKind(count: Int): AmountDescriptionKind = when {
+    count <= 0 -> AmountDescriptionKind.NOT_LOGGED
+    count == 1 -> AmountDescriptionKind.LOGGED
+    else -> AmountDescriptionKind.LOGGED_SEVERAL
+}
+
+/** The ×N badge shows from two logs on. */
+fun showsCountBadge(count: Int): Boolean = count >= 2

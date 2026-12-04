@@ -35,13 +35,12 @@ import coil.compose.AsyncImage
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.data.model.Meal
-import com.offlinelabs.nutcracker.ui.components.ValuePicker
+import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
-import com.offlinelabs.nutcracker.ui.components.lists.QuickControls
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
@@ -52,7 +51,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /**
  * Inline meal picker shown on the dashboard's Food tab. It fills the space it is given and has no
  * dialog chrome (no card, no back arrow); the whole list scrolls together with the action buttons.
- * Foods are full-width rows with a portion wheel and a check-in box.
+ * Foods are full-width rows whose amount box logs them ([FoodAmountPicker]); a row logged on the
+ * day shown, in its group, is tinted.
  */
 @Composable
 fun MealPickerContent(
@@ -73,21 +73,23 @@ fun MealPickerContent(
     onReorder: (groupKey: String, ids: List<Long>) -> Unit = { _, _ -> },
     /** Sort/group controls shown above the list. */
     arrangementBar: @Composable () -> Unit = {},
-    /** Rows put their controls (portion wheel, check-in box) on the left, away from a scrolling right thumb. */
+    /** Rows put their controls (the amount box) on the left, away from a scrolling right thumb. */
     controlsFirst: Boolean = false,
-    /** Foods with a check-in on the day shown (ticked outside meal type groups). */
-    checkedInIds: Set<Long> = emptySet(),
     /**
-     * (meal id, meal type id) of the day's check-ins; the type is null when checked in outside a
-     * meal type group. A meal type group ticks its own check-ins and those without a type.
+     * The check-ins of the day shown. A meal type group counts its own and those without a type,
+     * other groups all of them ([groupDayLogs]).
      */
-    checkedInCategoryKeys: Set<Pair<Long, Long?>> = emptySet(),
-    /** Serving multiplier of each food's last check-in (where its portion wheel starts). */
+    dayCheckIns: List<MealCheckIn> = emptyList(),
+    /** Serving multiplier of each food's last check-in (where its wheel starts outside meal types). */
     lastServings: Map<Long, Double> = emptyMap(),
-    /** Checks the food in with the portion wheel (as a serving multiplier) under the group's meal type (or null). */
+    /** Last serving multiplier per (meal id, meal type id): where the wheel starts in a meal type group. */
+    lastServingsByCategory: Map<Pair<Long, Long?>, Double> = emptyMap(),
+    /** Logs the food (a new check-in of the serving multiplier) under the group's meal type (or null). */
     onQuickCheckIn: (meal: Meal, servingMultiplier: Double, mealCategoryId: Long?) -> Unit = { _, _, _ -> },
-    /** Removes the food's check-ins of the day shown (only those of the meal type when given). */
-    onRemoveCheckIns: (meal: Meal, mealCategoryId: Long?) -> Unit = { _, _ -> },
+    /** Makes the total of the group's [logs] the given serving multiplier (Update). */
+    onSetGroupTotal: (meal: Meal, logs: GroupDayLogs, totalMultiplier: Double) -> Unit = { _, _, _ -> },
+    /** Deletes one check-in: the group's latest (Remove; the caller offers Undo). */
+    onRemoveCheckIn: (checkIn: MealCheckIn) -> Unit = {},
     /** Delete from the row's swipe panel (the caller confirms). */
     onDeleteMeal: (Meal) -> Unit = {}
 ) {
@@ -118,8 +120,9 @@ fun MealPickerContent(
     }
     // Only one row's swipe panel is open at a time
     var openRowKey by remember { mutableStateOf<String?>(null) }
-    // Portions survive rows scrolling out of view (reset when the tab leaves composition)
-    val portions = remember { mutableStateMapOf<Long, Double>() }
+    // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
+    // two. They survive rows scrolling out of view (reset when the tab leaves composition).
+    val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
 
     // Rows span the full width; the other items keep the screen's side padding
     LazyColumn(
@@ -219,8 +222,12 @@ fun MealPickerContent(
                         // The handle lives in the swipe panel instead of beside the row
                         showHandle = false
                     ) { handleModifier ->
-                        val start = portionWheelStart(meal, lastServings[meal.id])
-                        val amount = portions[meal.id] ?: start
+                        val portionKey = meal.id to categoryId
+                        val start = portionWheelStart(
+                            meal,
+                            wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
+                        )
+                        val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
                         MealRow(
                             meal = meal,
                             controlsFirst = controlsFirst,
@@ -229,16 +236,20 @@ fun MealPickerContent(
                             draggable = draggable,
                             handleModifier = handleModifier,
                             portionStart = start,
-                            portion = amount,
-                            onPortionChange = { portions[meal.id] = it },
-                            checkedIn = if (categoryId != null) {
-                                (meal.id to categoryId) in checkedInCategoryKeys || (meal.id to null) in checkedInCategoryKeys
-                            } else {
-                                meal.id in checkedInIds
-                            },
-                            onCheckedChange = { checked ->
-                                if (checked) onQuickCheckIn(meal, portionMultiplier(portions[meal.id] ?: start, meal), categoryId)
-                                else onRemoveCheckIns(meal, categoryId)
+                            portion = portions[portionKey] ?: start,
+                            onPortionChange = { portions[portionKey] = it },
+                            logs = logs,
+                            onAction = { action, value ->
+                                when (action) {
+                                    AmountAction.LOG, AmountAction.LOG_AGAIN -> {
+                                        // Removing the logs later brings back the meal type's start
+                                        portions.remove(portionKey)
+                                        onQuickCheckIn(meal, amountToLogMultiplier(value, meal), categoryId)
+                                    }
+                                    AmountAction.UPDATE ->
+                                        updateTargetMultiplier(value, logs, meal)?.let { onSetGroupTotal(meal, logs, it) }
+                                    AmountAction.REMOVE -> logs.latest?.let(onRemoveCheckIn)
+                                }
                             },
                             onClick = { selectedMealId = meal.id },
                             onEdit = { openRowKey = null; onEditMeal(meal) },
@@ -252,9 +263,10 @@ fun MealPickerContent(
 }
 
 /**
- * One food as a full-width row: image, name and the kcal of the chosen portion, a portion wheel
- * in the food's unit and the check-in box. Tap opens the details; swipe left reveals Edit and
- * Delete (plus the drag handle in custom order).
+ * One food as a full-width row: image, name and kcal, and the amount box in the food's unit at
+ * the outer edge. Not logged in its group on the day shown, the kcal and box preview the pending
+ * [portion]; logged, the row is tinted and they show the group's total. Tap opens the details;
+ * swipe reveals Edit and Delete (plus the drag handle in custom order).
  */
 @Composable
 private fun MealRow(
@@ -267,16 +279,27 @@ private fun MealRow(
     portionStart: Double,
     portion: Double,
     onPortionChange: (Double) -> Unit,
-    checkedIn: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    logs: GroupDayLogs,
+    onAction: (AmountAction, Double) -> Unit,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = FormDefaults.colors()
     val unit = stringResource(meal.servingSize_unit.abbreviationResId)
-    val steps = remember(portionStart, meal.servingSize_unit) { portionWheelValues(portionStart, meal.servingSize_unit) }
-    val kcal = meal.calories * portionMultiplier(portion, meal)
+    val logged = logs.count > 0
+    // Logged, the box shows the total and the wheel starts there (so it is one of the values)
+    val shown = if (logged) loggedAmount(logs.totalMultiplier, meal) else portion
+    val wheelStart = if (logged) shown else portionStart
+    val steps = remember(wheelStart, meal.servingSize_unit) { portionWheelValues(wheelStart, meal.servingSize_unit) }
+    val kcal = meal.calories * (if (logged) logs.totalMultiplier else portionMultiplier(portion, meal))
+    val amountText = formatWheelValue(shown)
+    val boxDescription = when (amountDescriptionKind(logs.count)) {
+        AmountDescriptionKind.NOT_LOGGED -> stringResource(R.string.food_amount_not_logged_description, meal.name, amountText, unit)
+        AmountDescriptionKind.LOGGED -> stringResource(R.string.food_amount_logged_description, meal.name, amountText, unit)
+        AmountDescriptionKind.LOGGED_SEVERAL ->
+            stringResource(R.string.food_amount_logged_count_description, meal.name, amountText, unit, logs.count)
+    }
 
     QuickCheckRow(
         controlsFirst = controlsFirst,
@@ -285,6 +308,7 @@ private fun MealRow(
         actionCount = if (draggable) 3 else 2,
         // Food is the first page: a swipe left turns to Home, so the actions open with a swipe right
         revealFromLeft = true,
+        highlight = if (logged) colors.accent.copy(alpha = LOGGED_ROW_TINT_ALPHA) else null,
         actions = {
             if (draggable) {
                 SwipeAction(
@@ -301,22 +325,18 @@ private fun MealRow(
         },
         onClick = onClick,
         controls = {
-            QuickControls(
-                controlsFirst = controlsFirst,
-                checked = checkedIn,
-                onCheckedChange = onCheckedChange,
-                checkLabel = stringResource(if (checkedIn) R.string.quick_remove_check_in else R.string.quick_check_in, meal.name)
-            ) {
-                // Only the chosen portion shows; a tap opens the wheel
-                ValuePicker(
-                    values = steps,
-                    value = portion,
-                    onValueChange = onPortionChange,
-                    unit = unit,
-                    contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(portion), unit),
-                    width = 60.dp
-                )
-            }
+            // The only control, so it sits at the outer edge either way; a tap opens the wheel
+            FoodAmountPicker(
+                values = steps,
+                amount = shown,
+                unit = unit,
+                count = logs.count,
+                contentDescription = boxDescription,
+                wheelDescription = stringResource(R.string.quick_wheel_description, meal.name, amountText, unit),
+                onPendingChange = onPortionChange,
+                onAction = onAction,
+                width = 60.dp
+            )
         }
     ) {
         // The name takes the full width above the picture and the kcal
@@ -371,6 +391,9 @@ private fun MealThumbnail(meal: Meal) {
         }
     }
 }
+
+/** Alpha of the accent tint behind a logged row (readable in light and dark). */
+private const val LOGGED_ROW_TINT_ALPHA = 0.12f
 
 /** NOVA 1 green … 4 red, as on the food details. */
 private fun novaColor(group: Int): Color = when (group) {

@@ -37,7 +37,8 @@ val SwipeActionWidth = 64.dp
  * (number wheels and the check-in box). With [controlsFirst] the controls go on the left, away
  * from a right thumb scrolling the list. Tap opens the item; swipe left reveals [actions]
  * ([actionCount] buttons of [SwipeActionWidth]), or swipe right with [revealFromLeft] (the Food
- * tab, whose swipe left turns the page). Rows are separated by a hairline.
+ * tab, whose swipe left turns the page). Rows are separated by a hairline. A [highlight] tints
+ * the whole row (e.g. a food logged on the day shown).
  */
 @Composable
 fun QuickCheckRow(
@@ -48,6 +49,7 @@ fun QuickCheckRow(
     actions: @Composable RowScope.() -> Unit,
     onClick: () -> Unit,
     revealFromLeft: Boolean = false,
+    highlight: Color? = null,
     controls: @Composable RowScope.() -> Unit,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -65,6 +67,7 @@ fun QuickCheckRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (highlight != null) Modifier.background(highlight) else Modifier)
                 .drawBehind {
                     val y = size.height - 0.5.dp.toPx()
                     drawLine(divider, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())

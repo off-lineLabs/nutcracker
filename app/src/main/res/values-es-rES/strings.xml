@@ -732,6 +732,16 @@
     <string name="quick_check_in">Registrar %1$s</string>
     <string name="quick_remove_check_in">Quitar los registros de %1$s de este día</string>
     <string name="quick_check_ins_removed">Registro eliminado</string>
+    <string name="food_amount_log">Registrar</string>
+    <string name="food_amount_update">Actualizar</string>
+    <string name="food_amount_log_again">Registrar otra vez</string>
+    <string name="food_amount_remove">Quitar</string>
+    <string name="food_amount_count_badge">×%1$d</string>
+    <string name="food_amount_not_logged_description">%1$s: %2$s %3$s, sin registrar. Toca para cambiar o registrar</string>
+    <string name="food_amount_logged_description">%1$s: %2$s %3$s registrados. Toca para cambiar</string>
+    <string name="food_amount_logged_count_description">%1$s: %2$s %3$s registrados en %4$d registros. Toca para cambiar</string>
+    <string name="food_log_updated">Registro actualizado</string>
+    <string name="food_log_removed">Registro eliminado</string>
     <string name="routine_group_empty">Aún no hay ejercicios. Añádelos desde Rutinas.</string>
     <string name="routine_saved_other_gym">%1$s se guardó en %2$s</string>
     <string name="routine_show_gym">Ver</string>

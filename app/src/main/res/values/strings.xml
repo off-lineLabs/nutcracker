@@ -805,6 +805,16 @@
     <string name="quick_check_in">Check in %1$s</string>
     <string name="quick_remove_check_in">Remove this day’s check-ins of %1$s</string>
     <string name="quick_check_ins_removed">Check-in removed</string>
+    <string name="food_amount_log">Log</string>
+    <string name="food_amount_update">Update</string>
+    <string name="food_amount_log_again">Log again</string>
+    <string name="food_amount_remove">Remove</string>
+    <string name="food_amount_count_badge">×%1$d</string>
+    <string name="food_amount_not_logged_description">%1$s: %2$s %3$s, not logged. Tap to change or log</string>
+    <string name="food_amount_logged_description">%1$s: %2$s %3$s logged. Tap to change</string>
+    <string name="food_amount_logged_count_description">%1$s: %2$s %3$s logged in %4$d logs. Tap to change</string>
+    <string name="food_log_updated">Log updated</string>
+    <string name="food_log_removed">Log removed</string>
     <string name="routine_group_empty">No exercises yet. Add some from Routines.</string>
     <string name="routine_saved_other_gym">%1$s was saved at %2$s</string>
     <string name="routine_show_gym">Show</string>
