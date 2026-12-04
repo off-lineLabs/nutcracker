@@ -1,12 +1,16 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.DragIndicator
@@ -20,6 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -40,7 +49,9 @@ import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
+import com.offlinelabs.nutcracker.ui.components.ValuePicker
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
+import com.offlinelabs.nutcracker.ui.components.lists.QuickControls
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
@@ -54,8 +65,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /**
  * Inline meal picker shown on the dashboard's Food tab. It fills the space it is given and has no
  * dialog chrome (no card, no back arrow); the whole list scrolls together with the action buttons.
- * Foods are full-width rows whose amount box logs them ([FoodAmountPicker]); a row logged on the
- * day shown, in its group, is tinted.
+ * Foods are full-width rows like the Exercise tab's: an amount wheel and a check-in box. A row
+ * logged on the day shown, in its group, is tinted with a bar on its edge and expands to list
+ * its logs (each editable or removable) with "Log again".
  */
 @Composable
 fun MealPickerContent(
@@ -89,10 +101,12 @@ fun MealPickerContent(
     lastServingsByCategory: Map<Pair<Long, Long?>, Double> = emptyMap(),
     /** Logs the food (a new check-in of the serving multiplier) under the group's meal type (or null). */
     onQuickCheckIn: (meal: Meal, servingMultiplier: Double, mealCategoryId: Long?) -> Unit = { _, _, _ -> },
-    /** Makes the total of the group's [logs] the given serving multiplier (Update). */
-    onSetGroupTotal: (meal: Meal, logs: GroupDayLogs, totalMultiplier: Double) -> Unit = { _, _, _ -> },
-    /** Deletes one check-in: the group's latest (Remove; the caller offers Undo). */
+    /** Gives one check-in a new serving multiplier (its amount wheel; the caller offers Undo). */
+    onUpdateCheckIn: (checkIn: MealCheckIn, servingMultiplier: Double) -> Unit = { _, _ -> },
+    /** Deletes one check-in (its tick in the expanded list; the caller offers Undo). */
     onRemoveCheckIn: (checkIn: MealCheckIn) -> Unit = {},
+    /** Deletes the group's check-ins of the day (the row's tick; the caller offers Undo). */
+    onRemoveCheckIns: (checkIns: List<MealCheckIn>) -> Unit = {},
     /** Hide from the row's swipe panel (the caller hides at once and offers Undo). */
     onHideMeal: (Meal) -> Unit = {},
     /** Hidden foods the "Hidden" group lists (already without recipe snapshots and duplicates). */
@@ -127,8 +141,9 @@ fun MealPickerContent(
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         reorder.move(from.key, to.key)
     }
-    // Only one row's swipe panel is open at a time
+    // Only one row's swipe panel is open at a time, and one row's log list
     var openRowKey by remember { mutableStateOf<String?>(null) }
+    var expandedRowKey by remember { mutableStateOf<String?>(null) }
     // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
     // two. They survive rows scrolling out of view (reset when the tab leaves composition).
     val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
@@ -238,33 +253,56 @@ fun MealPickerContent(
                             wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
                         )
                         val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
-                        MealRow(
-                            meal = meal,
-                            controlsFirst = controlsFirst,
-                            open = openRowKey == rowKey,
-                            onOpenChange = { open -> openRowKey = if (open) rowKey else openRowKey.takeIf { it != rowKey } },
-                            draggable = draggable,
-                            handleModifier = handleModifier,
-                            portionStart = start,
-                            portion = portions[portionKey] ?: start,
-                            onPortionChange = { portions[portionKey] = it },
-                            logs = logs,
-                            onAction = { action, value ->
-                                when (action) {
-                                    AmountAction.LOG, AmountAction.LOG_AGAIN -> {
-                                        // Removing the logs later brings back the meal type's start
-                                        portions.remove(portionKey)
-                                        onQuickCheckIn(meal, amountToLogMultiplier(value, meal), categoryId)
-                                    }
-                                    AmountAction.UPDATE ->
-                                        updateTargetMultiplier(value, logs, meal)?.let { onSetGroupTotal(meal, logs, it) }
-                                    AmountAction.REMOVE -> logs.latest?.let(onRemoveCheckIn)
-                                }
-                            },
-                            onClick = { selectedMealId = meal.id },
-                            onEdit = { openRowKey = null; onEditMeal(meal) },
-                            onHide = { openRowKey = null; onHideMeal(meal) }
-                        )
+                        val portion = portions[portionKey] ?: start
+                        val expanded = logs.count > 0 && expandedRowKey == rowKey
+                        val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
+                            logUpdateMultiplier(amount, log, meal)?.let { onUpdateCheckIn(log, it) }
+                        }
+                        Column {
+                            MealRow(
+                                meal = meal,
+                                controlsFirst = controlsFirst,
+                                open = openRowKey == rowKey,
+                                onOpenChange = { open -> openRowKey = if (open) rowKey else openRowKey.takeIf { it != rowKey } },
+                                draggable = draggable,
+                                handleModifier = handleModifier,
+                                portion = portion,
+                                onPortionChange = { portions[portionKey] = it },
+                                logs = logs,
+                                onLog = {
+                                    // Removing the logs later brings back the meal type's start
+                                    portions.remove(portionKey)
+                                    onQuickCheckIn(meal, amountToLogMultiplier(portion, meal), categoryId)
+                                },
+                                onRemoveAll = {
+                                    if (expandedRowKey == rowKey) expandedRowKey = null
+                                    onRemoveCheckIns(logs.inOrder())
+                                },
+                                onUpdateLog = updateLog,
+                                expanded = expanded,
+                                onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
+                                onClick = { selectedMealId = meal.id },
+                                onEdit = { openRowKey = null; onEditMeal(meal) },
+                                onHide = { openRowKey = null; onHideMeal(meal) }
+                            )
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = expanded,
+                                enter = androidx.compose.animation.expandVertically(
+                                    androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+                                ) + androidx.compose.animation.fadeIn(),
+                                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+                            ) {
+                                FoodLogList(
+                                    meal = meal,
+                                    controlsFirst = controlsFirst,
+                                    logs = remember(logs) { logs.inOrder() },
+                                    onUpdate = updateLog,
+                                    onRemove = onRemoveCheckIn,
+                                    // A new log of the meal type's usual amount (the latest log's, once logged)
+                                    onLogAgain = { onQuickCheckIn(meal, amountToLogMultiplier(start, meal), categoryId) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -284,10 +322,13 @@ fun MealPickerContent(
 }
 
 /**
- * One food as a full-width row: image, name and kcal, and the amount box in the food's unit at
- * the outer edge. Not logged in its group on the day shown, the kcal and box preview the pending
- * [portion]; logged, the row is tinted and they show the group's total. Tap opens the details;
- * swipe reveals Edit and Hide (plus the drag handle in custom order).
+ * One food as a full-width row, like an exercise row: image, name and kcal, an amount wheel in the
+ * food's unit and the check-in box at the outer edge. Not logged in its group on the day shown,
+ * the wheel and kcal preview the pending [portion] and the box logs it. Logged, the row is tinted
+ * with a bar on its edge, says when (or how many logs), and a chevron opens its log list; with one
+ * log the wheel edits it, with more it shows the total and opens the list. Unticking removes the
+ * group's logs of the day. Tap opens the details; swipe reveals Edit and Hide (plus the drag
+ * handle in custom order).
  */
 @Composable
 private fun MealRow(
@@ -297,11 +338,14 @@ private fun MealRow(
     onOpenChange: (Boolean) -> Unit,
     draggable: Boolean,
     handleModifier: Modifier,
-    portionStart: Double,
     portion: Double,
     onPortionChange: (Double) -> Unit,
     logs: GroupDayLogs,
-    onAction: (AmountAction, Double) -> Unit,
+    onLog: () -> Unit,
+    onRemoveAll: () -> Unit,
+    onUpdateLog: (MealCheckIn, Double) -> Unit,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onHide: () -> Unit
@@ -309,17 +353,12 @@ private fun MealRow(
     val colors = FormDefaults.colors()
     val unit = stringResource(meal.servingSize_unit.abbreviationResId)
     val logged = logs.count > 0
-    // Logged, the box shows the total and the wheel starts there (so it is one of the values)
-    val shown = if (logged) loggedAmount(logs.totalMultiplier, meal) else portion
-    val wheelStart = if (logged) shown else portionStart
-    val steps = remember(wheelStart, meal.servingSize_unit) { portionWheelValues(wheelStart, meal.servingSize_unit) }
+    val steps = remember(portion, meal.servingSize_unit) { portionWheelValues(portion, meal.servingSize_unit) }
     val kcal = meal.calories * (if (logged) logs.totalMultiplier else portionMultiplier(portion, meal))
-    val amountText = formatWheelValue(shown)
-    val boxDescription = when (amountDescriptionKind(logs.count)) {
-        AmountDescriptionKind.NOT_LOGGED -> stringResource(R.string.food_amount_not_logged_description, meal.name, amountText, unit)
-        AmountDescriptionKind.LOGGED -> stringResource(R.string.food_amount_logged_description, meal.name, amountText, unit)
-        AmountDescriptionKind.LOGGED_SEVERAL ->
-            stringResource(R.string.food_amount_logged_count_description, meal.name, amountText, unit, logs.count)
+    val status = when {
+        logs.count >= 2 -> stringResource(R.string.food_log_count, logs.count)
+        logs.latest != null -> stringResource(R.string.food_logged_at, logTime(logs.latest))
+        else -> null
     }
 
     QuickCheckRow(
@@ -330,6 +369,7 @@ private fun MealRow(
         // Food is the first page: a swipe left turns to Home, so the actions open with a swipe right
         revealFromLeft = true,
         highlight = if (logged) colors.accent.copy(alpha = LOGGED_ROW_TINT_ALPHA) else null,
+        indicator = if (logged) colors.accent else null,
         actions = {
             if (draggable) {
                 SwipeAction(
@@ -346,18 +386,36 @@ private fun MealRow(
         },
         onClick = onClick,
         controls = {
-            // The only control, so it sits at the outer edge either way; a tap opens the wheel
-            FoodAmountPicker(
-                values = steps,
-                amount = shown,
-                unit = unit,
-                count = logs.count,
-                contentDescription = boxDescription,
-                wheelDescription = stringResource(R.string.quick_wheel_description, meal.name, amountText, unit),
-                onPendingChange = onPortionChange,
-                onAction = onAction,
-                width = 60.dp
-            )
+            QuickControls(
+                controlsFirst = controlsFirst,
+                checked = logged,
+                onCheckedChange = { if (logged) onRemoveAll() else onLog() },
+                checkLabel = stringResource(if (logged) R.string.quick_remove_check_in else R.string.quick_check_in, meal.name)
+            ) {
+                val latest = logs.latest
+                when {
+                    logs.count >= 2 -> {
+                        val total = loggedAmount(logs.totalMultiplier, meal)
+                        TotalBox(
+                            amount = total,
+                            unit = unit,
+                            description = stringResource(R.string.food_total_description, meal.name, formatWheelValue(total), unit, logs.count),
+                            expanded = expanded,
+                            onClick = onToggleExpanded,
+                            width = MealAmountWidth
+                        )
+                    }
+                    latest != null -> LogAmountPicker(latest, meal, unit, onUpdateLog, width = MealAmountWidth)
+                    else -> ValuePicker(
+                        values = steps,
+                        value = portion,
+                        onValueChange = onPortionChange,
+                        unit = unit,
+                        contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(portion), unit),
+                        width = MealAmountWidth
+                    )
+                }
+            }
         }
     ) {
         // The name takes the full width above the picture and the kcal
@@ -383,8 +441,36 @@ private fun MealRow(
                     Text(
                         text = " · " + stringResource(R.string.nova_group_format, nova.group),
                         style = MaterialTheme.typography.bodySmall,
-                        color = novaColor(nova.group)
+                        color = novaColor(nova.group),
+                        maxLines = 1
                     )
+                }
+                // When it was logged, or how many logs, in the accent colour
+                if (status != null) {
+                    Text(
+                        text = " · $status",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Takes the rest of the line, pushing the chevron to the end
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (logged) {
+                    val rotation by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        label = "chevron"
+                    )
+                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.ExpandMore,
+                            contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
+                        )
+                    }
                 }
             }
         }
@@ -437,6 +523,196 @@ private fun HiddenMealRow(meal: Meal, controlsFirst: Boolean, onRestore: () -> U
 
 /** Alpha of a hidden food's name and picture. */
 private const val HIDDEN_ROW_ALPHA = 0.5f
+
+/** Width of a row's amount box (wheel or total). */
+private val MealAmountWidth = 60.dp
+
+/**
+ * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
+ * on is passed to [onUpdate] once it closes (so turning it writes one change, with one Undo).
+ */
+@Composable
+private fun LogAmountPicker(
+    log: MealCheckIn,
+    meal: Meal,
+    unit: String,
+    onUpdate: (MealCheckIn, Double) -> Unit,
+    width: Dp,
+    height: Dp = 44.dp,
+    inlineUnit: Boolean = false
+) {
+    val logged = loggedAmount(log.servingSize, meal)
+    // Back to the stored amount whenever it changes (saved, or undone)
+    var pending by remember(log.id, logged) { mutableStateOf(logged) }
+    val steps = remember(logged, meal.servingSize_unit) { portionWheelValues(logged, meal.servingSize_unit) }
+    ValuePicker(
+        values = steps,
+        value = pending,
+        onValueChange = { pending = it },
+        unit = unit,
+        contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(pending), unit),
+        width = width,
+        height = height,
+        inlineUnit = inlineUnit,
+        onClose = { onUpdate(log, pending) }
+    )
+}
+
+/**
+ * A row's day total when it has several logs: looks like the amount wheel's box, but a tap opens
+ * (or closes) the log list, where each log has its own wheel.
+ */
+@Composable
+private fun TotalBox(amount: Double, unit: String, description: String, expanded: Boolean, onClick: () -> Unit, width: Dp) {
+    val accent = FormDefaults.colors().accent
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, if (expanded) accent else MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .size(width = width, height = 44.dp)
+            .semantics { contentDescription = description }
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(
+                text = formatWheelValue(amount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * A logged row's logs of the day, as a stepper in a soft panel under it (like an exercise's sets):
+ * a filled check per log on a rail (tap it to remove that log), its time and kcal, its own amount
+ * wheel, and "Log again" closing the rail.
+ */
+@Composable
+private fun FoodLogList(
+    meal: Meal,
+    controlsFirst: Boolean,
+    logs: List<MealCheckIn>,
+    onUpdate: (MealCheckIn, Double) -> Unit,
+    onRemove: (MealCheckIn) -> Unit,
+    onLogAgain: () -> Unit
+) {
+    val unit = stringResource(meal.servingSize_unit.abbreviationResId)
+    val formColors = FormDefaults.colors()
+    val rail = MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, bottom = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .padding(vertical = 6.dp)
+    ) {
+        logs.forEachIndexed { i, log ->
+            val time = logTime(log)
+            val badge: @Composable () -> Unit = {
+                SetStepBadge(
+                    number = i + 1,
+                    done = true,
+                    lineAbove = if (i == 0) null else formColors.accent,
+                    // The rail continues to the next log, or to "Log again"
+                    lineBelow = if (i < logs.lastIndex) formColors.accent else rail,
+                    label = stringResource(R.string.food_log_remove_one, time, meal.name),
+                    onClick = { onRemove(log) }
+                )
+            }
+            val amount: @Composable () -> Unit = {
+                LogAmountPicker(log, meal, unit, onUpdate, width = 84.dp, height = 36.dp, inlineUnit = true)
+            }
+            val details: @Composable () -> Unit = {
+                Text(
+                    text = time + " · " + stringResource(
+                        R.string.kcal_value_format,
+                        kotlin.math.round(meal.calories * log.servingSize).toLong().toString()
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(SetRowHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (controlsFirst) {
+                    badge()
+                    amount()
+                    Spacer(Modifier.weight(1f))
+                    details()
+                } else {
+                    details()
+                    Spacer(Modifier.weight(1f))
+                    amount()
+                    badge()
+                }
+            }
+        }
+        // "Log again": a dashed circle closing the rail
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SetRowHeight)
+                .clickable(onClick = onLogAgain),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (controlsFirst) Arrangement.Start else Arrangement.End
+        ) {
+            val addBadge: @Composable () -> Unit = {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .width(SetRailWidth)
+                        .fillMaxHeight()
+                        .drawBehind {
+                            val x = size.width / 2
+                            val radius = SetBadgeSize.toPx() / 2
+                            drawLine(rail, Offset(x, 0f), Offset(x, size.height / 2 - radius), strokeWidth = 2.dp.toPx())
+                            drawCircle(
+                                color = formColors.accent,
+                                radius = radius,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                                )
+                            )
+                        }
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = formColors.accent, modifier = Modifier.size(18.dp))
+                }
+            }
+            val addLabel: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(R.string.food_amount_log_again),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = formColors.accent,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
+            if (controlsFirst) {
+                addBadge()
+                addLabel()
+            } else {
+                addLabel()
+                addBadge()
+            }
+        }
+    }
+}
 
 /** The food's picture, or a neutral plate icon so the names line up. */
 @Composable

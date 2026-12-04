@@ -64,6 +64,7 @@ fun formatWheelValue(value: Double): String =
  * doesn't move); the wheel closes itself shortly after it stops, or on a tap on it or outside.
  *
  * @param unit shown under the value, or after it with [inlineUnit] (compact boxes).
+ * @param onClose called when the wheel closes (e.g. to save the settled value once).
  */
 @Composable
 fun ValuePicker(
@@ -75,9 +76,17 @@ fun ValuePicker(
     modifier: Modifier = Modifier,
     width: Dp = 56.dp,
     height: Dp = 44.dp,
-    inlineUnit: Boolean = false
+    inlineUnit: Boolean = false,
+    onClose: () -> Unit = {}
 ) {
     var open by remember { mutableStateOf(false) }
+    val currentOnClose by rememberUpdatedState(onClose)
+    val close = {
+        if (open) {
+            open = false
+            currentOnClose()
+        }
+    }
     val accent = FormDefaults.colors().accent
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Surface(
@@ -110,7 +119,7 @@ fun ValuePicker(
         if (open) {
             Popup(
                 alignment = Alignment.Center,
-                onDismissRequest = { open = false },
+                onDismissRequest = close,
                 properties = PopupProperties(focusable = true)
             ) {
                 // Springs open from the box's height
@@ -122,7 +131,7 @@ fun ValuePicker(
                 LaunchedEffect(scrolling, turned) {
                     if (turned && !scrolling) {
                         delay(900)
-                        open = false
+                        close()
                     }
                 }
                 Box(
@@ -133,7 +142,7 @@ fun ValuePicker(
                             alpha = reveal.value
                         }
                         // A tap (not a drag) on the wheel picks the centred value and closes it
-                        .clickable(interactionSource = null, indication = null) { open = false }
+                        .clickable(interactionSource = null, indication = null) { close() }
                 ) {
                     ValueWheel(
                         values = values,

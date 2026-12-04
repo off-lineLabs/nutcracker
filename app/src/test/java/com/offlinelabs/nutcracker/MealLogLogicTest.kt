@@ -2,10 +2,9 @@ package com.offlinelabs.nutcracker
 
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.groupDayLogs
-import com.offlinelabs.nutcracker.ui.components.dialogs.planSetGroupTotal
+import com.offlinelabs.nutcracker.ui.components.dialogs.inOrder
 import com.offlinelabs.nutcracker.ui.components.dialogs.wheelStartMultiplier
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -57,28 +56,17 @@ class MealLogLogicTest {
         val g = groupDayLogs(emptyList(), 1, 5)
         assertEquals(0, g.count)
         assertNull(g.latest)
-        assertNull(planSetGroupTotal(g, 1.0))
+        assertEquals(emptyList<MealCheckIn>(), g.inOrder())
     }
 
-    @Test fun plan_singleLog200To400() {
-        // 200 g serving: multiplier 1.0 -> 2.0
-        val plan = planSetGroupTotal(groupDayLogs(listOf(ci(1, 5, size = 1.0)), 1, 5), 2.0)!!
-        assertEquals(2.0, plan.updated.servingSize, 1e-9)
-        assertEquals(0, plan.deleted.size)
+    @Test fun inOrder_oldestFirstByTimeThenId() {
+        val g = groupDayLogs(
+            listOf(ci(3, 5, "2026-01-01 15:40:00"), ci(2, 5, "2026-01-01 08:12:00"), ci(1, null, "2026-01-01 15:40:00")),
+            1, 5
+        )
+        assertEquals(listOf(2L, 1L, 3L), g.inOrder().map { it.id })
     }
 
-    @Test fun plan_twoLogsRaiseTotal() {
-        val plan = planSetGroupTotal(groupDayLogs(listOf(ci(1, 5), ci(2, 5)), 1, 5), 3.0)!!
-        assertEquals(2L, plan.updated.id)
-        assertEquals(2.0, plan.updated.servingSize, 1e-9)
-        assertEquals(0, plan.deleted.size)
-    }
-
-    @Test fun plan_twoLogsLowerTotalMerges() {
-        val plan = planSetGroupTotal(groupDayLogs(listOf(ci(1, 5), ci(2, 5)), 1, 5), 0.5)!!
-        assertEquals(2L, plan.updated.id)
-        assertEquals(0.5, plan.updated.servingSize, 1e-9)
-        assertEquals(listOf(1L), plan.deleted.map { it.id })
-        assertNotNull(plan.updated)
-    }
+    @Test fun inOrder_singleLog() =
+        assertEquals(listOf(7L), groupDayLogs(listOf(ci(7, 5)), 1, 5).inOrder().map { it.id })
 }

@@ -99,6 +99,15 @@ internal class DashboardSavedState(
     val editingPillId: MutableState<Long?>
 )
 
+/** A "Logged" check-in snackbar, told apart from other messages by its type. */
+private class LoggedSnackbarVisuals(
+    override val message: String,
+    override val actionLabel: String?,
+    override val duration: SnackbarDuration
+) : androidx.compose.material3.SnackbarVisuals {
+    override val withDismissAction: Boolean = false
+}
+
 /**
  * Everything the dashboard shows and edits: the data loaded from the database, which dialog is
  * open, the list order and grouping, and the shared actions (snackbars, check-in time, list
@@ -343,6 +352,23 @@ internal class DashboardState(
     }
 
     // ----- Snackbars -----
+    // The pending "Logged" snackbar (showing or queued), so it isn't queued twice. A showing
+    // snackbar is only ever dismissed: cancelling the coroutine showing it can leave the host's
+    // queue stuck. Only a "Logged" still waiting for its turn is cancelled.
+    private var loggedSnackbarJob: kotlinx.coroutines.Job? = null
+
+    private fun loggedSnackbarShowing(): Boolean =
+        snackbarHostState.currentSnackbarData?.visuals is LoggedSnackbarVisuals
+
+    /**
+     * Dismisses the showing snackbar and drops a queued "Logged" one, so a message with Undo shows
+     * at once (under the finger that just acted).
+     */
+    fun clearSnackbarsForUndo() {
+        if (loggedSnackbarJob?.isActive == true && !loggedSnackbarShowing()) loggedSnackbarJob?.cancel()
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
+
     fun showSnackbar(message: String) {
         coroutineScope.launch { snackbarHostState.showSnackbar(message = message) }
     }
@@ -350,17 +376,23 @@ internal class DashboardState(
     /**
      * After a successful check-in: on Food/Exercise stay on the tab and offer a way to see it on
      * Home; on Home just show the usual confirmation. Non-blocking, so the code after a check-in
-     * doesn't wait for the snackbar to go away.
+     * doesn't wait for the snackbar to go away. Quick check-ins don't line up a row of them: a
+     * showing one is replaced, and a queued one is left to show.
      */
     fun showCheckInLoggedSnackbar(homeMessage: String) {
-        coroutineScope.launch {
+        if (loggedSnackbarJob?.isActive == true) {
+            if (loggedSnackbarShowing()) snackbarHostState.currentSnackbarData?.dismiss() else return
+        }
+        loggedSnackbarJob = coroutineScope.launch {
             if (pagerState.currentPage == DASHBOARD_PAGE_HOME) {
-                snackbarHostState.showSnackbar(message = homeMessage)
+                snackbarHostState.showSnackbar(LoggedSnackbarVisuals(homeMessage, null, SnackbarDuration.Short))
             } else {
                 val result = snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.snackbar_logged),
-                    actionLabel = context.getString(R.string.snackbar_view),
-                    duration = SnackbarDuration.Long
+                    LoggedSnackbarVisuals(
+                        message = context.getString(R.string.snackbar_logged),
+                        actionLabel = context.getString(R.string.snackbar_view),
+                        duration = SnackbarDuration.Long
+                    )
                 )
                 if (result == SnackbarResult.ActionPerformed) {
                     pagerState.animateScrollToPage(DASHBOARD_PAGE_HOME)

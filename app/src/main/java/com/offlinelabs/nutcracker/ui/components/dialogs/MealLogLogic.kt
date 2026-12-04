@@ -48,24 +48,12 @@ fun groupDayLogs(dayCheckIns: List<MealCheckIn>, mealId: Long, categoryId: Long?
     )
 }
 
+/** The group's logs oldest first, as the expanded row lists them. */
+fun GroupDayLogs.inOrder(): List<MealCheckIn> =
+    (others + listOfNotNull(latest)).sortedWith(compareBy<MealCheckIn>({ it.checkInDateTime }, { it.id }))
+
 /** What to write so a group's total changes: [updated] is saved, [deleted] are removed. */
 data class UpdatePlan(val updated: MealCheckIn, val deleted: List<MealCheckIn>)
-
-/**
- * Plan that makes the group's total [newTotalMultiplier]. The latest log takes the difference
- * (newTotal minus the others); if that would fall below [MIN_SERVING_MULTIPLIER] the logs are
- * merged instead: the latest gets the whole total and the others are deleted. Null when [logs]
- * has no log.
- */
-fun planSetGroupTotal(logs: GroupDayLogs, newTotalMultiplier: Double): UpdatePlan? {
-    val latest = logs.latest ?: return null
-    val remainder = newTotalMultiplier - logs.others.sumOf { it.servingSize }
-    return if (remainder >= MIN_SERVING_MULTIPLIER - 1e-9) {
-        UpdatePlan(latest.copy(servingSize = remainder), emptyList())
-    } else {
-        UpdatePlan(latest.copy(servingSize = newTotalMultiplier), logs.others)
-    }
-}
 
 /** The check-in behind a row of the day's nutrition summary (same id, so it can be updated or deleted). */
 fun com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry.toMealCheckIn(): MealCheckIn = MealCheckIn(
@@ -90,29 +78,14 @@ fun loggedAmount(totalMultiplier: Double, meal: Meal): Double =
 fun amountToLogMultiplier(amount: Double, meal: Meal): Double =
     maxOf(MIN_SERVING_MULTIPLIER, portionMultiplier(amount, meal))
 
-/** The buttons under a row's amount wheel. */
-enum class AmountAction { LOG, UPDATE, LOG_AGAIN, REMOVE }
-
-/** Not logged: only Log. Logged: Update, Log again and Remove. */
-fun amountActions(logged: Boolean): List<AmountAction> =
-    if (logged) listOf(AmountAction.UPDATE, AmountAction.LOG_AGAIN, AmountAction.REMOVE) else listOf(AmountAction.LOG)
-
 /**
- * New total multiplier for Update, or null when the wheel still shows the logged amount
- * ([loggedAmount]): nothing to write, so a rounded total (e.g. 33.3 g shown as 33) isn't changed.
+ * New serving multiplier for [log] from its amount wheel, or null when the wheel still shows the
+ * log's amount ([loggedAmount]): nothing to write, so a rounded amount (33.3 g shown as 33) isn't changed.
  */
-fun updateTargetMultiplier(wheelAmount: Double, logs: GroupDayLogs, meal: Meal): Double? =
-    if (logs.count == 0 || kotlin.math.abs(wheelAmount - loggedAmount(logs.totalMultiplier, meal)) < 1e-6) null
+fun logUpdateMultiplier(wheelAmount: Double, log: MealCheckIn, meal: Meal): Double? =
+    if (kotlin.math.abs(wheelAmount - loggedAmount(log.servingSize, meal)) < 1e-6) null
     else amountToLogMultiplier(wheelAmount, meal)
 
-/** Which content description the amount box uses. */
-enum class AmountDescriptionKind { NOT_LOGGED, LOGGED, LOGGED_SEVERAL }
-
-fun amountDescriptionKind(count: Int): AmountDescriptionKind = when {
-    count <= 0 -> AmountDescriptionKind.NOT_LOGGED
-    count == 1 -> AmountDescriptionKind.LOGGED
-    else -> AmountDescriptionKind.LOGGED_SEVERAL
-}
-
-/** The ×N badge shows from two logs on. */
-fun showsCountBadge(count: Int): Boolean = count >= 2
+/** "HH:mm" of a check-in (checkInDateTime is "yyyy-MM-dd HH:mm:ss"), or "" if malformed. */
+fun logTime(checkIn: MealCheckIn): String =
+    checkIn.checkInDateTime.takeIf { it.length >= 16 }?.substring(11, 16).orEmpty()
