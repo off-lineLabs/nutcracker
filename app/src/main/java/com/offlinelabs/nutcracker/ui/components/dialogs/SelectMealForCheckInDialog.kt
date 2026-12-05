@@ -51,7 +51,11 @@ import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
-import com.offlinelabs.nutcracker.ui.components.lists.QuickControls
+import com.offlinelabs.nutcracker.ui.components.lists.CheckInBox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
@@ -147,6 +151,70 @@ fun MealPickerContent(
     // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
     // two. They survive rows scrolling out of view (reset when the tab leaves composition).
     val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
+
+    // One food row (and its log list) under [categoryId]; hidden foods pass [onRestore] and are
+    // logged without a meal type like the ungrouped view
+    val mealEntry: @Composable (Meal, Long?, String, Boolean, Modifier, (() -> Unit)?) -> Unit =
+        { meal, categoryId, rowKey, draggable, handleModifier, onRestore ->
+            val portionKey = meal.id to categoryId
+            val start = portionWheelStart(
+                meal,
+                wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
+            )
+            val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
+            val portion = portions[portionKey] ?: start
+            val expanded = logs.count > 0 && expandedRowKey == rowKey
+            val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
+                logUpdateMultiplier(amount, log, meal)?.let { onUpdateCheckIn(log, it) }
+            }
+            Column {
+                MealRow(
+                    meal = meal,
+                    controlsFirst = controlsFirst,
+                    open = openRowKey == rowKey,
+                    onOpenChange = { open -> openRowKey = if (open) rowKey else openRowKey.takeIf { it != rowKey } },
+                    draggable = draggable,
+                    handleModifier = handleModifier,
+                    portion = portion,
+                    onPortionChange = { portions[portionKey] = it },
+                    logs = logs,
+                    onLog = {
+                        // Removing the logs later brings back the meal type's start
+                        portions.remove(portionKey)
+                        onQuickCheckIn(meal, amountToLogMultiplier(portion, meal), categoryId)
+                    },
+                    onRemoveAll = {
+                        if (expandedRowKey == rowKey) expandedRowKey = null
+                        onRemoveCheckIns(logs.inOrder())
+                    },
+                    onUpdateLog = updateLog,
+                    expanded = expanded,
+                    onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
+                    // Hidden foods aren't in [meals], so they have no details dialog
+                    onClick = { if (onRestore == null) selectedMealId = meal.id },
+                    onEdit = { openRowKey = null; onEditMeal(meal) },
+                    onHide = { openRowKey = null; onHideMeal(meal) },
+                    onRestore = onRestore?.let { restore -> { openRowKey = null; restore() } }
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = expanded,
+                    enter = androidx.compose.animation.expandVertically(
+                        androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+                    ) + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+                ) {
+                    FoodLogList(
+                        meal = meal,
+                        controlsFirst = controlsFirst,
+                        logs = remember(logs) { logs.inOrder() },
+                        onUpdate = updateLog,
+                        onRemove = onRemoveCheckIn,
+                        // A new log of the meal type's usual amount (the latest log's, once logged)
+                        onLogAgain = { onQuickCheckIn(meal, amountToLogMultiplier(start, meal), categoryId) }
+                    )
+                }
+            }
+        }
 
     // Rows span the full width; the other items keep the screen's side padding
     LazyColumn(
@@ -247,62 +315,7 @@ fun MealPickerContent(
                         // The handle lives in the swipe panel instead of beside the row
                         showHandle = false
                     ) { handleModifier ->
-                        val portionKey = meal.id to categoryId
-                        val start = portionWheelStart(
-                            meal,
-                            wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
-                        )
-                        val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
-                        val portion = portions[portionKey] ?: start
-                        val expanded = logs.count > 0 && expandedRowKey == rowKey
-                        val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
-                            logUpdateMultiplier(amount, log, meal)?.let { onUpdateCheckIn(log, it) }
-                        }
-                        Column {
-                            MealRow(
-                                meal = meal,
-                                controlsFirst = controlsFirst,
-                                open = openRowKey == rowKey,
-                                onOpenChange = { open -> openRowKey = if (open) rowKey else openRowKey.takeIf { it != rowKey } },
-                                draggable = draggable,
-                                handleModifier = handleModifier,
-                                portion = portion,
-                                onPortionChange = { portions[portionKey] = it },
-                                logs = logs,
-                                onLog = {
-                                    // Removing the logs later brings back the meal type's start
-                                    portions.remove(portionKey)
-                                    onQuickCheckIn(meal, amountToLogMultiplier(portion, meal), categoryId)
-                                },
-                                onRemoveAll = {
-                                    if (expandedRowKey == rowKey) expandedRowKey = null
-                                    onRemoveCheckIns(logs.inOrder())
-                                },
-                                onUpdateLog = updateLog,
-                                expanded = expanded,
-                                onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
-                                onClick = { selectedMealId = meal.id },
-                                onEdit = { openRowKey = null; onEditMeal(meal) },
-                                onHide = { openRowKey = null; onHideMeal(meal) }
-                            )
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = expanded,
-                                enter = androidx.compose.animation.expandVertically(
-                                    androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
-                                ) + androidx.compose.animation.fadeIn(),
-                                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
-                            ) {
-                                FoodLogList(
-                                    meal = meal,
-                                    controlsFirst = controlsFirst,
-                                    logs = remember(logs) { logs.inOrder() },
-                                    onUpdate = updateLog,
-                                    onRemove = onRemoveCheckIn,
-                                    // A new log of the meal type's usual amount (the latest log's, once logged)
-                                    onLogAgain = { onQuickCheckIn(meal, amountToLogMultiplier(start, meal), categoryId) }
-                                )
-                            }
-                        }
+                        mealEntry(meal, categoryId, rowKey, draggable, handleModifier, null)
                     }
                 }
             }
@@ -314,7 +327,7 @@ fun MealPickerContent(
                     )
                 }
                 items(hiddenMeals, key = { "hidden_${it.id}" }) { meal ->
-                    HiddenMealRow(meal, controlsFirst) { onRestoreMeal(meal) }
+                    mealEntry(meal, null, "hidden_${meal.id}", false, Modifier) { onRestoreMeal(meal) }
                 }
             }
         }
@@ -322,13 +335,15 @@ fun MealPickerContent(
 }
 
 /**
- * One food as a full-width row, like an exercise row: image, name and kcal, an amount wheel in the
- * food's unit and the check-in box at the outer edge. Not logged in its group on the day shown,
- * the wheel and kcal preview the pending [portion] and the box logs it. Logged, the row is tinted
- * with a bar on its edge, says when (or how many logs), and a chevron opens its log list; with one
- * log the wheel edits it, with more it shows the total and opens the list. Unticking removes the
- * group's logs of the day. Tap opens the details; swipe reveals Edit and Hide (plus the drag
- * handle in custom order).
+ * One food as a full-width row, like an exercise row: the check-in box at the outer edge, an
+ * amount wheel in the food's unit, the picture and three lines (name, kcal, NOVA). Not logged in
+ * its group on the day shown, the wheel and kcal preview the pending [portion] and the box logs
+ * it. Logged, the row is tinted with a bar on its edge and a chevron opens its log list. With one
+ * log the wheel edits it and unticking removes it; with more, a small count sits under the box,
+ * the wheel shows the total, and the box and the total open the list instead (where each log is
+ * edited or removed). Tap opens the details; swipe reveals Edit and Hide (plus the drag handle in
+ * custom order). A hidden food ([onRestore]) is faded and struck through, logs the same way, and
+ * has an eye button (and a swipe action) that restores it.
  */
 @Composable
 private fun MealRow(
@@ -348,18 +363,18 @@ private fun MealRow(
     onToggleExpanded: () -> Unit,
     onClick: () -> Unit,
     onEdit: () -> Unit,
-    onHide: () -> Unit
+    onHide: () -> Unit,
+    onRestore: (() -> Unit)? = null
 ) {
     val colors = FormDefaults.colors()
+    val hidden = onRestore != null
+    val several = logs.count >= 2
     val unit = stringResource(meal.servingSize_unit.abbreviationResId)
     val logged = logs.count > 0
     val steps = remember(portion, meal.servingSize_unit) { portionWheelValues(portion, meal.servingSize_unit) }
     val kcal = meal.calories * (if (logged) logs.totalMultiplier else portionMultiplier(portion, meal))
-    val status = when {
-        logs.count >= 2 -> stringResource(R.string.food_log_count, logs.count)
-        logs.latest != null -> stringResource(R.string.food_logged_at, logTime(logs.latest))
-        else -> null
-    }
+    // With several logs the count under the box says it
+    val status = logs.latest?.takeIf { !several }?.let { stringResource(R.string.food_logged_at, logTime(it)) }
 
     QuickCheckRow(
         controlsFirst = controlsFirst,
@@ -382,19 +397,37 @@ private fun MealRow(
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), colors.accent, colors.onAccent, onClick = onEdit)
-            SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
+            if (onRestore != null) {
+                SwipeAction(Icons.Filled.Visibility, stringResource(R.string.restore_food, meal.name), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onRestore)
+            } else {
+                SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
+            }
         },
         onClick = onClick,
         controls = {
-            QuickControls(
-                controlsFirst = controlsFirst,
-                checked = logged,
-                onCheckedChange = { if (logged) onRemoveAll() else onLog() },
-                checkLabel = stringResource(if (logged) R.string.quick_remove_check_in else R.string.quick_check_in, meal.name)
-            ) {
+            val box: @Composable () -> Unit = {
+                LogCheckBox(
+                    logged = logged,
+                    count = logs.count,
+                    // Several logs: we can't tell which one to remove, so the box opens the list
+                    onClick = {
+                        when {
+                            several -> onToggleExpanded()
+                            logged -> onRemoveAll()
+                            else -> onLog()
+                        }
+                    },
+                    label = when {
+                        several -> stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name)
+                        logged -> stringResource(R.string.quick_remove_check_in, meal.name)
+                        else -> stringResource(R.string.quick_check_in, meal.name)
+                    }
+                )
+            }
+            val amount: @Composable () -> Unit = {
                 val latest = logs.latest
                 when {
-                    logs.count >= 2 -> {
+                    several -> {
                         val total = loggedAmount(logs.totalMultiplier, meal)
                         TotalBox(
                             amount = total,
@@ -416,36 +449,36 @@ private fun MealRow(
                     )
                 }
             }
+            if (controlsFirst) {
+                box()
+                amount()
+            } else {
+                amount()
+                box()
+            }
         }
     ) {
-        // The name takes the full width above the picture and the kcal
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+        val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
+        Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 48.dp) }
+        // Name, kcal (and when it was logged), NOVA: one line each beside the picture
+        Column(modifier = Modifier.weight(1f).padding(start = 4.dp).alpha(fade)) {
             Text(
                 text = meal.name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
+                textDecoration = if (hidden) TextDecoration.LineThrough else null,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                MealThumbnail(meal)
-                Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
-                // Only real NOVA groups (1–4); some imported foods carry a 0
-                meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
-                    Text(
-                        text = " · " + stringResource(R.string.nova_group_format, nova.group),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = novaColor(nova.group),
-                        maxLines = 1
-                    )
-                }
-                // When it was logged, or how many logs, in the accent colour
+                // When it was logged, in the accent colour
                 if (status != null) {
                     Text(
                         text = " · $status",
@@ -453,71 +486,77 @@ private fun MealRow(
                         fontWeight = FontWeight.Medium,
                         color = colors.accent,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        // Takes the rest of the line, pushing the chevron to the end
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (logged) {
-                    val rotation by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        label = "chevron"
-                    )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                        )
-                    }
-                }
+            }
+            // Only real NOVA groups (1–4); some imported foods carry a 0
+            meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
+                Text(
+                    text = stringResource(R.string.nova_group_format, nova.group),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = novaColor(nova.group),
+                    maxLines = 1
+                )
+            }
+        }
+        if (onRestore != null) {
+            IconButton(onClick = onRestore, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Filled.Visibility,
+                    contentDescription = stringResource(R.string.restore_food, meal.name),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (logged) {
+            val rotation by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chevron"
+            )
+            IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer { rotationZ = rotation }
+                )
             }
         }
     }
 }
 
 /**
- * A hidden food: faded, name struck through, with an eye button (instead of the amount box) that
- * restores it. No swipe actions, no dragging, and a tap does nothing, so it can't be logged by accident.
+ * A row's check-in box with, from two logs on, their count in a small filled circle just under it
+ * (drawn over the row's padding, so rows keep their height). The count is left out of the
+ * accessibility tree: the box's [label] and the total's description already say it.
  */
 @Composable
-private fun HiddenMealRow(meal: Meal, controlsFirst: Boolean, onRestore: () -> Unit) {
-    val restore: @Composable () -> Unit = {
-        IconButton(onClick = onRestore) {
-            Icon(
-                Icons.Filled.Visibility,
-                contentDescription = stringResource(R.string.restore_food, meal.name),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().listSidePadding().padding(vertical = 4.dp)
-    ) {
-        if (controlsFirst) restore()
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp).alpha(HIDDEN_ROW_ALPHA)) {
-            Text(
-                text = meal.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                textDecoration = TextDecoration.LineThrough,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                MealThumbnail(meal)
-                Spacer(Modifier.width(8.dp))
+private fun LogCheckBox(logged: Boolean, count: Int, onClick: () -> Unit, label: String) {
+    val colors = FormDefaults.colors()
+    Box(contentAlignment = Alignment.Center) {
+        CheckInBox(ToggleableState(logged), onClick, label)
+        if (count >= 2) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 4.dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .clearAndSetSemantics {}
+            ) {
                 Text(
-                    text = stringResource(R.string.kcal_value_format, meal.calories.toString()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = if (count > 9) "9+" else count.toString(),
+                    color = colors.onAccent,
+                    fontSize = 10.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
             }
         }
-        if (!controlsFirst) restore()
     }
 }
 
@@ -716,7 +755,7 @@ private fun FoodLogList(
 
 /** The food's picture, or a neutral plate icon so the names line up. */
 @Composable
-private fun MealThumbnail(meal: Meal) {
+private fun MealThumbnail(meal: Meal, size: Dp = 40.dp) {
     // Foods deleted before 2.1.0 lost their local picture; fall back to the online one when restored
     val localPath = meal.localImagePath
     val localExists = remember(localPath) { localPath != null && java.io.File(localPath).exists() }
@@ -727,12 +766,12 @@ private fun MealThumbnail(meal: Meal) {
             model = model,
             contentDescription = stringResource(R.string.food_image),
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(40.dp).clip(shape)
+            modifier = Modifier.size(size).clip(shape)
         )
     } else {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
+            modifier = Modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Icon(Icons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }

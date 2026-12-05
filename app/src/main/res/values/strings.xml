@@ -834,7 +834,6 @@
     <string name="quick_check_ins_removed">Check-in removed</string>
     <string name="food_amount_log_again">Log again</string>
     <string name="food_logged_at">Logged %1$s</string>
-    <string name="food_log_count">%1$d logs</string>
     <string name="food_total_description">%1$s: %2$s %3$s in %4$d logs. Tap to show them</string>
     <string name="show_food_logs">Show the logs of %1$s</string>
     <string name="hide_food_logs">Hide the logs of %1$s</string>
@@ -885,11 +884,11 @@
     <string name="set_remove">Remove set %1$d of %2$s</string>
     <string name="faq_section_general">General</string>
     <string name="faq_quick_food_q">How do I check in a food quickly?</string>
-    <string name="faq_quick_food_a">In the Food tab, tap a food’s amount to choose how much (it starts at what you last logged under that meal type and shows its calories), then tick its box: the food is logged on the day shown at the top. A logged food’s row is highlighted with a bar on its edge and says when it was logged. Change its amount to update the log, or tap the arrow to see each log of the day, change or remove one, or Log again as a separate entry. Unticking the box removes the day’s logs; Undo brings them back.</string>
+    <string name="faq_quick_food_a">In the Food tab, tap a food’s amount to choose how much (it starts at what you last logged under that meal type and shows its calories), then tick its box: the food is logged on the day shown at the top. A logged food’s row is highlighted with a bar on its edge and says when it was logged. Change its amount to update the log, or tap the arrow to see each log of the day, change or remove one, or Log again as a separate entry. With one log, unticking the box removes it. With two or more, a small number under the box counts them, and the box opens the list so you choose which to remove. Undo brings removed logs back.</string>
     <string name="faq_meal_types_q">What are meal types?</string>
     <string name="faq_meal_types_a">Tag foods as Breakfast, Lunch, Dinner, Snack or your own types when adding or editing them, then group the Food list by meal type. A food can be in several types. Logging a food under a meal type remembers it, so a banana logged under Breakfast isn’t shown as logged under Snack, and each meal type starts its wheel at the amount you last logged there.</string>
-    <string name="faq_food_swipe_q">How do I edit or delete a food from the list?</string>
-    <string name="faq_food_swipe_a">Swipe the food to the right to show Edit and Delete (and the drag handle in your own order). Swiping to the left changes the page, as usual.</string>
+    <string name="faq_food_swipe_q">How do I edit or hide a food from the list?</string>
+    <string name="faq_food_swipe_a">Swipe the food to the right to show Edit and Hide (and the drag handle in your own order). Swiping to the left changes the page, as usual. The eye button above the list shows hidden foods, faded, at the end: you can still log them, or tap their eye to bring them back.</string>
     <string name="faq_quick_exercise_q">How do I check in an exercise quickly?</string>
     <string name="faq_quick_exercise_a">In the Exercise tab, each exercise has number boxes and a check-in box. For strength exercises, set the weight (it starts at your heaviest logged weight) and the reps (they start at your last check-in); cardio has minutes and bodyweight has reps. Tick the box to log all the sets at once on the day shown at the top; untick it to remove that day’s check-in, with Undo.</string>
     <string name="faq_sets_q">Can I log each set separately?</string>

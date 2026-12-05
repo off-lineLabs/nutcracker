@@ -761,7 +761,6 @@
     <string name="quick_check_ins_removed">Registro removido</string>
     <string name="food_amount_log_again">Registrar de novo</string>
     <string name="food_logged_at">Registrado %1$s</string>
-    <string name="food_log_count">%1$d registros</string>
     <string name="food_total_description">%1$s: %2$s %3$s em %4$d registros. Toque para vê-los</string>
     <string name="show_food_logs">Mostrar os registros de %1$s</string>
     <string name="hide_food_logs">Ocultar os registros de %1$s</string>
@@ -813,11 +812,11 @@
     <string name="set_remove">Remover a série %1$d de %2$s</string>
     <string name="faq_section_general">Geral</string>
     <string name="faq_quick_food_q">Como registro um alimento rapidamente?</string>
-    <string name="faq_quick_food_a">Na aba Comida, toque na quantidade de um alimento para escolher quanto (ela começa no que você registrou da última vez nesse tipo de refeição e mostra as calorias) e marque a caixa: o alimento é registrado no dia mostrado no topo. A linha de um alimento registrado fica destacada com uma barra na borda e mostra quando foi registrado. Mude a quantidade para atualizar o registro, ou toque na seta para ver cada registro do dia, mudar ou remover um, ou Registrar de novo como um registro separado. Desmarcar a caixa remove os registros do dia; Desfazer traz de volta.</string>
+    <string name="faq_quick_food_a">Na aba Comida, toque na quantidade de um alimento para escolher quanto (ela começa no que você registrou da última vez nesse tipo de refeição e mostra as calorias) e marque a caixa: o alimento é registrado no dia mostrado no topo. A linha de um alimento registrado fica destacada com uma barra na borda e mostra quando foi registrado. Mude a quantidade para atualizar o registro, ou toque na seta para ver cada registro do dia, mudar ou remover um, ou Registrar de novo como um registro separado. Com um registro, desmarcar a caixa o remove. Com dois ou mais, um pequeno número sob a caixa os conta e a caixa abre a lista para você escolher qual remover. Desfazer traz de volta os registros removidos.</string>
     <string name="faq_meal_types_q">O que são tipos de refeição?</string>
     <string name="faq_meal_types_a">Marque os alimentos como Café da manhã, Almoço, Jantar, Lanche ou seus próprios tipos ao adicionar ou editar, e agrupe a lista de Comida por tipo. Um alimento pode estar em vários tipos. Ao registrar um alimento dentro de um tipo, isso fica guardado: uma banana registrada no Café da manhã não aparece como registrada no Lanche, e cada tipo começa a roda na quantidade que você registrou por último nele.</string>
-    <string name="faq_food_swipe_q">Como edito ou excluo um alimento da lista?</string>
-    <string name="faq_food_swipe_a">Deslize o alimento para a direita para ver Editar e Excluir (e a alça de arrastar na sua ordem personalizada). Deslizar para a esquerda muda de página, como sempre.</string>
+    <string name="faq_food_swipe_q">Como edito ou oculto um alimento da lista?</string>
+    <string name="faq_food_swipe_a">Deslize o alimento para a direita para ver Editar e Ocultar (e a alça de arrastar na sua ordem personalizada). Deslizar para a esquerda muda de página, como sempre. O botão do olho acima da lista mostra os alimentos ocultos, esmaecidos, no final: você ainda pode registrá-los ou tocar no olho deles para trazê-los de volta.</string>
     <string name="faq_quick_exercise_q">Como registro um exercício rapidamente?</string>
     <string name="faq_quick_exercise_a">Na aba Exercício, cada exercício tem caixas de números e uma caixa de registro. Nos de força, ajuste o peso (começa no seu maior peso registrado) e as repetições (começam no seu último registro); cardio tem minutos e peso corporal tem repetições. Marque a caixa para registrar todas as séries de uma vez no dia mostrado no topo; desmarque para remover o registro desse dia, com Desfazer.</string>
     <string name="faq_sets_q">Posso registrar cada série separadamente?</string>

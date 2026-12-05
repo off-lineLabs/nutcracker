@@ -13,10 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Supplement icons: pick one from a preset (pill, vitamin D, omega-3, protein, iron, herbal, sleep and more) for each supplement
 - Supplement reminders: set a daily time for a supplement and get a notification around then, with a "Mark as taken" button. It is skipped when you've already taken it that day, and reminders come back after a restart
 - Meal types when adding a food from the barcode scan or the food database search, as in the manual form; a check-in made there is logged under the chosen meal type
-- An eye button next to the Food tab's sort and group bar shows your hidden foods, struck through, so you can restore them and log them again
+- An eye button next to the Food tab's sort and group bar shows your hidden foods, struck through, so you can still log them or restore them
 
 ### Changed
-- Logged foods stand out in the Food tab: the row is highlighted with a bar on its edge and says when it was logged. Changing its amount updates the log (e.g. 200 ml of milk becomes 400 ml), and like an exercise's sets the row expands to list each log of the day, where you can change or remove one or Log again as a separate entry
+- Logged foods stand out in the Food tab: the row is highlighted with a bar on its edge and says when it was logged. Changing its amount updates the log (e.g. 200 ml of milk becomes 400 ml), and like an exercise's sets the row expands to list each log of the day, where you can change or remove one or Log again as a separate entry. With two or more logs a small count sits under the box, and the box opens that list instead of removing them all
+- Food rows are more compact: box, amount and picture side by side, with the name, calories and NOVA group stacked next to them
 - The amount wheel starts from what you last logged under the same meal type, so Breakfast and Snack keep their own usual portions
 - Supplements show as tiles with their full name, icon and taken or reminder time, and there is no longer a limit of 5
 - Deleting a food from the Food tab now hides it (with Undo) and keeps its picture, so it can be restored later
