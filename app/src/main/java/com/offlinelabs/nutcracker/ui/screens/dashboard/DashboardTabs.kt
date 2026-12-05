@@ -2,6 +2,15 @@ package com.offlinelabs.nutcracker.ui.screens.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -32,6 +41,8 @@ import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.ExercisePickerContent
 import com.offlinelabs.nutcracker.ui.components.dialogs.MealPickerContent
+import com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan
+import com.offlinelabs.nutcracker.ui.components.dialogs.toMealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.quickCheckIn
 import com.offlinelabs.nutcracker.ui.components.gym.GymDropdown
 import com.offlinelabs.nutcracker.ui.components.gym.selectedGymOrNull
@@ -44,6 +55,8 @@ import kotlinx.coroutines.launch
 /** The Food tab: the food list with search, scan, recipes, order and grouping. */
 @Composable
 internal fun DashboardState.FoodTab() {
+    // Session-level (not persisted): the eye toggle lists the hidden foods for restoring
+    var showHidden by rememberSaveable { mutableStateOf(false) }
     MealPickerContent(
         meals = meals,
         onAddMeal = { showAddMealDialog = true },
@@ -57,24 +70,41 @@ internal fun DashboardState.FoodTab() {
         canReorder = { mealSort == ListSort.CUSTOM },
         onReorder = { key, ids -> saveMealOrder(key, ids) },
         arrangementBar = {
-            ListArrangementBar(
-                sort = mealSort,
-                descending = mealDescending,
-                onSortChange = { changeMealSort(it) },
-                onDescendingChange = { changeMealDescending(it) },
-                grouping = mealGrouping,
-                groupings = MealGrouping.entries,
-                groupingLabel = { mealGroupingLabel(it) },
-                onGroupingChange = { changeMealGrouping(it) }
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ListArrangementBar(
+                    sort = mealSort,
+                    descending = mealDescending,
+                    onSortChange = { changeMealSort(it) },
+                    onDescendingChange = { changeMealDescending(it) },
+                    grouping = mealGrouping,
+                    groupings = MealGrouping.entries,
+                    groupingLabel = { mealGroupingLabel(it) },
+                    onGroupingChange = { changeMealGrouping(it) },
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { showHidden = !showHidden }) {
+                    Icon(
+                        imageVector = if (showHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                        contentDescription = stringResource(
+                            if (showHidden) R.string.hide_hidden_foods else R.string.show_hidden_foods
+                        ),
+                        tint = if (showHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
+        hiddenMeals = hiddenFoods,
+        showHidden = showHidden,
+        onRestoreMeal = { restoreMeal(it) },
         controlsFirst = controlsFirst,
-        checkedInIds = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.mealId }.toSet() },
-        checkedInCategoryKeys = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.mealId to it.mealCategoryId }.toSet() },
+        dayCheckIns = remember(dailyMealCheckIns) { dailyMealCheckIns.map { it.toMealCheckIn() } },
         lastServings = mealLastServings,
+        lastServingsByCategory = mealLastServingsByCategory,
         onQuickCheckIn = { meal, multiplier, categoryId -> quickCheckInMeal(meal, multiplier, categoryId) },
-        onRemoveCheckIns = { meal, categoryId -> removeMealDayCheckIns(meal, categoryId) },
-        onDeleteMeal = { confirmDeleteMeal(it) }
+        onUpdateCheckIn = { checkIn, multiplier -> updateMealCheckIn(checkIn, multiplier) },
+        onRemoveCheckIn = { removeMealCheckIns(listOf(it)) },
+        onRemoveCheckIns = { removeMealCheckIns(it) },
+        onHideMeal = { hideMeal(it) }
     )
 }
 
@@ -261,44 +291,92 @@ private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Doubl
 }
 
 /**
- * Unticking a food removes that day's check-ins of it, with Undo: in a meal type group that type's
- * (and those without a type, which show there too), elsewhere all of them.
+ * A food log's amount wheel (on its row, or in the row's log list): the check-in gets
+ * [servingMultiplier], with Undo putting it back as it was.
  */
-private fun DashboardState.removeMealDayCheckIns(meal: Meal, mealCategoryId: Long?) {
+private fun DashboardState.updateMealCheckIn(checkIn: MealCheckIn, servingMultiplier: Double) {
+    val plan = UpdatePlan(checkIn.copy(servingSize = servingMultiplier), emptyList())
+    val before = listOf(checkIn)
     coroutineScope.launch {
-        val removed = foodLogRepository.removeMealCheckIns(meal.id, selectedDateString, mealCategoryId)
-        if (removed.isNotEmpty()) {
+        try {
+            foodLogRepository.applyCheckInUpdate(plan)
+            // Replace a showing "Logged · View" so the Undo lands under the finger right away
+            clearSnackbarsForUndo()
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(R.string.quick_check_ins_removed),
+                message = context.getString(R.string.food_log_updated),
                 actionLabel = context.getString(R.string.undo),
                 duration = SnackbarDuration.Short
             )
-            if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(removed)
+            if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(before)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Food log update failed", e)
+            snackbarHostState.showSnackbar(message = context.getString(R.string.check_in_completed_error))
         }
     }
 }
 
-/** Asks before deleting [meal] (from the row's swipe actions or its edit form). */
-internal fun DashboardState.confirmDeleteMeal(meal: Meal, onDeleted: () -> Unit = {}) {
-    pendingDelete = PendingDelete(
-        title = context.getString(R.string.confirm_delete_meal_title),
-        message = context.getString(R.string.confirm_delete_meal_message, meal.name)
-    ) {
-        coroutineScope.launch {
-            try {
-                foodLogRepository.deleteMeal(meal)
-                snackbarHostState.showSnackbar(message = context.getString(R.string.meal_deleted_success))
-            } catch (e: Exception) {
-                AppLogger.exception("DashboardScreen", "Failed to delete meal", e, mapOf(
-                    "mealId" to meal.id.toString(),
-                    "mealName" to meal.name
-                ))
-                snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_delete_meal_with_reason, e.message.orEmpty())
-                )
-            }
+/**
+ * Removes food logs: one (its tick in a row's log list) or a group's day (the row's tick), with
+ * Undo putting them all back.
+ */
+private fun DashboardState.removeMealCheckIns(checkIns: List<MealCheckIn>) {
+    if (checkIns.isEmpty()) return
+    coroutineScope.launch {
+        try {
+            checkIns.forEach { foodLogRepository.deleteMealCheckIn(it) }
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Food log removal failed", e)
+            return@launch
         }
-        onDeleted()
+        clearSnackbarsForUndo()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(if (checkIns.size > 1) R.string.food_logs_removed else R.string.food_log_removed),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(checkIns)
+    }
+}
+
+/**
+ * Hides [meal] at once (from the row's swipe actions or its edit form), with Undo. Its picture and
+ * check-ins stay; the Food tab's eye toggle lists it for restoring.
+ */
+internal fun DashboardState.hideMeal(meal: Meal, onHidden: () -> Unit = {}) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.hideMeal(meal)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to hide meal", e, mapOf(
+                "mealId" to meal.id.toString(),
+                "mealName" to meal.name
+            ))
+            snackbarHostState.showSnackbar(
+                message = context.getString(R.string.failed_to_delete_meal_with_reason, e.message.orEmpty())
+            )
+            return@launch
+        }
+        onHidden()
+        clearSnackbarsForUndo()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.food_hidden),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMeal(meal.id)
+    }
+}
+
+/** Makes a hidden food visible again (the eye button of a hidden row). */
+internal fun DashboardState.restoreMeal(meal: Meal) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.restoreMeal(meal.id)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to restore meal", e, mapOf("mealId" to meal.id.toString()))
+            return@launch
+        }
+        snackbarHostState.showSnackbar(message = context.getString(R.string.food_restored), duration = SnackbarDuration.Short)
     }
 }
 

@@ -71,7 +71,7 @@ class Migration23To24Test {
         createV23WithData()
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(DatabaseMigrations.MIGRATION_23_24)
+            .addMigrations(DatabaseMigrations.MIGRATION_23_24, DatabaseMigrations.MIGRATION_24_25)
             .allowMainThreadQueries()
             .build()
         try {

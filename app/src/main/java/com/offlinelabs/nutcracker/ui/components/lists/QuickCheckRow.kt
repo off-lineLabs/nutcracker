@@ -32,12 +32,16 @@ import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
 /** Width of one swipe-panel button. */
 val SwipeActionWidth = 64.dp
 
+/** Width of a row's [QuickCheckRow] indicator bar. */
+private val IndicatorWidth = 4.dp
+
 /**
  * A full-width row of the Food / Exercise tab: [content] (image, name, details) and [controls]
  * (number wheels and the check-in box). With [controlsFirst] the controls go on the left, away
  * from a right thumb scrolling the list. Tap opens the item; swipe left reveals [actions]
  * ([actionCount] buttons of [SwipeActionWidth]), or swipe right with [revealFromLeft] (the Food
- * tab, whose swipe left turns the page). Rows are separated by a hairline.
+ * tab, whose swipe left turns the page). Rows are separated by a hairline. A [highlight] tints
+ * the whole row and an [indicator] draws a bar on its left edge (e.g. a food logged on the day shown).
  */
 @Composable
 fun QuickCheckRow(
@@ -48,6 +52,8 @@ fun QuickCheckRow(
     actions: @Composable RowScope.() -> Unit,
     onClick: () -> Unit,
     revealFromLeft: Boolean = false,
+    highlight: Color? = null,
+    indicator: Color? = null,
     controls: @Composable RowScope.() -> Unit,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -65,9 +71,13 @@ fun QuickCheckRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (highlight != null) Modifier.background(highlight) else Modifier)
                 .drawBehind {
                     val y = size.height - 0.5.dp.toPx()
                     drawLine(divider, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    if (indicator != null) {
+                        drawRect(indicator, size = androidx.compose.ui.geometry.Size(IndicatorWidth.toPx(), size.height))
+                    }
                 }
                 // While open, a tap closes the row instead of opening the item
                 .clickable { if (open) onOpenChange(false) else onClick() }

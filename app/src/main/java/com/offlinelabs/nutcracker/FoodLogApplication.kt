@@ -13,6 +13,8 @@ import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsService
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsApi
 import com.offlinelabs.nutcracker.util.logger.AppLogger
+import com.offlinelabs.nutcracker.reminders.SupplementNotifications
+import com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler
 import com.offlinelabs.nutcracker.data.repair.LegacyRecipeRepair
 import com.offlinelabs.nutcracker.data.repair.RoomLegacyRecipeRepairStore
 import kotlinx.coroutines.CoroutineScope
@@ -87,6 +89,9 @@ class FoodLogApplication : Application() {
         createNoMediaFiles()
 
         repairLegacyRecipeCheckIns()
+
+        SupplementNotifications.createChannel(this)
+        appScope.launch { SupplementReminderScheduler(this@FoodLogApplication).scheduleAll() }
         
         // Log the current locale state for debugging
         val storedLocales = AppCompatDelegate.getApplicationLocales()

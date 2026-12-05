@@ -1552,7 +1552,9 @@ class DatabaseImportManager(
                     try {
                         val pill = Pill(
                             id = 0, // Let Room auto-generate
-                            name = row.getValueOrEmpty("name")
+                            name = row.getValueOrEmpty("name"),
+                            iconKey = ImportValidators.parseIconKey(row.getValue("iconKey")),
+                            reminderMinutes = ImportValidators.parseReminderMinutes(row.getValue("reminderMinutes"))
                         )
                         
                         val oldId = row.getValue("id")?.toLongOrNull()

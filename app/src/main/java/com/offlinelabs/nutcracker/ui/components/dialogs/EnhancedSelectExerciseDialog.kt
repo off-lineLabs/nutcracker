@@ -494,9 +494,10 @@ private fun MainExerciseSelectionContent(
     }
 }
 
-private val SetRowHeight = 52.dp
-private val SetBadgeSize = 32.dp
-private val SetRailWidth = 48.dp
+// Shared with the Food tab's expanded log list (SelectMealForCheckInDialog.kt)
+internal val SetRowHeight = 52.dp
+internal val SetBadgeSize = 32.dp
+internal val SetRailWidth = 48.dp
 
 /**
  * The sets of a strength row, as a stepper in a soft panel under it: a numbered circle per set on
@@ -660,7 +661,7 @@ private fun SetList(
  * colour). [lineAbove] / [lineBelow] are the colours of the rail segments (null: none).
  */
 @Composable
-private fun SetStepBadge(
+internal fun SetStepBadge(
     number: Int,
     done: Boolean,
     lineAbove: androidx.compose.ui.graphics.Color?,

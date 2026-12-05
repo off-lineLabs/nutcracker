@@ -2,6 +2,8 @@ package com.offlinelabs.nutcracker.ui.components.dialogs
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +51,9 @@ fun EditMealDialog(
                 onConfirm = { state.toResult()?.let { onUpdateMeal(it.applyTo(meal), categoryIds.toList()) } },
                 onDismiss = onDismiss,
                 confirmEnabled = state.isValid,
-                onDelete = onDelete
+                onDelete = onDelete,
+                deleteContentDescription = stringResource(R.string.hide_food),
+                deleteIcon = Icons.Filled.VisibilityOff
             )
         }
     ) {

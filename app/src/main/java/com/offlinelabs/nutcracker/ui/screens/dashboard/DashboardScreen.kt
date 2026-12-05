@@ -13,6 +13,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -53,9 +57,18 @@ fun DashboardScreen(
     initialPage: Int = DASHBOARD_PAGE_HOME,
     initialDate: java.time.LocalDate? = null,
     onPageChanged: (Int) -> Unit = {},
-    onDateChanged: (java.time.LocalDate) -> Unit = {}
+    onDateChanged: (java.time.LocalDate) -> Unit = {},
+    /** Each increase makes the dashboard jump to today (the initial value is ignored). */
+    resetToTodaySignal: Int = 0
 ) {
     val state = rememberDashboardState(settingsManager, initialPage, initialDate)
+    var handledResetSignal by remember { mutableIntStateOf(resetToTodaySignal) }
+    LaunchedEffect(resetToTodaySignal) {
+        if (resetToTodaySignal != handledResetSignal) {
+            handledResetSignal = resetToTodaySignal
+            state.selectedDate = java.time.LocalDate.now()
+        }
+    }
     state.CollectDashboardData(onPageChanged, onDateChanged)
     state.TutorialEffects(shouldShowTutorial)
 
