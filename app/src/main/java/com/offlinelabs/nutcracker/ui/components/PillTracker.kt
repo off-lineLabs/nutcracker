@@ -46,14 +46,17 @@ import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import java.time.format.DateTimeFormatter
 
 private val TileShape = RoundedCornerShape(12.dp)
-private val TileMinHeight = 56.dp
+private val TileMinHeight = 50.dp
 private val TileIconSize = 20.dp
+/** Size of the taken / reminder time under the name. */
+private val TimeFontSize = 9.sp
 
 /**
  * A supplement tile: icon, full name (up to two lines), and the taken time or the reminder time.
  * Tap toggles taken, long press edits. Taken tiles are filled with the accent color.
  * The caller gives it the width and height ([androidx.compose.foundation.layout.RowScope.weight] and
- * `fillMaxHeight`), so tiles in a row are equally tall.
+ * `fillMaxHeight`), so tiles in a row are equally tall. With [reserveTimeLine] (another tile of
+ * the row shows a time) a tile without one keeps that line empty, so icons and names line up.
  */
 @Composable
 fun PillTracker(
@@ -61,7 +64,8 @@ fun PillTracker(
     pillCheckIn: PillCheckIn?,
     onPillToggle: () -> Unit,
     onLongPress: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reserveTimeLine: Boolean = false
 ) {
     val colors = FormDefaults.colors()
     val taken = pillCheckIn != null
@@ -98,10 +102,11 @@ fun PillTracker(
                 )
                 .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
+            // From the top, so icons and names line up across a row whatever the name's length
             Column(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(Alignment.TopCenter),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Top
             ) {
                 Icon(
                     imageVector = icon.imageVector,
@@ -122,7 +127,8 @@ fun PillTracker(
                 if (pillCheckIn != null) {
                     Text(
                         text = pillCheckIn.timestamp.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        fontSize = 10.sp,
+                        fontSize = TimeFontSize,
+                        lineHeight = TimeFontSize,
                         fontWeight = FontWeight.Medium,
                         color = secondaryColor
                     )
@@ -135,16 +141,25 @@ fun PillTracker(
                             imageVector = Icons.Filled.Alarm,
                             contentDescription = null,
                             tint = secondaryColor,
-                            modifier = Modifier.size(10.dp)
+                            modifier = Modifier.size(9.dp)
                         )
                         Spacer(Modifier.width(2.dp))
                         Text(
                             text = reminderText,
-                            fontSize = 10.sp,
+                            fontSize = TimeFontSize,
+                            lineHeight = TimeFontSize,
                             color = secondaryColor,
                             modifier = Modifier.clearAndSetSemantics { }
                         )
                     }
+                } else if (reserveTimeLine) {
+                    // Same height as a time line, empty
+                    Text(
+                        text = " ",
+                        fontSize = TimeFontSize,
+                        lineHeight = TimeFontSize,
+                        modifier = Modifier.clearAndSetSemantics { }
+                    )
                 }
             }
             if (taken) {

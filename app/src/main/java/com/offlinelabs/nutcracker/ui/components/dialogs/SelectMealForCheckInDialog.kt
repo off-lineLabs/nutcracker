@@ -51,8 +51,9 @@ import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
-import com.offlinelabs.nutcracker.ui.components.lists.CheckInBox
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.sp
@@ -373,8 +374,9 @@ private fun MealRow(
     val logged = logs.count > 0
     val steps = remember(portion, meal.servingSize_unit) { portionWheelValues(portion, meal.servingSize_unit) }
     val kcal = meal.calories * (if (logged) logs.totalMultiplier else portionMultiplier(portion, meal))
-    // With several logs the count under the box says it
-    val status = logs.latest?.takeIf { !several }?.let { stringResource(R.string.food_logged_at, logTime(it)) }
+    // Under the box: when it was logged; with several logs the first time and an ellipsis
+    val time = (if (several) logs.inOrder().firstOrNull()?.let { logTime(it) }?.takeIf { it.isNotEmpty() }?.plus("…")
+        else logs.latest?.let { logTime(it) })?.takeIf { it.isNotEmpty() }
 
     QuickCheckRow(
         controlsFirst = controlsFirst,
@@ -408,7 +410,9 @@ private fun MealRow(
             val box: @Composable () -> Unit = {
                 LogCheckBox(
                     logged = logged,
-                    count = logs.count,
+                    several = several,
+                    time = time,
+                    trimEnd = controlsFirst,
                     // Several logs: we can't tell which one to remove, so the box opens the list
                     onClick = {
                         when {
@@ -460,105 +464,128 @@ private fun MealRow(
     ) {
         val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
         Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 48.dp) }
-        // Name, kcal (and when it was logged), NOVA: one line each beside the picture
-        Column(modifier = Modifier.weight(1f).padding(start = 4.dp).alpha(fade)) {
+        // Name on one line across the row; kcal and NOVA under it, with the eye and chevron beside them
+        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
                 text = meal.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
                 fontWeight = FontWeight.Medium,
                 textDecoration = if (hidden) TextDecoration.LineThrough else null,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(fade)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                // When it was logged, in the accent colour
-                if (status != null) {
+                // Right under the name; the eye and chevron sit a little lower, centred on their touch area
+                Column(modifier = Modifier.weight(1f).align(Alignment.Top).alpha(fade)) {
                     Text(
-                        text = " · $status",
+                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
+                    // Only real NOVA groups (1–4); some imported foods carry a 0
+                    meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
+                        Text(
+                            text = stringResource(R.string.nova_group_format, nova.group),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = novaColor(nova.group),
+                            maxLines = 1
+                        )
+                    }
                 }
-            }
-            // Only real NOVA groups (1–4); some imported foods carry a 0
-            meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
-                Text(
-                    text = stringResource(R.string.nova_group_format, nova.group),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = novaColor(nova.group),
-                    maxLines = 1
-                )
-            }
-        }
-        if (onRestore != null) {
-            IconButton(onClick = onRestore, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.Visibility,
-                    contentDescription = stringResource(R.string.restore_food, meal.name),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        if (logged) {
-            val rotation by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (expanded) 180f else 0f,
-                label = "chevron"
-            )
-            IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.ExpandMore,
-                    contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                )
+                if (onRestore != null) {
+                    IconButton(onClick = onRestore, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Filled.Visibility,
+                            contentDescription = stringResource(R.string.restore_food, meal.name),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (logged) {
+                    val rotation by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        label = "chevron"
+                    )
+                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.ExpandMore,
+                            contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 /**
- * A row's check-in box with, from two logs on, their count in a small filled circle just under it
- * (drawn over the row's padding, so rows keep their height). The count is left out of the
- * accessibility tree: the box's [label] and the total's description already say it.
+ * A row's check-in box: a tick for one log, a double tick for [several], and the log [time] in
+ * small text just under the box (in its touch area's free space, so the box doesn't move). The
+ * box takes [LogBoxTrim] less room on the wheel's side ([trimEnd]: its right) than its 48dp touch
+ * area, which still reaches a little under the wheel; the wheel wins taps there. The time is left
+ * out of the accessibility tree.
  */
 @Composable
-private fun LogCheckBox(logged: Boolean, count: Int, onClick: () -> Unit, label: String) {
+private fun LogCheckBox(
+    logged: Boolean,
+    several: Boolean,
+    time: String?,
+    trimEnd: Boolean,
+    onClick: () -> Unit,
+    label: String
+) {
     val colors = FormDefaults.colors()
-    Box(contentAlignment = Alignment.Center) {
-        CheckInBox(ToggleableState(logged), onClick, label)
-        if (count >= 2) {
-            Box(
-                contentAlignment = Alignment.Center,
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            // Drawn and hit-tested under the wheel where they overlap
+            .zIndex(-1f)
+            .layout { measurable, constraints ->
+                val trim = LogBoxTrim.roundToPx()
+                val placeable = measurable.measure(constraints)
+                layout((placeable.width - trim).coerceAtLeast(0), placeable.height) {
+                    placeable.place(if (trimEnd) 0 else -trim, 0)
+                }
+            }
+    ) {
+        TriStateCheckbox(
+            state = ToggleableState(logged),
+            onClick = onClick,
+            colors = CheckboxDefaults.colors(
+                checkedColor = colors.accent,
+                // The double tick is drawn over the box instead
+                checkmarkColor = if (several) Color.Transparent else colors.onAccent,
+                uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            modifier = Modifier.semantics { contentDescription = label }
+        )
+        if (several) {
+            Icon(Icons.Filled.DoneAll, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
+        }
+        if (time != null) {
+            Text(
+                text = time,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                lineHeight = 10.sp,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset(y = 4.dp)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent)
+                    .offset(y = 2.dp)
                     .clearAndSetSemantics {}
-            ) {
-                Text(
-                    text = if (count > 9) "9+" else count.toString(),
-                    color = colors.onAccent,
-                    fontSize = 10.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
+            )
         }
     }
 }
+
+/** How much narrower the check-in box's slot is than its touch area, on the wheel's side. */
+private val LogBoxTrim = 10.dp
 
 /** Alpha of a hidden food's name and picture. */
 private const val HIDDEN_ROW_ALPHA = 0.5f

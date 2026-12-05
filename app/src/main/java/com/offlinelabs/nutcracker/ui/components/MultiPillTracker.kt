@@ -74,6 +74,11 @@ fun MultiPillTracker(
                             .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(TileSpacing)
                     ) {
+                        // If one tile shows a time, the others keep its line empty so icons and names line up
+                        val rowHasTime = rowItems.any { item ->
+                            item is TileItem.PillItem &&
+                                (pillCheckIns[item.pill.id] != null || item.pill.reminderMinutes != null)
+                        }
                         rowItems.forEach { item ->
                             val tileModifier = Modifier
                                 .weight(1f)
@@ -84,6 +89,7 @@ fun MultiPillTracker(
                                     pillCheckIn = pillCheckIns[item.pill.id],
                                     onPillToggle = { onPillToggle(item.pill.id) },
                                     onLongPress = { onPillLongPress(item.pill) },
+                                    reserveTimeLine = rowHasTime,
                                     modifier = tileModifier
                                 )
                                 TileItem.Add -> AddPillTile(onClick = onAddPill, modifier = tileModifier)
