@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-12-04
+## [2.1.0] - 2026-12-05
 
 ### Added
 - Supplement icons: pick one from a preset (pill, vitamin D, omega-3, protein, iron, herbal, sleep and more) for each supplement
