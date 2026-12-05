@@ -51,7 +51,14 @@ interface FoodLogRepository {
     fun getMealById(mealId: Long): Flow<Meal?>
     suspend fun insertMeal(meal: Meal): Long
     suspend fun updateMeal(meal: Meal)
-    suspend fun deleteMeal(meal: Meal)
+    /** Hides the food from the list; keeps its picture and check-ins. */
+    suspend fun hideMeal(meal: Meal)
+    /** Makes a hidden food visible again. */
+    suspend fun restoreMeal(mealId: Long)
+    /** Hidden meals, newest first (includes recipe snapshots; see [getRecipeSnapshotMealIds]). */
+    fun getHiddenMeals(): Flow<List<Meal>>
+    /** Ids of the meals that recipe check-ins point at (hidden nutrition snapshots). */
+    fun getRecipeSnapshotMealIds(): Flow<List<Long>>
     suspend fun deleteAllMeals()
 
     // UserGoal operations
@@ -164,6 +171,10 @@ interface FoodLogRepository {
     suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>)
     /** Serving multiplier of each meal's most recent check-in; meals never checked in are absent. */
     fun getLastServings(): Flow<Map<Long, Double>>
+    /** Last serving multiplier per (meal id, meal type id or null). */
+    fun getLastServingsByCategory(): Flow<Map<Pair<Long, Long?>, Double>>
+    /** Saves the plan's updated check-in and deletes its removed ones, in one transaction. */
+    suspend fun applyCheckInUpdate(plan: com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan)
     fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>>
     fun getRecentExerciseLogs(limit: Int = 10): Flow<List<ExerciseLog>>
     fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?>
@@ -252,13 +263,11 @@ class OfflineFoodLogRepository(
         if (meal.id == 0L && meal.isVisible) meal.copy(sortOrder = mealDao.nextSortOrder()) else meal
     ).let { if (it == -1L) meal.id else it } // @Upsert returns -1 when it updated
     override suspend fun updateMeal(meal: Meal) = mealDao.updateMeal(meal)
-    override suspend fun deleteMeal(meal: Meal) {
-        // Delete the associated image if it exists
-        meal.localImagePath?.let { imagePath ->
-            imageDownloadService?.deleteLocalImage(imagePath)
-        }
-        mealDao.hideMeal(meal.id)
-    }
+    // The picture is kept so the food looks the same when restored
+    override suspend fun hideMeal(meal: Meal) = mealDao.hideMeal(meal.id)
+    override suspend fun restoreMeal(mealId: Long) = mealDao.unhideMeal(mealId)
+    override fun getHiddenMeals(): Flow<List<Meal>> = mealDao.getHiddenMeals()
+    override fun getRecipeSnapshotMealIds(): Flow<List<Long>> = mealCheckInDao.getRecipeSnapshotMealIds()
     override suspend fun deleteAllMeals() = mealDao.deleteAllMeals()
 
     // UserGoal operations
@@ -422,6 +431,12 @@ class OfflineFoodLogRepository(
         checkIns.forEach { mealCheckInDao.insertMealCheckIn(it) }
     }
     override fun getLastServings(): Flow<Map<Long, Double>> = mealCheckInDao.getLastServings()
+    override fun getLastServingsByCategory(): Flow<Map<Pair<Long, Long?>, Double>> =
+        mealCheckInDao.getLastServingsByCategory().map { rows ->
+            rows.associate { (it.mealId to it.mealCategoryId) to it.servingSize }
+        }
+    override suspend fun applyCheckInUpdate(plan: com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan) =
+        mealCheckInDao.updateAndDelete(plan.updated, plan.deleted)
     override fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>> = exerciseLogDao.getDailyExerciseSummary(date)
     override fun getRecentExerciseLogs(limit: Int): Flow<List<ExerciseLog>> = exerciseLogDao.getRecentLogs(limit)
     override fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?> = exerciseLogDao.getLastLogForExercise(exerciseId)

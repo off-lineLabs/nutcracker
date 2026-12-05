@@ -6,6 +6,13 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
+ * The id among [selectedIds] whose category comes first by [MealCategory.sortOrder] (ties: list
+ * order), or null when none of them is in [categories].
+ */
+fun firstSelectedCategoryId(categories: List<MealCategory>, selectedIds: Collection<Long>): Long? =
+    categories.filter { it.id in selectedIds }.minByOrNull { it.sortOrder }?.id
+
+/**
  * A meal of the day that foods can belong to (Breakfast, Lunch, Dinner, Snack, or the user's own).
  *
  * The built-in ones have a [defaultKey] (see [MealCategoryDefaults]) and are shown with a translated

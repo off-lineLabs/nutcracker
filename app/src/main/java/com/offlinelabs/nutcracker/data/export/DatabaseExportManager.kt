@@ -324,10 +324,12 @@ class DatabaseExportManager(
         val pillsList = pills.first() // Get the current value from Flow
         
         val tsv = StringBuilder()
-        tsv.appendLine("id\tname")
+        tsv.appendLine("id\tname\ticonKey\treminderMinutes")
         
         pillsList.forEach { pill: Pill ->
-            tsv.appendLine("${pill.id}\t${escapeTsv(pill.name)}")
+            tsv.appendLine(
+                "${pill.id}\t${escapeTsv(pill.name)}\t${escapeTsv(pill.iconKey.orEmpty())}\t${pill.reminderMinutes?.toString().orEmpty()}"
+            )
         }
         
         tsv.toString()

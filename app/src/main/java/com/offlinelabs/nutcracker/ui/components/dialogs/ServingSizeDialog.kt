@@ -22,6 +22,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.FoodInfo
+import com.offlinelabs.nutcracker.data.model.MealCategory
+import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoryPicker
 import com.offlinelabs.nutcracker.data.model.NovaClassification
 import com.offlinelabs.nutcracker.data.model.NutritionInfo
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
@@ -52,10 +54,14 @@ fun ServingSizeDialog(
     foodInfo: FoodInfo,
     barcode: String? = null,
     onDismiss: () -> Unit,
-    onSaveAndCheckIn: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit) -> Unit,
-    onJustSave: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit) -> Unit,
-    onJustCheckIn: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit) -> Unit
+    /** Each callback also gets the ids of the meal types picked (empty when none). */
+    onSaveAndCheckIn: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit, categoryIds: List<Long>) -> Unit,
+    onJustSave: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit, categoryIds: List<Long>) -> Unit,
+    onJustCheckIn: (servingSizeValue: Double, servingSizeUnit: ServingSizeUnit, categoryIds: List<Long>) -> Unit,
+    categories: List<MealCategory> = emptyList(),
+    onManageCategories: () -> Unit = {}
 ) {
+    var categoryIds by rememberSaveable { mutableStateOf(ArrayList<Long>()) }
     // Initialize with the suggested serving size; survives rotation.
     val suggested = remember(foodInfo) { FoodInfoToMealMapper.getSuggestedServingSize(foodInfo) }
     var amount by rememberSaveable(foodInfo) { mutableStateOf(formatDecimal(suggested.first)) }
@@ -65,9 +71,10 @@ fun ServingSizeDialog(
     val parsed = parseDecimal(amount)
     val isValid = error == null && parsed != null && parsed > 0
 
-    fun confirm(callback: (Double, ServingSizeUnit) -> Unit) {
+    fun confirm(callback: (Double, ServingSizeUnit, List<Long>) -> Unit) {
         val value = parsed ?: return
-        if (isValid) callback(value, unit)
+        // Ignore ids of categories deleted meanwhile
+        if (isValid) callback(value, unit, categoryIds.filter { id -> categories.any { it.id == id } })
     }
 
     FormDialog(
@@ -92,7 +99,11 @@ fun ServingSizeDialog(
             onAmountChange = { amount = it },
             unit = unit,
             onUnitChange = { unit = it },
-            errorText = error?.let { stringResource(it.messageRes) }
+            errorText = error?.let { stringResource(it.messageRes) },
+            categories = categories,
+            categoryIds = categoryIds,
+            onCategoryIdsChange = { categoryIds = ArrayList(it) },
+            onManageCategories = onManageCategories
         )
     }
 }
@@ -106,7 +117,11 @@ private fun ServingSizeContent(
     unit: ServingSizeUnit,
     onUnitChange: (ServingSizeUnit) -> Unit,
     errorText: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    categories: List<MealCategory> = emptyList(),
+    categoryIds: List<Long> = emptyList(),
+    onCategoryIdsChange: (List<Long>) -> Unit = {},
+    onManageCategories: () -> Unit = {}
 ) {
     val colors = FormDefaults.colors()
     Column(
@@ -141,6 +156,14 @@ private fun ServingSizeContent(
             onUnitChange = onUnitChange,
             errorText = errorText,
             imeAction = ImeAction.Done,
+            colors = colors
+        )
+
+        MealCategoryPicker(
+            categories = categories,
+            selectedIds = categoryIds,
+            onSelectedChange = onCategoryIdsChange,
+            onManage = onManageCategories,
             colors = colors
         )
 

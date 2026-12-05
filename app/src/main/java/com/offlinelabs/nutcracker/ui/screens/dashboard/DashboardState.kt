@@ -38,6 +38,7 @@ import com.offlinelabs.nutcracker.data.dao.DailyTotals
 import com.offlinelabs.nutcracker.data.exercisesForGym
 import com.offlinelabs.nutcracker.data.groupExercises
 import com.offlinelabs.nutcracker.data.groupMeals
+import com.offlinelabs.nutcracker.data.hiddenFoodsToShow
 import com.offlinelabs.nutcracker.data.mapper.FoodInfoToMealMapper
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
@@ -49,6 +50,7 @@ import com.offlinelabs.nutcracker.data.model.MealCategory
 import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
+import kotlinx.coroutines.flow.first
 import com.offlinelabs.nutcracker.data.model.Recipe
 import com.offlinelabs.nutcracker.data.model.Routine
 import com.offlinelabs.nutcracker.data.model.RoutineExercise
@@ -92,8 +94,19 @@ internal class DashboardSavedState(
     val exerciseGrouping: MutableState<ExerciseGrouping>,
     val showMealCategories: MutableState<Boolean>,
     val showRoutines: MutableState<Boolean>,
-    val editingRoutineId: MutableState<Long?>
+    val editingRoutineId: MutableState<Long?>,
+    val showAddPillDialog: MutableState<Boolean>,
+    val editingPillId: MutableState<Long?>
 )
+
+/** A "Logged" check-in snackbar, told apart from other messages by its type. */
+private class LoggedSnackbarVisuals(
+    override val message: String,
+    override val actionLabel: String?,
+    override val duration: SnackbarDuration
+) : androidx.compose.material3.SnackbarVisuals {
+    override val withDismissAction: Boolean = false
+}
 
 /**
  * Everything the dashboard shows and edits: the data loaded from the database, which dialog is
@@ -136,6 +149,9 @@ internal class DashboardState(
     var exerciseLastReps by mutableStateOf<Map<Long, Int>>(emptyMap())
     /** Serving multiplier of each food's last check-in (where its portion wheel starts). */
     var mealLastServings by mutableStateOf<Map<Long, Double>>(emptyMap())
+    var mealLastServingsByCategory by mutableStateOf<Map<Pair<Long, Long?>, Double>>(emptyMap())
+    var hiddenMealRows by mutableStateOf(emptyList<Meal>())
+    var recipeSnapshotMealIds by mutableStateOf(emptySet<Long>())
     var refreshCheckIns by mutableIntStateOf(0)
     var dailyTotalsConsumed by mutableStateOf<DailyTotals?>(null)
     var foodCalories by mutableDoubleStateOf(0.0)
@@ -179,9 +195,11 @@ internal class DashboardState(
     var showCalendarDialog by mutableStateOf(false)
     var showEditMealDialog by mutableStateOf<DailyNutritionEntry?>(null)
     var showEditExerciseDialog by mutableStateOf<DailyExerciseEntry?>(null)
-    var showEditPillDialog by mutableStateOf<Pill?>(null)
+    // Supplement dialogs: saveable; the edited pill is re-resolved from [pills] by id
+    var editingPillId by saved.editingPillId
+    val editingPill: Pill? get() = editingPillId?.let { id -> pills.firstOrNull { it.id == id } }
     var pendingDelete by mutableStateOf<PendingDelete?>(null)
-    var showAddPillDialog by mutableStateOf(false)
+    var showAddPillDialog by saved.showAddPillDialog
     var showMealCategories by saved.showMealCategories
     // Routines dialogs: the list, and the editor (NEW_ROUTINE_ID = creating one)
     var showRoutines by saved.showRoutines
@@ -273,6 +291,11 @@ internal class DashboardState(
         )
     }
 
+    /** Hidden foods the Food tab's eye toggle offers to restore (no recipe snapshots or duplicates). */
+    val hiddenFoods: List<Meal> by derivedStateOf {
+        hiddenFoodsToShow(hiddenMealRows, meals, recipeSnapshotMealIds, nameComparator)
+    }
+
     fun changeMealSort(sort: ListSort) {
         mealSort = sort
         mealDescending = sort.defaultDescending
@@ -329,6 +352,23 @@ internal class DashboardState(
     }
 
     // ----- Snackbars -----
+    // The pending "Logged" snackbar (showing or queued), so it isn't queued twice. A showing
+    // snackbar is only ever dismissed: cancelling the coroutine showing it can leave the host's
+    // queue stuck. Only a "Logged" still waiting for its turn is cancelled.
+    private var loggedSnackbarJob: kotlinx.coroutines.Job? = null
+
+    private fun loggedSnackbarShowing(): Boolean =
+        snackbarHostState.currentSnackbarData?.visuals is LoggedSnackbarVisuals
+
+    /**
+     * Dismisses the showing snackbar and drops a queued "Logged" one, so a message with Undo shows
+     * at once (under the finger that just acted).
+     */
+    fun clearSnackbarsForUndo() {
+        if (loggedSnackbarJob?.isActive == true && !loggedSnackbarShowing()) loggedSnackbarJob?.cancel()
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
+
     fun showSnackbar(message: String) {
         coroutineScope.launch { snackbarHostState.showSnackbar(message = message) }
     }
@@ -336,21 +376,79 @@ internal class DashboardState(
     /**
      * After a successful check-in: on Food/Exercise stay on the tab and offer a way to see it on
      * Home; on Home just show the usual confirmation. Non-blocking, so the code after a check-in
-     * doesn't wait for the snackbar to go away.
+     * doesn't wait for the snackbar to go away. Quick check-ins don't line up a row of them: a
+     * showing one is replaced, and a queued one is left to show.
      */
     fun showCheckInLoggedSnackbar(homeMessage: String) {
-        coroutineScope.launch {
+        if (loggedSnackbarJob?.isActive == true) {
+            if (loggedSnackbarShowing()) snackbarHostState.currentSnackbarData?.dismiss() else return
+        }
+        loggedSnackbarJob = coroutineScope.launch {
             if (pagerState.currentPage == DASHBOARD_PAGE_HOME) {
-                snackbarHostState.showSnackbar(message = homeMessage)
+                snackbarHostState.showSnackbar(LoggedSnackbarVisuals(homeMessage, null, SnackbarDuration.Short))
             } else {
                 val result = snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.snackbar_logged),
-                    actionLabel = context.getString(R.string.snackbar_view),
-                    duration = SnackbarDuration.Long
+                    LoggedSnackbarVisuals(
+                        message = context.getString(R.string.snackbar_logged),
+                        actionLabel = context.getString(R.string.snackbar_view),
+                        duration = SnackbarDuration.Long
+                    )
                 )
                 if (result == SnackbarResult.ActionPerformed) {
                     pagerState.animateScrollToPage(DASHBOARD_PAGE_HOME)
                 }
+            }
+        }
+    }
+
+    // ----- Supplements: every save and delete goes through these two (a hook for reminders) -----
+
+    /** Inserts a new supplement (id 0) or updates an existing one, then shows a snackbar. */
+    fun savePill(pill: Pill) {
+        val isNew = pill.id == 0L
+        coroutineScope.launch {
+            try {
+                val savedId = if (isNew) foodLogRepository.insertPill(pill) else {
+                    foodLogRepository.updatePill(pill)
+                    pill.id
+                }
+                com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler(context)
+                    .schedule(pill.copy(id = savedId))
+                // A reminder that was turned off shouldn't leave its notification behind
+                if (pill.reminderMinutes == null) {
+                    com.offlinelabs.nutcracker.reminders.SupplementNotifications.cancel(context, savedId)
+                }
+                snackbarHostState.showSnackbar(
+                    message = context.getString(if (isNew) R.string.pill_added_success else R.string.pill_updated_success)
+                )
+            } catch (e: Exception) {
+                AppLogger.exception("DashboardScreen", "Failed to save pill", e, mapOf("pillId" to pill.id.toString()))
+                snackbarHostState.showSnackbar(
+                    message = context.getString(
+                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason,
+                        e.message.orEmpty()
+                    )
+                )
+            }
+        }
+    }
+
+    /** Deletes a supplement together with its check-ins, then shows a snackbar. */
+    fun deletePill(pill: Pill) {
+        coroutineScope.launch {
+            try {
+                foodLogRepository.getPillCheckInsByPillId(pill.id).first().forEach { checkIn ->
+                    foodLogRepository.deletePillCheckIn(checkIn)
+                }
+                foodLogRepository.deletePill(pill)
+                com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler(context).cancel(pill.id)
+                com.offlinelabs.nutcracker.reminders.SupplementNotifications.cancel(context, pill.id)
+                snackbarHostState.showSnackbar(message = context.getString(R.string.pill_deleted_success))
+            } catch (e: Exception) {
+                AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))
+                snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.failed_to_delete_pill_with_reason, e.message.orEmpty())
+                )
             }
         }
     }
@@ -507,7 +605,9 @@ internal fun rememberDashboardState(
         exerciseGrouping = rememberSaveable { mutableStateOf(settingsManager?.exerciseListGrouping ?: ExerciseGrouping.GYM) },
         showMealCategories = rememberSaveable { mutableStateOf(false) },
         showRoutines = rememberSaveable { mutableStateOf(false) },
-        editingRoutineId = rememberSaveable { mutableStateOf<Long?>(null) }
+        editingRoutineId = rememberSaveable { mutableStateOf<Long?>(null) },
+        showAddPillDialog = rememberSaveable { mutableStateOf(false) },
+        editingPillId = rememberSaveable { mutableStateOf<Long?>(null) }
     )
     return remember {
         DashboardState(
@@ -541,7 +641,10 @@ internal fun DashboardState.CollectDashboardData(
         launch { foodLogRepository.getAllExercises().collectLatest { exercises = it } }
         launch { foodLogRepository.getMaxWeights().collectLatest { exerciseMaxWeights = it } }
         launch { foodLogRepository.getLastReps().collectLatest { exerciseLastReps = it } }
+        launch { foodLogRepository.getHiddenMeals().collectLatest { hiddenMealRows = it } }
+        launch { foodLogRepository.getRecipeSnapshotMealIds().collectLatest { recipeSnapshotMealIds = it.toSet() } }
         launch { foodLogRepository.getLastServings().collectLatest { mealLastServings = it } }
+        launch { foodLogRepository.getLastServingsByCategory().collectLatest { mealLastServingsByCategory = it } }
         launch {
             foodLogRepository.getMealLastCheckIns().collectLatest { rows ->
                 mealLastCheckIns = rows.mapNotNull { r -> r.lastCheckIn?.let { r.id to it } }.toMap()

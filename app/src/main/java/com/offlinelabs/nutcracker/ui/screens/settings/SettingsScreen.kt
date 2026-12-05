@@ -613,6 +613,10 @@ private fun DatabaseSettings(exportHandler: DatabaseExportHandler, database: App
                 } finally {
                     isImporting = false
                     showProgressDialog = false
+                    // Pills may have been added, replaced or wiped: realign the reminder alarms
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                        com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler(context).scheduleAll()
+                    }
                 }
             }
         }

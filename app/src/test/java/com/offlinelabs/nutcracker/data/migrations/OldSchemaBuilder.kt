@@ -45,6 +45,16 @@ object OldSchemaBuilder {
         else -> sql
     }
 
+    /** Strips the v25 supplement columns (`iconKey`, `reminderMinutes`) from the pills CREATE statement. */
+    fun stripPillAppearance(table: String, sql: String): String =
+        if (table != "pills") sql else sql
+            .replace(Regex(",\\s*`iconKey` TEXT"), "")
+            .replace(Regex(",\\s*`reminderMinutes` INTEGER"), "")
+            .also {
+                assertFalse("iconKey must be stripped", it.contains("iconKey"))
+                assertFalse("reminderMinutes must be stripped", it.contains("reminderMinutes"))
+            }
+
     /** Strips the v21 `sortOrder` column from the meals/exercises CREATE statement. */
     fun stripSortOrder(sql: String): String =
         sql.replace(Regex(",\\s*`sortOrder` INTEGER NOT NULL DEFAULT 0"), "").also {
@@ -60,6 +70,8 @@ object OldSchemaBuilder {
         keepCheckInContext: Boolean = false,
         /** Keep the v24 exercise_sets table (for a v24+ schema); older schemas skip it. */
         keepExerciseSets: Boolean = false,
+        /** Keep the v25 pill icon and reminder columns (for a v25+ schema); older schemas strip them. */
+        keepPillAppearance: Boolean = false,
         transformTable: (table: String, sql: String) -> String
     ): List<String> {
         val statements = mutableListOf<Pair<Int, String>>()
@@ -78,7 +90,8 @@ object OldSchemaBuilder {
                     ) continue
                     statements += if (type == "table") {
                         val old = if (keepCheckInContext) sql else stripCheckInContext(table, sql)
-                        0 to transformTable(table, old)
+                        val older = if (keepPillAppearance) old else stripPillAppearance(table, old)
+                        0 to transformTable(table, older)
                     } else {
                         1 to sql
                     }

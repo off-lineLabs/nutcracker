@@ -83,11 +83,11 @@ fun portionStep(unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Do
 }
 
 /** The food's serving size, or 1 when it has none (a multiplier then equals the amount). */
-private fun baseServing(meal: com.offlinelabs.nutcracker.data.model.Meal): Double =
+internal fun baseServing(meal: com.offlinelabs.nutcracker.data.model.Meal): Double =
     meal.servingSize_value.takeIf { it > 0 } ?: 1.0
 
 /** Whole grams / millilitres, otherwise one decimal (what the wheel can show). */
-private fun roundPortion(amount: Double, unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Double =
+internal fun roundPortion(amount: Double, unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Double =
     if (portionStep(unit) >= 1.0) kotlin.math.round(amount) else kotlin.math.round(amount * 10) / 10
 
 /**

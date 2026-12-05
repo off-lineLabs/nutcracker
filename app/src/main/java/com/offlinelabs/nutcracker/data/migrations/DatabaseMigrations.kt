@@ -227,5 +227,13 @@ object DatabaseMigrations {
         }
     }
 
+    // Migration from version 24 to 25 - Supplement icon and optional daily reminder time (both nullable)
+    val MIGRATION_24_25 = object : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE pills ADD COLUMN iconKey TEXT")
+            db.execSQL("ALTER TABLE pills ADD COLUMN reminderMinutes INTEGER")
+        }
+    }
+
     // Add more migrations here as needed
 }
