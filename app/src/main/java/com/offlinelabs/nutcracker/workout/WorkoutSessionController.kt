@@ -137,6 +137,10 @@ class WorkoutSessionController(
         return result.await()
     }
 
+    /** Whether [routineId] exists and has at least one visible exercise, i.e. [start] would not fail on it. */
+    suspend fun canStart(routineId: Long): Boolean =
+        store.getRoutine(routineId) != null && store.getRoutineExercises(routineId).isNotEmpty()
+
     fun done() = send(WorkoutEvent.Done)
     fun startNow() = send(WorkoutEvent.StartNow)
     fun restNow() = send(WorkoutEvent.RestNow)

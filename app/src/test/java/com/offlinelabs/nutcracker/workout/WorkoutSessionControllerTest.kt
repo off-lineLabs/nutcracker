@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,6 +49,7 @@ class WorkoutSessionControllerTest {
         override var autoStart = false
     }
     private var routineId = 0L
+    private var gymId = 0L
     private var benchId = 0L
     private var pushUpId = 0L
 
@@ -60,7 +62,7 @@ class WorkoutSessionControllerTest {
             db.pillDao(), db.pillCheckInDao(), db.recipeDao(), db.recipeIngredientDao(), db.gymDao(),
             db.routineDao(), db.mealCategoryDao(), db.workoutDao()
         )
-        val gymId = repo.upsertGym(Gym(name = "Gym"))
+        gymId = repo.upsertGym(Gym(name = "Gym"))
         benchId = repo.insertExercise(
             Exercise(name = "Bench", category = "strength", defaultSets = 2, defaultReps = 8, defaultWeight = 40.0, kcalBurnedPerUnit = 5.0, gymId = gymId)
         )
@@ -124,6 +126,16 @@ class WorkoutSessionControllerTest {
         c.awaitIdle()
         assertEquals(105, prefs.restSeconds)
         assertEquals(105, repo.getOpenWorkoutPhase(state.sessionId)?.plannedSeconds)
+    }
+
+    @Test
+    fun canStart_isFalseForUnknownOrEmptyRoutines_andTrueWithVisibleExercises() = runBlocking<Unit> {
+        val c = controller()
+        assertTrue(c.canStart(routineId))
+        assertFalse(c.canStart(routineId + 999))
+        val hidden = repo.insertExercise(Exercise(name = "Hidden only", isVisible = false))
+        val onlyHidden = repo.saveRoutine(Routine(name = "Empty", gymId = gymId), listOf(hidden))
+        assertFalse(c.canStart(onlyHidden))
     }
 
     @Test

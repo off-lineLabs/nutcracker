@@ -140,7 +140,14 @@ internal fun DashboardState.WorkoutPickerSheet(
         noExercisesRoutineId = null
         coroutineScope.launch {
             try {
-                if (replaceActive) controller.finish()
+                if (replaceActive) {
+                    // Don't end the running workout for a routine that can't start
+                    if (!controller.canStart(routineId)) {
+                        noExercisesRoutineId = routineId
+                        return@launch
+                    }
+                    controller.finish()
+                }
                 when (val result = controller.start(routineId)) {
                     is WorkoutStartResult.Started -> {
                         onDismiss()
