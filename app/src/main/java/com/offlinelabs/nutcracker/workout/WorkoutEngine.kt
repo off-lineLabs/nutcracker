@@ -27,6 +27,13 @@ sealed interface WorkoutEvent {
     /** Edits the current set's values (null keeps the current edit). Reps are minutes for cardio. */
     data class EditCurrent(val reps: Int?, val weight: Double?) : WorkoutEvent
 
+    /**
+     * Steps the current set's values relative to what is shown when it is processed (the edit, else
+     * the prefill; cardio: the live minutes). Reps >= 0, weight >= 0, cardio minutes >= 1.
+     * A zero delta leaves that value alone.
+     */
+    data class AdjustCurrent(val repsDelta: Int, val weightDelta: Double) : WorkoutEvent
+
     /** Goes to [exerciseId] (unskipping it) and starts ACTIVE on its first pending set. */
     data class JumpTo(val exerciseId: Long) : WorkoutEvent
 
@@ -120,6 +127,7 @@ object WorkoutEngine {
         }
         is WorkoutEvent.SetRest -> setRest(state, event.seconds, now)
         is WorkoutEvent.EditCurrent -> edit(state, event)
+        is WorkoutEvent.AdjustCurrent -> adjust(state, event, now)
         is WorkoutEvent.JumpTo -> jumpTo(state, event.exerciseId, now)
         WorkoutEvent.Skip -> skip(state, now)
         WorkoutEvent.Finish -> Transition(
@@ -205,6 +213,19 @@ object WorkoutEngine {
     private fun edit(s: WorkoutState, e: WorkoutEvent.EditCurrent): Transition {
         if (s.currentItem == null) return Transition(s)
         return Transition(s.copy(editReps = e.reps ?: s.editReps, editWeight = e.weight ?: s.editWeight))
+    }
+
+    private fun adjust(s: WorkoutState, e: WorkoutEvent.AdjustCurrent, now: Long): Transition {
+        val item = s.currentItem ?: return Transition(s)
+        val reps = when {
+            e.repsDelta == 0 -> null
+            item.type == ExerciseType.CARDIO -> (s.currentMinutes(now) + e.repsDelta).coerceAtLeast(1)
+            else -> (s.currentReps + e.repsDelta).coerceAtLeast(0)
+        }
+        val weight = if (e.weightDelta == 0.0 || item.type != ExerciseType.STRENGTH) null else {
+            Math.round((s.currentWeight + e.weightDelta).coerceAtLeast(0.0) * 100) / 100.0
+        }
+        return Transition(s.copy(editReps = reps ?: s.editReps, editWeight = weight ?: s.editWeight))
     }
 
     private fun jumpTo(s: WorkoutState, exerciseId: Long, now: Long): Transition {

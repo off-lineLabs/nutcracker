@@ -65,6 +65,14 @@ class WorkoutSessionController(
     /** The running workout; null when there's no active session. */
     val state: StateFlow<WorkoutState?> = _state.asStateFlow()
 
+    private val _restored = MutableStateFlow(false)
+
+    /**
+     * True once [restore] has completed (successfully or not). Until then a null [state] may just
+     * mean "not rebuilt yet" after process death, not "no session".
+     */
+    val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
     private val _alerts = MutableSharedFlow<WorkoutAlert>(extraBufferCapacity = 16)
     val alerts: SharedFlow<WorkoutAlert> = _alerts.asSharedFlow()
 
@@ -135,6 +143,8 @@ class WorkoutSessionController(
     fun adjustRest(deltaSeconds: Int) = send(WorkoutEvent.AdjustRest(deltaSeconds))
     fun setRest(seconds: Int) = send(WorkoutEvent.SetRest(seconds))
     fun editCurrent(reps: Int?, weight: Double?) = send(WorkoutEvent.EditCurrent(reps, weight))
+    /** Steps the shown reps (minutes for cardio) / weight, resolved in the event loop so fast taps add up. */
+    fun adjustCurrent(repsDelta: Int = 0, weightDelta: Double = 0.0) = send(WorkoutEvent.AdjustCurrent(repsDelta, weightDelta))
     fun jumpTo(exerciseId: Long) = send(WorkoutEvent.JumpTo(exerciseId))
     fun skip() = send(WorkoutEvent.Skip)
     fun setAutoStart(enabled: Boolean) = send(WorkoutEvent.SetAutoStart(enabled))
@@ -149,8 +159,12 @@ class WorkoutSessionController(
     /** Rebuilds the active session from the DB (after process death); no-op without one. */
     suspend fun restore() {
         val done = CompletableDeferred<Unit>()
-        commands.send(Command.Restore(done))
-        done.await()
+        try {
+            commands.send(Command.Restore(done))
+            done.await()
+        } finally {
+            _restored.value = true
+        }
     }
 
     /** Waits until every command sent so far is processed (tests). */

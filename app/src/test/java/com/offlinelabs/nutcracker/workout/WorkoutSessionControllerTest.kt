@@ -191,6 +191,27 @@ class WorkoutSessionControllerTest {
     }
 
     @Test
+    fun restored_isFalseUntilRestoreCompletes_withOrWithoutASession() = runBlocking {
+        val first = controller()
+        first.start(routineId)
+        first.close()
+
+        val second = controller()
+        assertEquals(false, second.restored.value)
+        assertNull(second.state.value)
+        second.restore()
+        assertEquals(true, second.restored.value)
+        assertTrue(second.state.value != null)
+        second.finish()
+
+        val third = controller()
+        assertEquals(false, third.restored.value)
+        third.restore()
+        assertEquals(true, third.restored.value)
+        assertNull(third.state.value)
+    }
+
+    @Test
     fun activeSessionWipedExternally_dropsTheState() = runBlocking {
         val c = controller()
         c.start(routineId)

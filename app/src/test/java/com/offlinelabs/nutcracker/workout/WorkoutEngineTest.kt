@@ -302,6 +302,48 @@ class WorkoutEngineTest {
     }
 
     @Test
+    fun adjustCurrent_severalDeltasInARow_buildOnEachOther_fromThePrefill() {
+        var s = begin(item(1, prefills = List(3) { SetPrefill(40.0, 8) }))
+        repeat(4) { s = s.on(WorkoutEvent.AdjustCurrent(0, 2.5), sec(1)).state }
+        assertEquals(50.0, s.currentWeight, 0.0)
+        assertEquals(8, s.currentReps)
+        repeat(3) { s = s.on(WorkoutEvent.AdjustCurrent(1, 0.0), sec(2)).state }
+        assertEquals(11, s.currentReps)
+        assertEquals(50.0, s.currentWeight, 0.0)
+        // An exact edit is the new base
+        s = s.on(WorkoutEvent.EditCurrent(5, 20.0), sec(3)).state
+        s = s.on(WorkoutEvent.AdjustCurrent(-1, -2.5), sec(4)).state
+        assertEquals(4, s.currentReps)
+        assertEquals(17.5, s.currentWeight, 0.0)
+    }
+
+    @Test
+    fun adjustCurrent_clamps_andCardioStartsFromLiveMinutes() {
+        var s = begin(item(1, prefills = List(3) { SetPrefill(1.0, 1) }))
+        s = s.on(WorkoutEvent.AdjustCurrent(-5, -10.0), sec(1)).state
+        assertEquals(0, s.currentReps)
+        assertEquals(0.0, s.currentWeight, 0.0)
+
+        var c = begin(item(2, type = ExerciseType.CARDIO, target = 1, prefills = listOf(SetPrefill(0.0, 20))))
+        // 5 minutes into the block: live minutes = 5, a +1 makes 6 and then sticks
+        c = c.on(WorkoutEvent.AdjustCurrent(1, 0.0), sec(300)).state
+        assertEquals(6, c.currentMinutes(sec(900)))
+        c = c.on(WorkoutEvent.AdjustCurrent(-10, 0.0), sec(301)).state
+        assertEquals(1, c.currentMinutes(sec(900)))
+        // Weight deltas are ignored for non-strength
+        assertNull(c.editWeight)
+    }
+
+    @Test
+    fun setLabel_isCountBased_evenWithAGapInTheStoredIndexes() {
+        val s = begin(item(1, done = listOf(DoneSet(0, 8, 50.0, null, 1), DoneSet(2, 8, 50.0, null, 2))))
+        assertEquals(1, s.currentSetIndex) // persisted index: smallest unused
+        assertEquals(SetLabel(3, 3), s.setLabel) // label: done + 1
+        val one = begin(item(1, done = listOf(DoneSet(2, 8, 50.0, null, 2))))
+        assertEquals(SetLabel(2, 3), one.setLabel)
+    }
+
+    @Test
     fun bodyweight_checksInRepsOnly() {
         val s = begin(item(1, type = ExerciseType.BODYWEIGHT, prefills = List(3) { SetPrefill(20.0, 15) }))
         assertEquals(0.0, s.currentWeight, 0.0)
