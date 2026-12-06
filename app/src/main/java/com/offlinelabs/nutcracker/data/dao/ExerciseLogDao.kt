@@ -48,6 +48,18 @@ interface ExerciseLogDao {
     """)
     fun getSetsForDate(date: String): Flow<List<ExerciseSet>>
 
+    /**
+     * Sets (by setIndex) of [exerciseId]'s most recent log before [beforeDate] ("yyyy-MM-dd"):
+     * what workout mode prefills from. Empty when there's no such log.
+     */
+    @Query("""
+        SELECT s.* FROM exercise_sets s WHERE s.logId = (
+            SELECT id FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate < :beforeDate
+            ORDER BY logDateTime DESC, id DESC LIMIT 1
+        ) ORDER BY s.setIndex
+    """)
+    suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String): List<ExerciseSet>
+
     @Query("SELECT * FROM exercise_sets ORDER BY id ASC")
     suspend fun getAllSetsSync(): List<ExerciseSet>
 

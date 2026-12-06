@@ -47,6 +47,7 @@ class FoodLogApplication : Application() {
             database.gymDao(),
             database.routineDao(),
             database.mealCategoryDao(),
+            database.workoutDao(),
             exerciseImageService,
             imageDownloadService
         )

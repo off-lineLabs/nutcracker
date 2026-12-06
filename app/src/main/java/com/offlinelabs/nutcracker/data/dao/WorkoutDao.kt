@@ -1,0 +1,90 @@
+package com.offlinelabs.nutcracker.data.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.offlinelabs.nutcracker.data.model.WorkoutPhase
+import com.offlinelabs.nutcracker.data.model.WorkoutSession
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WorkoutDao {
+    @Insert
+    suspend fun insertSession(session: WorkoutSession): Long
+
+    @Update
+    suspend fun updateSession(session: WorkoutSession)
+
+    @Insert
+    suspend fun insertPhase(phase: WorkoutPhase): Long
+
+    @Update
+    suspend fun updatePhase(phase: WorkoutPhase)
+
+    @Query("SELECT * FROM workout_sessions WHERE id = :id")
+    suspend fun getSession(id: Long): WorkoutSession?
+
+    @Query("SELECT * FROM workout_sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC, id DESC LIMIT 1")
+    suspend fun getActiveSession(): WorkoutSession?
+
+    @Query("SELECT * FROM workout_sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC, id DESC LIMIT 1")
+    fun observeActiveSession(): Flow<WorkoutSession?>
+
+    @Query("SELECT * FROM workout_phases WHERE sessionId = :sessionId AND endedAt IS NULL ORDER BY startedAt DESC, id DESC LIMIT 1")
+    suspend fun getOpenPhase(sessionId: Long): WorkoutPhase?
+
+    @Query("SELECT * FROM workout_phases WHERE sessionId = :sessionId ORDER BY startedAt, id")
+    suspend fun getPhases(sessionId: Long): List<WorkoutPhase>
+
+    @Query("UPDATE workout_phases SET endedAt = :endedAt, endReason = :endReason WHERE id = :id")
+    suspend fun closePhase(id: Long, endedAt: Long, endReason: String)
+
+    @Query("UPDATE workout_phases SET endedAt = :endedAt, endReason = 'FINISH' WHERE sessionId = :sessionId AND endedAt IS NULL")
+    suspend fun closeOpenPhases(sessionId: Long, endedAt: Long)
+
+    @Query("UPDATE workout_sessions SET status = 'FINISHED', endedAt = :endedAt WHERE id = :id")
+    suspend fun markSessionFinished(id: Long, endedAt: Long)
+
+    /** Finishes session [id] and closes its open phase (if any) with reason FINISH. */
+    @Transaction
+    suspend fun finishSession(id: Long, endedAt: Long) {
+        closeOpenPhases(id, endedAt)
+        markSessionFinished(id, endedAt)
+    }
+
+    // ----- Routine "last done" (from exercise_logs, so check-ins made before workout mode count) -----
+
+    @Query("SELECT routineId, MAX(logDateTime) AS lastCheckIn FROM exercise_logs WHERE routineId IS NOT NULL GROUP BY routineId")
+    fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>>
+
+    /** The newest check-in made under a routine, with its routine and gym (hidden ones included). */
+    @Query("""
+        SELECT l.routineId AS routineId, r.name AS routineName, r.gymId AS gymId,
+               g.name AS gymName, g.unit AS gymUnit, l.logDateTime AS logDateTime
+        FROM exercise_logs l
+        INNER JOIN routines r ON r.id = l.routineId
+        LEFT JOIN gyms g ON g.id = r.gymId
+        WHERE l.routineId IS NOT NULL
+        ORDER BY l.logDateTime DESC, l.id DESC
+        LIMIT 1
+    """)
+    fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?>
+}
+
+/** The last check-in of a routine ([lastCheckIn] is "yyyy-MM-dd HH:mm:ss"). */
+data class RoutineLastCheckIn(
+    val routineId: Long,
+    val lastCheckIn: String
+)
+
+/** The newest routine check-in at any gym. The gym fields are null if the gym row is missing. */
+data class LastRoutineCheckIn(
+    val routineId: Long,
+    val routineName: String,
+    val gymId: Long?,
+    val gymName: String?,
+    val gymUnit: String?,
+    val logDateTime: String
+)

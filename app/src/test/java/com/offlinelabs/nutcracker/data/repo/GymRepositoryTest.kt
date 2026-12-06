@@ -38,7 +38,7 @@ class GymRepositoryTest {
         repo = OfflineFoodLogRepository(
             db.mealDao(), db.userGoalDao(), db.mealCheckInDao(), db.exerciseDao(), db.exerciseLogDao(),
             db.pillDao(), db.pillCheckInDao(), db.recipeDao(), db.recipeIngredientDao(), db.gymDao(),
-            db.routineDao(), db.mealCategoryDao()
+            db.routineDao(), db.mealCategoryDao(), db.workoutDao()
         )
     }
 

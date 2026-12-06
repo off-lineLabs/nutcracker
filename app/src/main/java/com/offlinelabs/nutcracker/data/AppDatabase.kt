@@ -60,9 +60,11 @@ import com.offlinelabs.nutcracker.data.migrations.DatabaseMigrations
         RoutineExercise::class,
         MealCategory::class,
         MealCategoryMeal::class,
-        com.offlinelabs.nutcracker.data.model.ExerciseSet::class
+        com.offlinelabs.nutcracker.data.model.ExerciseSet::class,
+        com.offlinelabs.nutcracker.data.model.WorkoutSession::class,
+        com.offlinelabs.nutcracker.data.model.WorkoutPhase::class
     ], 
-    version = 25, 
+    version = 26, 
     exportSchema = false
 )
 @androidx.room.TypeConverters(ExerciseTypeConverters::class, DateTimeTypeConverters::class)
@@ -83,6 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gymDao(): GymDao
     abstract fun routineDao(): RoutineDao
     abstract fun mealCategoryDao(): MealCategoryDao
+    abstract fun workoutDao(): com.offlinelabs.nutcracker.data.dao.WorkoutDao
 
     companion object {
         @Volatile
@@ -104,7 +107,8 @@ abstract class AppDatabase : RoomDatabase() {
                         DatabaseMigrations.MIGRATION_21_22,
                         DatabaseMigrations.MIGRATION_22_23,
                         DatabaseMigrations.MIGRATION_23_24,
-                        DatabaseMigrations.MIGRATION_24_25
+                        DatabaseMigrations.MIGRATION_24_25,
+                        DatabaseMigrations.MIGRATION_25_26
                         // Add more migrations here as needed
                         // IMPORTANT: When incrementing database version, you MUST create a proper migration
                         // in DatabaseMigrations.kt. Never use fallbackToDestructiveMigration() in production.

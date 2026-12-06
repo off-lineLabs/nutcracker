@@ -235,5 +235,44 @@ object DatabaseMigrations {
         }
     }
 
+    // Migration from version 25 to 26 - Workout mode: sessions and their timed phases
+    val MIGRATION_25_26 = object : Migration(25, 26) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `workout_sessions` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `routineId` INTEGER NOT NULL,
+                    `gymId` INTEGER,
+                    `startedAt` INTEGER NOT NULL,
+                    `endedAt` INTEGER,
+                    `zoneOffsetMinutes` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `currentExerciseId` INTEGER,
+                    `skippedExerciseIds` TEXT NOT NULL
+                )
+            """)
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_sessions_status` ON `workout_sessions` (`status`)")
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS `workout_phases` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `sessionId` INTEGER NOT NULL,
+                    `type` TEXT NOT NULL,
+                    `exerciseId` INTEGER,
+                    `setId` INTEGER,
+                    `setIndex` INTEGER NOT NULL,
+                    `startedAt` INTEGER NOT NULL,
+                    `endedAt` INTEGER,
+                    `plannedSeconds` INTEGER,
+                    `endReason` TEXT,
+                    FOREIGN KEY(`sessionId`) REFERENCES `workout_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`setId`) REFERENCES `exercise_sets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+            """)
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_phases_sessionId` ON `workout_phases` (`sessionId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_phases_setId` ON `workout_phases` (`setId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_phases_startedAt` ON `workout_phases` (`startedAt`)")
+        }
+    }
+
     // Add more migrations here as needed
 }
