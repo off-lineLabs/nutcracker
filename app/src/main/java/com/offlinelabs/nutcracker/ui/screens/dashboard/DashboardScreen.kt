@@ -9,12 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.offlinelabs.nutcracker.FoodLogApplication
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +54,8 @@ fun DashboardScreen(
     /** Opens analytics; [fromExerciseTab] is true when the user was on the Exercise tab. */
     onNavigateToAnalytics: (fromExerciseTab: Boolean) -> Unit = {},
     onNavigateToHelp: () -> Unit = {},
+    /** Opens the workout screen (a workout was started, or the running one is resumed). */
+    onNavigateToWorkout: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") isDarkTheme: Boolean,
     settingsManager: SettingsManager? = null,
     shouldShowTutorial: Boolean = false,
@@ -80,7 +87,8 @@ fun DashboardScreen(
     state.DashboardScaffold(
         onNavigateToSettings = onNavigateToSettings,
         onNavigateToAnalytics = onNavigateToAnalytics,
-        onNavigateToHelp = onNavigateToHelp
+        onNavigateToHelp = onNavigateToHelp,
+        onNavigateToWorkout = onNavigateToWorkout
     )
 
     state.FoodDialogs()
@@ -93,8 +101,14 @@ fun DashboardScreen(
 private fun DashboardState.DashboardScaffold(
     onNavigateToSettings: () -> Unit,
     onNavigateToAnalytics: (fromExerciseTab: Boolean) -> Unit,
-    onNavigateToHelp: () -> Unit
+    onNavigateToHelp: () -> Unit,
+    onNavigateToWorkout: () -> Unit
 ) {
+    val workoutController = remember(context) { (context.applicationContext as FoodLogApplication).workoutSessionController }
+    val workoutState by workoutController.state.collectAsStateWithLifecycle()
+    // Saveable so rotation keeps the picker open with its own gym choice
+    var showWorkoutPicker by rememberSaveable { mutableStateOf(false) }
+    var pickerGymId by rememberSaveable { mutableStateOf<Long?>(null) }
     val view = LocalView.current
     val statusBarHeight = with(LocalDensity.current) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -128,6 +142,21 @@ private fun DashboardState.DashboardScaffold(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (pagerState.currentPage == DASHBOARD_PAGE_EXERCISE) {
+                WorkoutFab(
+                    state = workoutState,
+                    onStart = {
+                        // The picker starts on the tab's gym but changes only its own copy
+                        pickerGymId = selectedGymForList
+                        showWorkoutPicker = true
+                    },
+                    onResume = onNavigateToWorkout
+                )
+            }
+        },
+        // On the scrolling thumb's side (the rows' controls are on the other one)
+        floatingActionButtonPosition = if (controlsFirst) FabPosition.End else FabPosition.Start,
         containerColor = Color.Transparent
     ) { scaffoldPaddingValues ->
         Box(
@@ -158,6 +187,17 @@ private fun DashboardState.DashboardScaffold(
                 }
             }
         }
+    }
+
+    if (showWorkoutPicker) {
+        WorkoutPickerSheet(
+            controller = workoutController,
+            activeState = workoutState,
+            pickerGymId = pickerGymId,
+            onPickerGymChange = { pickerGymId = it },
+            onDismiss = { showWorkoutPicker = false },
+            onOpenWorkout = onNavigateToWorkout
+        )
     }
 }
 

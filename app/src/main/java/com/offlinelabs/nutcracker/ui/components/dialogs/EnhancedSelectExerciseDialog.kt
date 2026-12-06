@@ -72,6 +72,8 @@ fun ExercisePickerContent(
     onImportExternalExercise: (ExternalExercise) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     modifier: Modifier = Modifier,
+    /** Extra space under the last row (e.g. so a floating button never covers it). */
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
     header: @Composable () -> Unit = {},
     /** Shown above the list when it has no exercise of the selected gym (null = nothing). */
     emptyHint: String? = null,
@@ -177,6 +179,7 @@ fun ExercisePickerContent(
         onSearchExternal = { dialogState = DialogState.SEARCH },
         modifier = modifier,
         header = header,
+        bottomContentPadding = bottomContentPadding,
         emptyHint = emptyHint,
         groups = groups,
         canReorder = canReorder,
@@ -257,6 +260,7 @@ private fun MainExerciseSelectionContent(
     onEditExercise: (Exercise) -> Unit,
     onSearchExternal: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
     header: @Composable () -> Unit = {},
     emptyHint: String? = null,
     groups: List<ListGroup<Exercise>>,
@@ -296,7 +300,7 @@ private fun MainExerciseSelectionContent(
     LazyColumn(
         state = lazyListState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 20.dp)
+        contentPadding = PaddingValues(top = 20.dp, bottom = 20.dp + bottomContentPadding)
     ) {
         item(key = "header") { Box(Modifier.listSidePadding()) { header() } }
         item(key = "search_database") {

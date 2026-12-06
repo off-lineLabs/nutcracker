@@ -19,7 +19,9 @@ import com.offlinelabs.nutcracker.ui.screens.dashboard.DashboardScreen
 import com.offlinelabs.nutcracker.ui.screens.settings.SettingsScreen
 import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsScreen
 import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsSection
+import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_EXERCISE
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_HOME
+import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
 import com.offlinelabs.nutcracker.ui.screens.help.HelpScreen
 import com.offlinelabs.nutcracker.ui.screens.terms.TermsOfUseDialog
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
@@ -103,7 +105,7 @@ fun AppNavigation(settingsManager: SettingsManager) {
     }
     
     // Handle system back button
-    BackHandler(enabled = currentScreen == "settings" || currentScreen == "analytics" || currentScreen == "help") {
+    BackHandler(enabled = currentScreen == "settings" || currentScreen == "analytics" || currentScreen == "help" || currentScreen == "workout") {
         currentScreen = "dashboard"
     }
     
@@ -121,12 +123,18 @@ fun AppNavigation(settingsManager: SettingsManager) {
             onDateChanged = { dashboardEpochDay = it.toEpochDay() },
             resetToTodaySignal = resetToTodaySignal,
             onNavigateToHelp = { currentScreen = "help" },
+            onNavigateToWorkout = {
+                // Back from the workout lands on the Exercise tab; the workout keeps running
+                dashboardPage = DASHBOARD_PAGE_EXERCISE
+                currentScreen = "workout"
+            },
             isDarkTheme = settingsManager.isDarkTheme(LocalContext.current),
             settingsManager = settingsManager,
             // Only show tutorial if terms are agreed and tutorial flag is set
             shouldShowTutorial = shouldShowTutorial && hasAgreedToTerms && !showTermsDialog,
             onTutorialCompleted = { shouldShowTutorial = false }
         )
+        "workout" -> WorkoutScreen(onNavigateBack = { currentScreen = "dashboard" })
         "settings" -> SettingsScreen(
             onNavigateBack = { currentScreen = "dashboard" },
             settingsManager = settingsManager,
