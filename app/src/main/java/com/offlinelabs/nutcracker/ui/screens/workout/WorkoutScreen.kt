@@ -7,6 +7,51 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import com.offlinelabs.nutcracker.data.ScrollHand
+import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
+import com.offlinelabs.nutcracker.ui.components.form.CompactNumberField
+import com.offlinelabs.nutcracker.ui.components.form.FieldErrorText
+import com.offlinelabs.nutcracker.ui.components.workout.paceFill
+import com.offlinelabs.nutcracker.ui.components.workout.paceReps
+import com.offlinelabs.nutcracker.ui.components.workout.parseRestInput
+import com.offlinelabs.nutcracker.ui.components.workout.restSecondsOrNull
+import com.offlinelabs.nutcracker.ui.components.workout.validateRestInput
+import com.offlinelabs.nutcracker.workout.WorkoutPhaseKind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,8 +168,29 @@ class WorkoutActions(
     /** Stepper taps: deltas applied by the controller to the then-current values. */
     val onAdjust: (Int, Double) -> Unit,
     /** Finishes the workout and leaves the screen. */
-    val onFinish: () -> Unit
+    val onFinish: () -> Unit,
+    /** Sets the global rest time (seconds; the controller clamps it). */
+    val onSetRest: (Int) -> Unit = {},
+    val onSetAutoStart: (Boolean) -> Unit = {},
+    val onJump: (Long) -> Unit = {},
+    val onSkip: () -> Unit = {},
+    val onTempoUp: (Int) -> Unit = {},
+    val onTempoDown: (Int) -> Unit = {},
+    val onKeepScreenOn: (Boolean) -> Unit = {},
+    val onSound: (Boolean) -> Unit = {},
+    val onVibrate: (Boolean) -> Unit = {}
 )
+
+/** Workout settings kept outside [WorkoutState] (read from and written to the app settings). */
+data class WorkoutUiPrefs(
+    val tempoUpSeconds: Int = WorkoutSettingsDefaults.TEMPO_SECONDS,
+    val tempoDownSeconds: Int = WorkoutSettingsDefaults.TEMPO_SECONDS,
+    val keepScreenOn: Boolean = WorkoutSettingsDefaults.KEEP_SCREEN_ON,
+    val sound: Boolean = WorkoutSettingsDefaults.SOUND,
+    val vibrate: Boolean = WorkoutSettingsDefaults.VIBRATE
+)
+
+private val PaceStripWidth = 28.dp
 
 // Which value the edit dialog is open for (saved across rotation as an int).
 private const val EDIT_NONE = -1
@@ -152,6 +218,13 @@ fun WorkoutScreen(
     val state by controller.state.collectAsStateWithLifecycle()
     val restored by controller.restored.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val settings = remember(app) { app.settingsManager }
+    // Seeded from the settings and written back on change (the settings aren't observable)
+    var tempoUp by rememberSaveable { mutableIntStateOf(settings.workoutTempoUpSeconds) }
+    var tempoDown by rememberSaveable { mutableIntStateOf(settings.workoutTempoDownSeconds) }
+    var keepScreenOn by rememberSaveable { mutableStateOf(settings.workoutKeepScreenOn) }
+    var sound by rememberSaveable { mutableStateOf(settings.workoutSound) }
+    var vibrate by rememberSaveable { mutableStateOf(settings.workoutVibrate) }
 
     // The workout ended (finished here or elsewhere): nothing left to show. Not before restore().
     LaunchedEffect(state == null, restored) {
@@ -176,7 +249,22 @@ fun WorkoutScreen(
             onAdjustRest = controller::adjustRest,
             onEdit = controller::editCurrent,
             onAdjust = { reps, weight -> controller.adjustCurrent(reps, weight) },
-            onFinish = { scope.launch { controller.finish(); onNavigateBack() } }
+            onFinish = { scope.launch { controller.finish(); onNavigateBack() } },
+            onSetRest = controller::setRest,
+            onSetAutoStart = controller::setAutoStart,
+            onJump = controller::jumpTo,
+            onSkip = controller::skip,
+            onTempoUp = {
+                val v = WorkoutSettingsDefaults.clampTempo(it)
+                tempoUp = v; settings.workoutTempoUpSeconds = v
+            },
+            onTempoDown = {
+                val v = WorkoutSettingsDefaults.clampTempo(it)
+                tempoDown = v; settings.workoutTempoDownSeconds = v
+            },
+            onKeepScreenOn = { keepScreenOn = it; settings.workoutKeepScreenOn = it },
+            onSound = { sound = it; settings.workoutSound = it },
+            onVibrate = { vibrate = it; settings.workoutVibrate = it }
         )
     }
     WorkoutContent(
@@ -184,6 +272,8 @@ fun WorkoutScreen(
         exerciseImageService = app.exerciseImageService,
         actions = actions,
         onBack = onNavigateBack,
+        prefs = WorkoutUiPrefs(tempoUp, tempoDown, keepScreenOn, sound, vibrate),
+        paceOnRight = settings.scrollHand == ScrollHand.RIGHT,
         topBarActions = topBarActions
     )
 }
@@ -200,10 +290,30 @@ fun WorkoutContent(
     actions: WorkoutActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    prefs: WorkoutUiPrefs = WorkoutUiPrefs(),
+    /** Side of the screen the pace bar sits on (the scrolling thumb's side). */
+    paceOnRight: Boolean = true,
     topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val now by rememberSecondClock(state)
     var showFinishConfirm by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showJumpList by rememberSaveable { mutableStateOf(false) }
+    var showSkipConfirm by rememberSaveable { mutableStateOf(false) }
+    var showRestEdit by rememberSaveable { mutableStateOf(false) }
+    var restDraft by rememberSaveable { mutableStateOf("") }
+
+    // Caffeine: the display stays on while this screen is shown (no permission needed)
+    val view = LocalView.current
+    DisposableEffect(view, prefs.keepScreenOn) {
+        view.keepScreenOn = prefs.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+    val openRestEdit = {
+        restDraft = state.settings.restSeconds.toString()
+        showRestEdit = true
+    }
+    val skippedCount = state.items.count { state.isSkipped(it.exerciseId) }
     var editTarget by rememberSaveable { mutableIntStateOf(EDIT_NONE) }
     var draft by rememberSaveable { mutableStateOf("") }
     val item = state.currentItem
@@ -220,11 +330,17 @@ fun WorkoutContent(
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val landscape = maxWidth > maxHeight
-            Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
+            if (!paceOnRight) PaceStrip(state, prefs.tempoUpSeconds, prefs.tempoDownSeconds)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 WorkoutTopBar(
                     title = state.routineName,
                     onBack = onBack,
                     onFinish = { showFinishConfirm = true },
+                    caffeineOn = prefs.keepScreenOn,
+                    onCaffeine = actions.onKeepScreenOn,
+                    onJumpList = { showJumpList = true },
+                    onSettings = { showSettings = true },
                     extraActions = topBarActions
                 )
                 if (landscape) {
@@ -237,7 +353,7 @@ fun WorkoutContent(
                             verticalArrangement = Arrangement.spacedBy(CardShapeGap)
                         ) {
                             Stopwatch(state, now)
-                            PhaseCard(state, now, actions.onAdjustRest)
+                            PhaseCard(state, now, actions, openRestEdit, skippedCount) { showJumpList = true }
                         }
                         Column(
                             Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
@@ -253,7 +369,7 @@ fun WorkoutContent(
                         verticalArrangement = Arrangement.spacedBy(CardShapeGap)
                     ) {
                         Stopwatch(state, now)
-                        PhaseCard(state, now, actions.onAdjustRest)
+                        PhaseCard(state, now, actions, openRestEdit, skippedCount) { showJumpList = true }
                         SetAndValues(state, now, actions, ::openEdit)
                         ExerciseMedia(state, exerciseImageService)
                     }
@@ -265,7 +381,55 @@ fun WorkoutContent(
                     }
                 }
             }
+            if (paceOnRight) PaceStrip(state, prefs.tempoUpSeconds, prefs.tempoDownSeconds)
+            }
         }
+    }
+
+    if (showSettings) {
+        WorkoutSettingsSheet(
+            state = state,
+            prefs = prefs,
+            actions = actions,
+            onEditRest = openRestEdit,
+            onDismiss = { showSettings = false }
+        )
+    }
+    if (showJumpList) {
+        WorkoutJumpSheet(
+            state = state,
+            onJump = { actions.onJump(it); showJumpList = false },
+            onSkip = { showSkipConfirm = true },
+            onDismiss = { showJumpList = false }
+        )
+    }
+    if (showSkipConfirm) {
+        val colors = FormDefaults.colors()
+        FormDialog(
+            title = stringResource(R.string.workout_skip_confirm_title),
+            onDismissRequest = { showSkipConfirm = false },
+            actions = {
+                FormDialogActions(
+                    confirmText = stringResource(R.string.workout_skip_confirm_action),
+                    onConfirm = { showSkipConfirm = false; showJumpList = false; actions.onSkip() },
+                    onDismiss = { showSkipConfirm = false }
+                )
+            }
+        ) {
+            Text(
+                text = stringResource(R.string.workout_skip_confirm_message),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.content
+            )
+        }
+    }
+    if (showRestEdit) {
+        RestEditDialog(
+            draft = restDraft,
+            onDraftChange = { restDraft = it },
+            onSave = { actions.onSetRest(it); showRestEdit = false },
+            onDismiss = { showRestEdit = false }
+        )
     }
 
     if (showFinishConfirm) {
@@ -368,6 +532,10 @@ private fun WorkoutTopBar(
     title: String,
     onBack: () -> Unit,
     onFinish: () -> Unit,
+    caffeineOn: Boolean,
+    onCaffeine: (Boolean) -> Unit,
+    onJumpList: () -> Unit,
+    onSettings: () -> Unit,
     extraActions: @Composable RowScope.() -> Unit
 ) {
     Row(
@@ -390,6 +558,29 @@ private fun WorkoutTopBar(
             modifier = Modifier.weight(1f)
         )
         extraActions()
+        val accent = FormDefaults.colors().accent
+        val iconSize = Modifier.size(40.dp)
+        IconToggleButton(checked = caffeineOn, onCheckedChange = onCaffeine, modifier = iconSize) {
+            Icon(
+                imageVector = if (caffeineOn) Icons.Filled.Coffee else Icons.Outlined.Coffee,
+                contentDescription = stringResource(R.string.workout_caffeine_cd),
+                tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onBackground
+            )
+        }
+        IconButton(onClick = onJumpList, modifier = iconSize) {
+            Icon(
+                Icons.AutoMirrored.Filled.FormatListBulleted,
+                contentDescription = stringResource(R.string.workout_jump_cd),
+                tint = MaterialTheme.colorScheme.onBackground
+            )
+        }
+        IconButton(onClick = onSettings, modifier = iconSize) {
+            Icon(
+                Icons.Filled.Tune,
+                contentDescription = stringResource(R.string.workout_settings_cd),
+                tint = MaterialTheme.colorScheme.onBackground
+            )
+        }
         TextButton(
             onClick = onFinish,
             colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
@@ -440,7 +631,14 @@ private fun rememberPulse(enabled: Boolean): Float {
 }
 
 @Composable
-private fun PhaseCard(state: WorkoutState, now: Long, onAdjustRest: (Int) -> Unit) {
+private fun PhaseCard(
+    state: WorkoutState,
+    now: Long,
+    actions: WorkoutActions,
+    onEditRest: () -> Unit,
+    skippedCount: Int,
+    onReviewSkipped: () -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
     val cue = phaseCue(state)
     val pulse = rememberPulse(cue == PhaseCue.EXTRA_REST)
@@ -511,13 +709,47 @@ private fun PhaseCard(state: WorkoutState, now: Long, onAdjustRest: (Int) -> Uni
                     trackColor = content.copy(alpha = 0.25f)
                 )
             }
-            RestChips(state.settings.restSeconds, content, onAdjustRest)
+            if (cue == PhaseCue.COMPLETE && skippedCount > 0) {
+                TextButton(
+                    onClick = onReviewSkipped,
+                    colors = ButtonDefaults.textButtonColors(contentColor = content)
+                ) {
+                    Text(
+                        stringResource(R.string.workout_skipped_review, skippedCount),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            RestChips(state.settings.restSeconds, content, actions.onAdjustRest, onEditRest)
+            if (cue == PhaseCue.REST || cue == PhaseCue.EXTRA_REST) {
+                FilterChip(
+                    selected = state.settings.autoStart,
+                    onClick = { actions.onSetAutoStart(!state.settings.autoStart) },
+                    label = {
+                        Text(
+                            stringResource(R.string.workout_auto_start_chip),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = content.copy(alpha = 0.08f),
+                        labelColor = content,
+                        selectedContainerColor = content.copy(alpha = 0.3f),
+                        selectedLabelColor = content,
+                        selectedLeadingIconColor = content
+                    )
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> Unit) {
+private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> Unit, onEditRest: () -> Unit) {
+    val editRestLabel = stringResource(R.string.workout_rest_dialog_title)
     val chipColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = content.copy(alpha = 0.16f),
         contentColor = content
@@ -540,7 +772,15 @@ private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> U
             ShrinkText(stringResource(R.string.workout_rest_minus), MaterialTheme.typography.titleMedium, content, minSize = 11.sp, modifier = Modifier.fillMaxWidth())
         }
         Row(
-            Modifier.weight(1.2f).clearAndSetSemantics { contentDescription = restDescription },
+            Modifier.weight(1.2f).heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(content.copy(alpha = 0.08f))
+                .clickable(onClick = onEditRest)
+                .clearAndSetSemantics {
+                    contentDescription = restDescription
+                    role = Role.Button
+                    onClick(label = editRestLabel) { onEditRest(); true }
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -772,6 +1012,365 @@ private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseIma
         }
     }
 }
+
+/**
+ * Slim vertical bar at the screen edge that fills over the tempo's up seconds and empties over its
+ * down seconds, anchored to the start of the ACTIVE phase. It runs only while exercising a
+ * non-cardio item (a dim track while resting); its space is always reserved so nothing jumps.
+ * The small number is a hint of the reps the pace has run; Done uses what the user confirms.
+ */
+@Composable
+private fun PaceStrip(state: WorkoutState, upSeconds: Int, downSeconds: Int) {
+    val item = state.currentItem
+    val tracked = item != null && item.type != ExerciseType.CARDIO && state.phase != WorkoutPhaseKind.COMPLETE
+    val running = tracked && state.phase == WorkoutPhaseKind.ACTIVE
+    val startedAt = state.phaseStartedAt
+    // Frame-driven, so the bar moves smoothly (the screen's 1 s clock would make it jump)
+    val elapsed = produceState(0L, running, startedAt) {
+        if (!running) {
+            value = 0L
+            return@produceState
+        }
+        while (true) {
+            withFrameMillis { value = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L) }
+        }
+    }
+    val reps by remember(upSeconds, downSeconds) {
+        derivedStateOf { paceReps(elapsed.value, upSeconds, downSeconds) }
+    }
+    val accent = FormDefaults.colors().accent
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    val description = stringResource(R.string.workout_pace_cd, reps)
+    Column(
+        Modifier
+            .width(PaceStripWidth)
+            .fillMaxHeight()
+            .padding(vertical = 8.dp)
+            .then(if (running) Modifier.semantics { contentDescription = description } else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+            if (running) {
+                Text(
+                    text = reps.toString(),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        if (tracked) {
+            Box(
+                Modifier
+                    .width(14.dp)
+                    .weight(1f)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(track)
+                    .drawBehind {
+                        if (running) {
+                            val fraction = paceFill(elapsed.value, upSeconds, downSeconds)
+                            drawRect(
+                                color = accent,
+                                topLeft = Offset(0f, size.height * (1f - fraction)),
+                                size = Size(size.width, size.height * fraction)
+                            )
+                        }
+                    }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkoutSettingsSheet(
+    state: WorkoutState,
+    prefs: WorkoutUiPrefs,
+    actions: WorkoutActions,
+    onEditRest: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val editLabel = stringResource(R.string.workout_rest_dialog_title)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.workout_settings_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = editLabel, onClick = onEditRest),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.workout_setting_rest),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = formatRestSetting(state.settings.restSeconds),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            HorizontalDivider()
+            Text(
+                text = stringResource(R.string.workout_setting_tempo),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            TempoRow(stringResource(R.string.workout_tempo_up), prefs.tempoUpSeconds, actions.onTempoUp)
+            TempoRow(stringResource(R.string.workout_tempo_down), prefs.tempoDownSeconds, actions.onTempoDown)
+            HorizontalDivider()
+            SwitchRow(
+                label = stringResource(R.string.workout_setting_auto_start),
+                hint = stringResource(R.string.workout_auto_start_hint),
+                checked = state.settings.autoStart,
+                onCheckedChange = actions.onSetAutoStart
+            )
+            SwitchRow(stringResource(R.string.workout_setting_keep_on), null, prefs.keepScreenOn, actions.onKeepScreenOn)
+            SwitchRow(stringResource(R.string.workout_setting_sound), null, prefs.sound, actions.onSound)
+            SwitchRow(stringResource(R.string.workout_setting_vibrate), null, prefs.vibrate, actions.onVibrate)
+        }
+    }
+}
+
+@Composable
+private fun TempoRow(label: String, seconds: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        IconButton(
+            onClick = { onChange(seconds - 1) },
+            enabled = seconds > WorkoutSettingsDefaults.TEMPO_RANGE.first
+        ) {
+            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.workout_decrease_cd, label))
+        }
+        Text(
+            text = stringResource(R.string.workout_tempo_seconds, seconds),
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.widthIn(min = 56.dp)
+        )
+        IconButton(
+            onClick = { onChange(seconds + 1) },
+            enabled = seconds < WorkoutSettingsDefaults.TEMPO_RANGE.last
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.workout_increase_cd, label))
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, hint: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = FormDefaults.colors()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent
+            )
+        )
+    }
+}
+
+/** The routine's exercises in order with their status; tap one to jump to it, or skip the current one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkoutJumpSheet(
+    state: WorkoutState,
+    onJump: (Long) -> Unit,
+    onSkip: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val accent = FormDefaults.colors().accent
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.workout_jump_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            state.items.forEachIndexed { index, item ->
+                val current = index == state.currentIndex
+                val skipped = state.isSkipped(item.exerciseId)
+                val status = when {
+                    current -> R.string.workout_jump_current
+                    skipped -> R.string.workout_jump_skipped
+                    item.isDone -> R.string.workout_jump_done
+                    else -> null
+                }
+                val setsText = stringResource(R.string.workout_jump_sets, item.doneCount, item.targetSets)
+                val detail = if (status != null) setsText + " · " + stringResource(status) else setsText
+                val textColor = if (current) scheme.onPrimaryContainer else scheme.onSurface
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (current) scheme.primaryContainer else Color.Transparent)
+                        .clickable { onJump(item.exerciseId) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                            color = textColor,
+                            maxLines = 2
+                        )
+                        Text(detail, style = MaterialTheme.typography.bodyMedium, color = textColor)
+                    }
+                    val icon = when {
+                        current -> Icons.Filled.PlayArrow
+                        skipped -> Icons.Filled.SkipNext
+                        item.isDone -> Icons.Filled.CheckCircle
+                        else -> null
+                    }
+                    if (icon != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(icon, contentDescription = null, tint = if (current) textColor else accent)
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = onSkip,
+                enabled = state.currentItem != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = accent)
+            ) {
+                Text(
+                    stringResource(R.string.workout_skip_exercise),
+                    maxLines = 2,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+/** Presets plus a custom value (seconds or m:ss, 0:05 to 60:00); Save applies it to the running and future rests. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RestEditDialog(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onSave: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = FormDefaults.colors()
+    val error = validateRestInput(draft)
+    val seconds = restSecondsOrNull(draft)
+    val confirm = { if (seconds != null) onSave(seconds) }
+    val fieldLabel = stringResource(R.string.workout_rest_field_label)
+    FormDialog(
+        title = stringResource(R.string.workout_rest_dialog_title),
+        onDismissRequest = onDismiss,
+        actions = {
+            FormDialogActions(
+                confirmText = stringResource(R.string.save),
+                onConfirm = confirm,
+                onDismiss = onDismiss,
+                confirmEnabled = error == null
+            )
+        }
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            REST_PRESET_SECONDS.forEach { preset ->
+                FilterChip(
+                    selected = parseRestInput(draft) == preset,
+                    onClick = { onDraftChange(preset.toString()) },
+                    label = { Text(formatRestSetting(preset), style = MaterialTheme.typography.titleMedium) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colors.accent,
+                        selectedLabelColor = colors.onAccent
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(fieldLabel, style = MaterialTheme.typography.bodyMedium, color = colors.contentSecondary)
+        Spacer(Modifier.height(4.dp))
+        CompactNumberField(
+            value = draft,
+            onValueChange = onDraftChange,
+            modifier = Modifier.fillMaxWidth(),
+            accessibilityLabel = fieldLabel,
+            isError = error != null,
+            errorText = error?.let { stringResource(it.messageRes) },
+            placeholder = "90",
+            imeAction = ImeAction.Done,
+            keyboardActions = KeyboardActions(onDone = { confirm() }),
+            keyboardType = KeyboardType.Text,
+            textAlign = TextAlign.Start,
+            colors = colors
+        )
+        if (error != null) {
+            FieldErrorText(stringResource(error.messageRes), Modifier, colors)
+        }
+    }
+}
+
+private val REST_PRESET_SECONDS = listOf(30, 60, 90, 120, 180)
 
 /** One-line text that shrinks (never wraps or breaks a word) to fit its width. */
 @Composable

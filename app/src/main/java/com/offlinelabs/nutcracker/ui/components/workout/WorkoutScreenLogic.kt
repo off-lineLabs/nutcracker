@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.workout
 
+import androidx.annotation.StringRes
+import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import com.offlinelabs.nutcracker.ui.components.form.FieldError
 import com.offlinelabs.nutcracker.ui.components.form.parseDecimal
 import com.offlinelabs.nutcracker.ui.components.form.validateDecimal
@@ -88,3 +91,53 @@ fun validateWeight(text: String): FieldError? {
 
 /** The weight typed in [text], or null when [validateWeight] would reject it. */
 fun parseWeight(text: String): Double? = if (validateWeight(text) == null) parseDecimal(text) else null
+
+// ----- Rep-pace bar -----
+
+/** Length of one rep (up + down) in milliseconds. */
+fun paceCycleMillis(upSeconds: Int, downSeconds: Int): Long =
+    (WorkoutSettingsDefaults.clampTempo(upSeconds) + WorkoutSettingsDefaults.clampTempo(downSeconds)) * 1000L
+
+/**
+ * Fill of the pace bar, 0..1, [elapsedMillis] after the phase started: rises linearly for
+ * [upSeconds] (0 -> 1), then falls linearly for [downSeconds] (1 -> 0), then repeats.
+ */
+fun paceFill(elapsedMillis: Long, upSeconds: Int, downSeconds: Int): Float {
+    val upMs = WorkoutSettingsDefaults.clampTempo(upSeconds) * 1000L
+    val downMs = WorkoutSettingsDefaults.clampTempo(downSeconds) * 1000L
+    val position = Math.floorMod(elapsedMillis.coerceAtLeast(0L), upMs + downMs)
+    return if (position < upMs) position.toFloat() / upMs else 1f - (position - upMs).toFloat() / downMs
+}
+
+/** Hint of how many full reps the pace has run since the phase started (never the logged reps). */
+fun paceReps(elapsedMillis: Long, upSeconds: Int, downSeconds: Int): Int =
+    (elapsedMillis.coerceAtLeast(0L) / paceCycleMillis(upSeconds, downSeconds)).toInt()
+
+// ----- Rest time input -----
+
+enum class RestInputError(@param:StringRes val messageRes: Int) {
+    INVALID(R.string.workout_rest_error_invalid),
+    OUT_OF_RANGE(R.string.workout_rest_error_range)
+}
+
+private val RestSecondsPattern = Regex("\\d{1,6}")
+private val RestMinSecPattern = Regex("(\\d{1,4}):(\\d{1,2})")
+
+/** Seconds typed as "90" or as "m:ss" ("1:30"); null when not in either form. Range isn't checked. */
+fun parseRestInput(text: String): Int? {
+    val t = text.trim()
+    if (RestSecondsPattern.matches(t)) return t.toIntOrNull()
+    val match = RestMinSecPattern.matchEntire(t) ?: return null
+    val minutes = match.groupValues[1].toInt()
+    val seconds = match.groupValues[2].toInt()
+    return if (seconds >= 60) null else minutes * 60 + seconds
+}
+
+fun validateRestInput(text: String): RestInputError? {
+    val seconds = parseRestInput(text) ?: return RestInputError.INVALID
+    return if (seconds in WorkoutSettingsDefaults.REST_RANGE) null else RestInputError.OUT_OF_RANGE
+}
+
+/** The valid rest in seconds typed in [text], or null when [validateRestInput] rejects it. */
+fun restSecondsOrNull(text: String): Int? =
+    if (validateRestInput(text) == null) parseRestInput(text) else null
