@@ -109,6 +109,7 @@ class FoodLogApplication : Application() {
         }
 
         SupplementNotifications.createChannel(this)
+        com.offlinelabs.nutcracker.workout.WorkoutNotifications.createChannel(this)
         appScope.launch { SupplementReminderScheduler(this@FoodLogApplication).scheduleAll() }
         
         // Log the current locale state for debugging

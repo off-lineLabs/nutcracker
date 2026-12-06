@@ -957,6 +957,9 @@
     <string name="workout_skip_confirm_title">Skip this exercise?</string>
     <string name="workout_skip_confirm_message">You can come back to it from the exercise list.</string>
     <string name="workout_skipped_review">%1$d skipped · review</string>
+    <string name="notification_channel_workout">Workout timer</string>
+    <string name="notification_channel_workout_description">Shows the running set and the rest timer while a workout is in progress.</string>
+    <string name="notification_workout_resting">Resting · up next: %1$s</string>
     <string name="faq_section_general">General</string>
     <string name="faq_quick_food_q">How do I check in a food quickly?</string>
     <string name="faq_quick_food_a">In the Food tab, tap a food’s amount to choose how much (it starts at what you last logged under that meal type and shows its calories), then tick its box: the food is logged on the day shown at the top. A logged food’s row is highlighted with a bar on its edge, and the time it was logged shows under its box. Change its amount to update the log, or tap the arrow to see each log of the day, change or remove one, or Log again as a separate entry. With one log, unticking the box removes it. With two or more, the box shows a double tick and opens the list so you choose which to remove. Undo brings removed logs back.</string>

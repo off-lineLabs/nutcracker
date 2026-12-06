@@ -886,6 +886,9 @@
     <string name="workout_skip_confirm_title">Pular este exercício?</string>
     <string name="workout_skip_confirm_message">Você pode voltar a ele pela lista de exercícios.</string>
     <string name="workout_skipped_review">%1$d pulados · revisar</string>
+    <string name="notification_channel_workout">Cronômetro de treino</string>
+    <string name="notification_channel_workout_description">Mostra a série em andamento e o cronômetro de descanso durante o treino.</string>
+    <string name="notification_workout_resting">Descansando · a seguir: %1$s</string>
     <string name="faq_section_general">Geral</string>
     <string name="faq_quick_food_q">Como registro um alimento rapidamente?</string>
     <string name="faq_quick_food_a">Na aba Comida, toque na quantidade de um alimento para escolher quanto (ela começa no que você registrou da última vez nesse tipo de refeição e mostra as calorias) e marque a caixa: o alimento é registrado no dia mostrado no topo. A linha de um alimento registrado fica destacada com uma barra na borda, e o horário do registro aparece sob a caixa. Mude a quantidade para atualizar o registro, ou toque na seta para ver cada registro do dia, mudar ou remover um, ou Registrar de novo como um registro separado. Com um registro, desmarcar a caixa o remove. Com dois ou mais, a caixa mostra um duplo visto e abre a lista para você escolher qual remover. Desfazer traz de volta os registros removidos.</string>

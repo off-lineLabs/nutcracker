@@ -1,5 +1,13 @@
 package com.offlinelabs.nutcracker.ui.screens.workout
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.offlinelabs.nutcracker.workout.WorkoutTimerService
+import com.offlinelabs.nutcracker.workout.shouldRequestNotificationPermission
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -229,6 +237,27 @@ fun WorkoutScreen(
     // The workout ended (finished here or elsewhere): nothing left to show. Not before restore().
     LaunchedEffect(state == null, restored) {
         if (restored && state == null) onNavigateBack()
+    }
+
+    // Notifications permission (API 33+): asked once per install; a denial just hides the notification
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // The service's first post was blocked; starting it again re-posts the notification
+        if (granted) WorkoutTimerService.ensureRunning(context)
+    }
+    // Keeps the workout alive in the background (timer notification, alert, wake lock); started from
+    // the foreground only
+    LaunchedEffect(state != null) {
+        if (state != null) {
+            WorkoutTimerService.ensureRunning(context)
+            val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            if (shouldRequestNotificationPermission(Build.VERSION.SDK_INT, granted, settings.workoutNotificationPermissionAsked)) {
+                settings.workoutNotificationPermissionAsked = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     val current = state

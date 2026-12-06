@@ -106,6 +106,11 @@ private fun DashboardState.DashboardScaffold(
 ) {
     val workoutController = remember(context) { (context.applicationContext as FoodLogApplication).workoutSessionController }
     val workoutState by workoutController.state.collectAsStateWithLifecycle()
+    // The app is in the foreground with an active session (e.g. after a process restart): make sure
+    // the timer service runs, so the notification, alert and auto-start keep working in the background
+    LaunchedEffect(workoutState != null) {
+        if (workoutState != null) com.offlinelabs.nutcracker.workout.WorkoutTimerService.ensureRunning(context)
+    }
     // Saveable so rotation keeps the picker open with its own gym choice
     var showWorkoutPicker by rememberSaveable { mutableStateOf(false) }
     var pickerGymId by rememberSaveable { mutableStateOf<Long?>(null) }

@@ -64,6 +64,7 @@ class SettingsManager(context: Context) {
         private const val KEY_WORKOUT_SOUND = "workout_sound"
         private const val KEY_WORKOUT_VIBRATE = "workout_vibrate"
         private const val KEY_WORKOUT_KEEP_SCREEN_ON = "workout_keep_screen_on"
+    private const val KEY_WORKOUT_NOTIFICATION_ASKED = "workout_notification_permission_asked"
         private const val KEY_WORKOUT_TEMPO_UP = "workout_tempo_up_seconds"
         private const val KEY_WORKOUT_TEMPO_DOWN = "workout_tempo_down_seconds"
     }
@@ -112,6 +113,10 @@ class SettingsManager(context: Context) {
     var workoutKeepScreenOn: Boolean
         get() = prefs.getBoolean(KEY_WORKOUT_KEEP_SCREEN_ON, WorkoutSettingsDefaults.KEEP_SCREEN_ON)
         set(value) = prefs.edit().putBoolean(KEY_WORKOUT_KEEP_SCREEN_ON, value).apply()
+    /** The notifications permission was requested once for workout mode (don't nag). */
+    var workoutNotificationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_NOTIFICATION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_NOTIFICATION_ASKED, value).apply()
     var workoutTempoUpSeconds: Int
         get() = WorkoutSettingsDefaults.clampTempo(prefs.getInt(KEY_WORKOUT_TEMPO_UP, WorkoutSettingsDefaults.TEMPO_SECONDS))
         set(value) = prefs.edit().putInt(KEY_WORKOUT_TEMPO_UP, WorkoutSettingsDefaults.clampTempo(value)).apply()

@@ -886,6 +886,9 @@
     <string name="workout_skip_confirm_title">¿Omitir este ejercicio?</string>
     <string name="workout_skip_confirm_message">Puedes volver a él desde la lista de ejercicios.</string>
     <string name="workout_skipped_review">%1$d omitidos · revisar</string>
+    <string name="notification_channel_workout">Temporizador de entrenamiento</string>
+    <string name="notification_channel_workout_description">Muestra la serie en curso y el temporizador de descanso mientras entrenas.</string>
+    <string name="notification_workout_resting">Descansando · a continuación: %1$s</string>
     <string name="faq_section_general">General</string>
     <string name="faq_quick_food_q">¿Cómo registro una comida rápidamente?</string>
     <string name="faq_quick_food_a">En la pestaña Comida, toca la cantidad de un alimento para elegir cuánto (empieza en lo que registraste la última vez en ese tipo de comida y muestra sus calorías) y marca su casilla: el alimento se registra en el día que se muestra arriba. La fila de un alimento registrado se resalta con una barra en el borde, y la hora del registro aparece bajo su casilla. Cambia la cantidad para actualizar el registro, o toca la flecha para ver cada registro del día, cambiar o quitar uno, o Registrar otra vez como un registro aparte. Con un registro, desmarcar la casilla lo quita. Con dos o más, la casilla muestra una doble marca y abre la lista para que elijas cuál quitar. Deshacer recupera los registros quitados.</string>
