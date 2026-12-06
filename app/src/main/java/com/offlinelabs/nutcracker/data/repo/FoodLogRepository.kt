@@ -184,6 +184,17 @@ interface FoodLogRepository {
     suspend fun closeWorkoutPhase(id: Long, endedAt: Long, endReason: String)
     /** Finishes the session and closes its open phase with reason FINISH. */
     suspend fun finishWorkoutSession(id: Long, endedAt: Long)
+    /** Closes the session's open phase with [endReason]; [setId] (when given) is the set it produced. */
+    suspend fun closeOpenWorkoutPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?)
+    /** The session's open rest gets [plannedSeconds]. */
+    suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int)
+    suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>)
+    /** A routine by id, hidden ones included. */
+    suspend fun getRoutineById(id: Long): Routine?
+    /** Visible exercises of [routineId] in routine order. */
+    suspend fun getWorkoutRoutineExercises(routineId: Long): List<Exercise>
+    /** Logs (with their sets) checked in under [routineId] on any of [dates] (yyyy-MM-dd). */
+    suspend fun getRoutineLogsWithSets(routineId: Long, dates: List<String>): List<LoggedSession>
     /** Last check-in time of each routine that has one (from exercise_logs). */
     fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>>
     /** The newest routine check-in at any gym (hidden routines and gyms included). */
@@ -473,6 +484,21 @@ class OfflineFoodLogRepository(
     override suspend fun getWorkoutPhases(sessionId: Long): List<WorkoutPhase> = workoutDao.getPhases(sessionId)
     override suspend fun closeWorkoutPhase(id: Long, endedAt: Long, endReason: String) = workoutDao.closePhase(id, endedAt, endReason)
     override suspend fun finishWorkoutSession(id: Long, endedAt: Long) = workoutDao.finishSession(id, endedAt)
+    override suspend fun closeOpenWorkoutPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?) =
+        workoutDao.closeOpenPhase(sessionId, endedAt, endReason, setId)
+    override suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int) =
+        workoutDao.setOpenRestPlanned(sessionId, plannedSeconds)
+    override suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>) =
+        workoutDao.updateSessionPointer(id, currentExerciseId, WorkoutSession.encodeSkippedIds(skippedExerciseIds))
+    override suspend fun getRoutineById(id: Long): Routine? = routineDao.getRoutineById(id)
+    override suspend fun getWorkoutRoutineExercises(routineId: Long): List<Exercise> =
+        workoutDao.getVisibleExercisesOfRoutine(routineId)
+    override suspend fun getRoutineLogsWithSets(routineId: Long, dates: List<String>): List<LoggedSession> {
+        val logs = dates.distinct().flatMap { workoutDao.getRoutineLogsOnDate(routineId, it) }
+        if (logs.isEmpty()) return emptyList()
+        val setsByLog = exerciseLogDao.getSetsForLogs(logs.map { it.id }).groupBy { it.logId }
+        return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
+    }
     override fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>> = workoutDao.observeRoutineLastCheckIns()
     override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> = workoutDao.observeLastRoutineCheckIn()
     override suspend fun removeMealCheckIns(mealId: Long, date: String, categoryId: Long?): List<MealCheckIn> =

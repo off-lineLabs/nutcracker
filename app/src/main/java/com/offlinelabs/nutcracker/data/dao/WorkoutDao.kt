@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.offlinelabs.nutcracker.data.model.Exercise
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.WorkoutPhase
 import com.offlinelabs.nutcracker.data.model.WorkoutSession
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +48,38 @@ interface WorkoutDao {
 
     @Query("UPDATE workout_sessions SET status = 'FINISHED', endedAt = :endedAt WHERE id = :id")
     suspend fun markSessionFinished(id: Long, endedAt: Long)
+
+    /** Closes session [sessionId]'s open phase(s) with [endReason]; [setId] (when given) is the set it produced. */
+    @Query("""
+        UPDATE workout_phases SET endedAt = :endedAt, endReason = :endReason, setId = COALESCE(:setId, setId)
+        WHERE sessionId = :sessionId AND endedAt IS NULL
+    """)
+    suspend fun closeOpenPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?)
+
+    /** The open rest of session [sessionId] gets [plannedSeconds] (rest time changed mid-rest). */
+    @Query("UPDATE workout_phases SET plannedSeconds = :plannedSeconds WHERE sessionId = :sessionId AND endedAt IS NULL AND type = 'REST'")
+    suspend fun setOpenRestPlanned(sessionId: Long, plannedSeconds: Int)
+
+    @Query("UPDATE workout_sessions SET currentExerciseId = :currentExerciseId, skippedExerciseIds = :skippedExerciseIds WHERE id = :id")
+    suspend fun updateSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: String)
+
+    /** Visible exercises of routine [routineId], in routine order (what a workout walks through). */
+    @Query("""
+        SELECT e.* FROM exercises e INNER JOIN routine_exercises re ON re.exerciseId = e.id
+        WHERE re.routineId = :routineId AND e.isVisible = 1
+        ORDER BY re.position, e.id
+    """)
+    suspend fun getVisibleExercisesOfRoutine(routineId: Long): List<Exercise>
+
+    /** Logs checked in under routine [routineId] on [date] ("yyyy-MM-dd"). */
+    @Query("SELECT * FROM exercise_logs WHERE routineId = :routineId AND logDate = :date ORDER BY logDateTime, id")
+    suspend fun getRoutineLogsOnDate(routineId: Long, date: String): List<ExerciseLog>
+
+    @Query("DELETE FROM workout_phases")
+    suspend fun deleteAllPhases()
+
+    @Query("DELETE FROM workout_sessions")
+    suspend fun deleteAllSessions()
 
     /** Finishes session [id] and closes its open phase (if any) with reason FINISH. */
     @Transaction

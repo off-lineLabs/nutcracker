@@ -1,0 +1,387 @@
+package com.offlinelabs.nutcracker.workout
+
+import com.offlinelabs.nutcracker.data.model.Exercise
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
+import com.offlinelabs.nutcracker.data.model.ExerciseSet
+import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.WorkoutPhase
+import com.offlinelabs.nutcracker.util.logger.AppLogger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+
+/** One-off cues for the UI/service (sound and vibration are played by a later group). */
+sealed interface WorkoutAlert {
+    /** The rest countdown reached 0 (auto-started or now in extra rest). */
+    data object RestOver : WorkoutAlert
+}
+
+sealed interface WorkoutStartResult {
+    data class Started(val state: WorkoutState) : WorkoutStartResult
+
+    /** A session is already active (possibly of another routine); nothing was started. */
+    data class AlreadyActive(val state: WorkoutState) : WorkoutStartResult
+
+    data class Failed(val reason: Reason) : WorkoutStartResult {
+        enum class Reason { ROUTINE_NOT_FOUND, NO_EXERCISES, ERROR }
+    }
+}
+
+/**
+ * Runs the workout: one app-wide instance (FoodLogApplication.workoutSessionController). It feeds
+ * events to [WorkoutEngine], performs the effects (DB writes, the rest timer, alerts, settings),
+ * exposes the result as [state] and rebuilds an active session after process death ([restore]).
+ *
+ * Threading: everything goes through one command channel processed in order by a single coroutine
+ * on [scope] (Dispatchers.Default by default); Room runs the queries on its own executors. The
+ * event functions never block and can be called from the main thread; events are timestamped
+ * when called. DB errors are logged and never crash the app (the in-memory state still moves on).
+ */
+class WorkoutSessionController(
+    private val store: WorkoutStore,
+    private val prefs: WorkoutPrefs,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+) {
+    private val _state = MutableStateFlow<WorkoutState?>(null)
+
+    /** The running workout; null when there's no active session. */
+    val state: StateFlow<WorkoutState?> = _state.asStateFlow()
+
+    private val _alerts = MutableSharedFlow<WorkoutAlert>(extraBufferCapacity = 16)
+    val alerts: SharedFlow<WorkoutAlert> = _alerts.asSharedFlow()
+
+    private sealed interface Command {
+        data class Event(val event: WorkoutEvent, val at: Long) : Command
+        data class TimerFired(val at: Long) : Command
+        data class Start(val routineId: Long, val result: CompletableDeferred<WorkoutStartResult>) : Command
+        data class Finish(val at: Long, val done: CompletableDeferred<Unit>) : Command
+        data class Restore(val done: CompletableDeferred<Unit>) : Command
+        data object SessionMaybeGone : Command
+        data class Sync(val done: CompletableDeferred<Unit>) : Command
+    }
+
+    private val commands = Channel<Command>(Channel.UNLIMITED)
+
+    /** Only touched by the command coroutine. */
+    private var timerJob: Job? = null
+
+    init {
+        scope.launch {
+            for (command in commands) {
+                try {
+                    process(command)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.exception(TAG, "Workout command failed: $command", e)
+                    when (command) {
+                        is Command.Start -> command.result.complete(WorkoutStartResult.Failed(WorkoutStartResult.Failed.Reason.ERROR))
+                        is Command.Finish -> command.done.complete(Unit)
+                        is Command.Restore -> command.done.complete(Unit)
+                        is Command.Sync -> command.done.complete(Unit)
+                        else -> Unit
+                    }
+                }
+            }
+        }
+        // The active session can vanish behind our back (REPLACE import wipes the tables)
+        scope.launch {
+            try {
+                store.observeActiveSession().collect { session ->
+                    val current = _state.value
+                    if (current != null && session?.id != current.sessionId) commands.trySend(Command.SessionMaybeGone)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.exception(TAG, "Observing the active workout session failed", e)
+            }
+        }
+    }
+
+    // ----- Public API -----
+
+    /**
+     * Starts a workout of [routineId] at its first remaining exercise (sets already ticked today
+     * under the routine count as done). Does nothing if a session is already active.
+     */
+    suspend fun start(routineId: Long): WorkoutStartResult {
+        val result = CompletableDeferred<WorkoutStartResult>()
+        commands.send(Command.Start(routineId, result))
+        return result.await()
+    }
+
+    fun done() = send(WorkoutEvent.Done)
+    fun startNow() = send(WorkoutEvent.StartNow)
+    fun restNow() = send(WorkoutEvent.RestNow)
+    fun adjustRest(deltaSeconds: Int) = send(WorkoutEvent.AdjustRest(deltaSeconds))
+    fun setRest(seconds: Int) = send(WorkoutEvent.SetRest(seconds))
+    fun editCurrent(reps: Int?, weight: Double?) = send(WorkoutEvent.EditCurrent(reps, weight))
+    fun jumpTo(exerciseId: Long) = send(WorkoutEvent.JumpTo(exerciseId))
+    fun skip() = send(WorkoutEvent.Skip)
+    fun setAutoStart(enabled: Boolean) = send(WorkoutEvent.SetAutoStart(enabled))
+
+    /** Closes the open phase (FINISH) and finishes the session; done sets stay checked in. */
+    suspend fun finish() {
+        val done = CompletableDeferred<Unit>()
+        commands.send(Command.Finish(clock(), done))
+        done.await()
+    }
+
+    /** Rebuilds the active session from the DB (after process death); no-op without one. */
+    suspend fun restore() {
+        val done = CompletableDeferred<Unit>()
+        commands.send(Command.Restore(done))
+        done.await()
+    }
+
+    /** Waits until every command sent so far is processed (tests). */
+    internal suspend fun awaitIdle() {
+        val done = CompletableDeferred<Unit>()
+        commands.send(Command.Sync(done))
+        done.await()
+    }
+
+    /** Stops the controller's coroutines (tests). */
+    internal fun close() {
+        commands.close()
+        scope.cancel()
+    }
+
+    private fun send(event: WorkoutEvent) {
+        commands.trySend(Command.Event(event, clock()))
+    }
+
+    // ----- Command processing (single coroutine) -----
+
+    private suspend fun process(command: Command) {
+        when (command) {
+            is Command.Event -> {
+                val s = _state.value ?: return
+                apply(WorkoutEngine.reduce(s, command.event, command.at))
+            }
+            is Command.TimerFired -> {
+                val s = _state.value ?: return
+                // A stale timer (the rest changed or ended since it was scheduled) is ignored
+                if (s.phase != WorkoutPhaseKind.REST || s.isExtraRest || s.restOverAt != command.at) return
+                apply(WorkoutEngine.reduce(s, WorkoutEvent.RestTimeout, maxOf(clock(), command.at)))
+            }
+            is Command.Start -> command.result.complete(doStart(command.routineId))
+            is Command.Finish -> {
+                doFinish(command.at)
+                command.done.complete(Unit)
+            }
+            is Command.Restore -> {
+                doRestore()
+                command.done.complete(Unit)
+            }
+            Command.SessionMaybeGone -> {
+                val s = _state.value ?: return
+                if (store.getActiveSession()?.id != s.sessionId) {
+                    AppLogger.i(TAG, "Active workout session ${s.sessionId} disappeared; dropping it")
+                    cancelTimer()
+                    _state.value = null
+                }
+            }
+            is Command.Sync -> command.done.complete(Unit)
+        }
+    }
+
+    private suspend fun doStart(routineId: Long): WorkoutStartResult {
+        _state.value?.let { return WorkoutStartResult.AlreadyActive(it) }
+        if (store.getActiveSession() != null) {
+            doRestore()
+            return _state.value?.let { WorkoutStartResult.AlreadyActive(it) }
+                ?: WorkoutStartResult.Failed(WorkoutStartResult.Failed.Reason.ERROR)
+        }
+        val routine = store.getRoutine(routineId)
+            ?: return WorkoutStartResult.Failed(WorkoutStartResult.Failed.Reason.ROUTINE_NOT_FOUND)
+        val exercises = store.getRoutineExercises(routineId)
+        if (exercises.isEmpty()) return WorkoutStartResult.Failed(WorkoutStartResult.Failed.Reason.NO_EXERCISES)
+
+        val now = clock()
+        val z = zone()
+        val today = localDateString(now, z)
+        val items = buildItems(exercises, today)
+        val withDone = attachDoneSets(items, setsByExercise(store.getRoutineLogs(routineId, listOf(today))), z)
+        val offsetMinutes = z.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60
+        val session = store.startSession(routineId, routine.gymId, now, offsetMinutes, currentExerciseId = null)
+        val base = WorkoutState(
+            sessionId = session.id,
+            routineId = routineId,
+            routineName = routine.name,
+            gymId = routine.gymId,
+            sessionStartedAt = now,
+            items = withDone,
+            currentIndex = -1,
+            phase = WorkoutPhaseKind.COMPLETE,
+            phaseStartedAt = now,
+            settings = currentSettings()
+        )
+        apply(WorkoutEngine.begin(base, now))
+        AppLogger.i(TAG, "Workout ${session.id} started for routine $routineId")
+        return WorkoutStartResult.Started(_state.value ?: base)
+    }
+
+    private suspend fun doFinish(at: Long) {
+        val s = _state.value
+        if (s != null) {
+            apply(WorkoutEngine.reduce(s, WorkoutEvent.Finish, at))
+        } else {
+            // No state (e.g. restore failed): still close a lingering active session
+            store.getActiveSession()?.let { store.finishSession(it.id, at) }
+        }
+    }
+
+    private suspend fun doRestore() {
+        if (_state.value != null) return
+        val session = store.getActiveSession() ?: return
+        val now = clock()
+        val z = zone()
+        val startDate = sessionStartDate(session)
+        val routine = store.getRoutine(session.routineId)
+        val items = buildItems(store.getRoutineExercises(session.routineId), startDate)
+        val dates = listOf(startDate, localDateString(now, z)).distinct()
+        val sets = setsByExercise(store.getRoutineLogs(session.routineId, dates))
+        val transition = rebuildState(
+            session, routine?.name.orEmpty(), store.getPhases(session.id), items, sets, currentSettings(), now, z
+        )
+        apply(transition)
+        AppLogger.i(TAG, "Workout ${session.id} restored (${transition.state.phase})")
+    }
+
+    private suspend fun buildItems(exercises: List<Exercise>, prefillBeforeDate: String): List<WorkoutItem> =
+        exercises.map { buildWorkoutItem(it, store.getLastSessionSets(it.id, prefillBeforeDate)) }
+
+    private fun setsByExercise(logs: List<LoggedSession>): Map<Long, List<ExerciseSet>> =
+        logs.groupBy { it.log.exerciseId }.mapValues { (_, sessions) -> sessions.flatMap { it.sets } }
+
+    private fun currentSettings() = WorkoutRuntimeSettings(prefs.restSeconds, prefs.autoStart)
+
+    // ----- Effects -----
+
+    /** Publishes [transition]'s state, then performs its effects in order; each failure is logged and skipped. */
+    private suspend fun apply(transition: Transition) {
+        var state: WorkoutState? = transition.state
+        val sessionId = transition.state.sessionId
+        if (transition.effects.none { it is WorkoutEffect.FinishSession }) _state.value = state
+        var checkedInSetId: Long? = null
+        for (effect in transition.effects) {
+            try {
+                when (effect) {
+                    is WorkoutEffect.CheckInSet -> {
+                        checkedInSetId = null
+                        val stored = checkIn(transition.state, effect)
+                        if (stored != null) {
+                            checkedInSetId = stored.setId
+                            state = state?.withCheckedInSet(effect.exerciseId, effect.setIndex, stored.setIndex, stored.setId)
+                        }
+                    }
+                    is WorkoutEffect.ClosePhase -> store.closeOpenPhase(
+                        sessionId, effect.endedAt, effect.reason, if (effect.attachCheckedInSet) checkedInSetId else null
+                    )
+                    is WorkoutEffect.OpenPhase -> store.insertPhase(
+                        WorkoutPhase(
+                            sessionId = sessionId,
+                            type = effect.type,
+                            exerciseId = effect.exerciseId,
+                            setIndex = effect.setIndex,
+                            startedAt = effect.startedAt,
+                            plannedSeconds = effect.plannedSeconds
+                        )
+                    )
+                    is WorkoutEffect.UpdateSession -> store.updateSessionPointer(sessionId, effect.currentExerciseId, effect.skippedIds)
+                    is WorkoutEffect.UpdateRestPlanned -> store.setOpenRestPlanned(sessionId, effect.seconds)
+                    is WorkoutEffect.ScheduleRestTimeout -> scheduleTimer(effect.at)
+                    WorkoutEffect.CancelRestTimeout -> cancelTimer()
+                    WorkoutEffect.PlayRestOverAlert -> _alerts.tryEmit(WorkoutAlert.RestOver)
+                    WorkoutEffect.SessionCompleted -> AppLogger.i(TAG, "Workout $sessionId complete")
+                    is WorkoutEffect.PersistRestSeconds -> prefs.restSeconds = effect.seconds
+                    is WorkoutEffect.PersistAutoStart -> prefs.autoStart = effect.enabled
+                    is WorkoutEffect.FinishSession -> {
+                        cancelTimer()
+                        state = null
+                        store.finishSession(sessionId, effect.at)
+                        AppLogger.i(TAG, "Workout $sessionId finished")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.exception(TAG, "Workout effect failed: $effect", e)
+            }
+        }
+        _state.value = state
+    }
+
+    private data class StoredSet(val setIndex: Int, val setId: Long?)
+
+    /**
+     * Stores a Done set in today's log of the exercise under the routine (or a new one), with the
+     * kcal the Exercise tab would give it. Never overwrites a set: if the log already has
+     * [WorkoutEffect.CheckInSet.setIndex] (ticked elsewhere meanwhile), the set goes after its last one.
+     */
+    private suspend fun checkIn(state: WorkoutState, effect: WorkoutEffect.CheckInSet): StoredSet? {
+        val item = state.items.firstOrNull { it.exerciseId == effect.exerciseId } ?: return null
+        val z = zone()
+        val date = localDateString(effect.at, z)
+        val stamp = localDateTimeString(effect.at, z)
+        val sessionLog = store.getRoutineLogs(state.routineId, listOf(date))
+            .filter { it.log.exerciseId == effect.exerciseId }
+            .maxWithOrNull(compareBy({ it.log.logDateTime }, { it.log.id }))
+        val existing = sessionLog?.sets.orEmpty()
+        val used = existing.mapTo(HashSet()) { it.setIndex }
+        val setIndex = if (effect.setIndex in used) used.max() + 1 else effect.setIndex
+        val newSet = ExerciseSet(logId = 0, setIndex = setIndex, weight = effect.weight, reps = effect.reps, completedAt = stamp)
+        val kcalPerSet = workoutKcalPerSet(item.type, item.kcalPerUnit, (existing + newSet).map { it.reps })
+        val newLog = ExerciseLog(
+            exerciseId = effect.exerciseId,
+            logDate = date,
+            logDateTime = stamp,
+            weight = effect.weight,
+            reps = effect.reps,
+            sets = 1,
+            caloriesBurned = 0.0, // recomputed from the sets by checkInSets
+            routineId = state.routineId
+        )
+        val logId = store.checkInSets(sessionLog?.log?.id, newLog, listOf(newSet), kcalPerSet)
+        val setId = store.getSetsForLog(logId).firstOrNull { it.setIndex == setIndex }?.id
+        return StoredSet(setIndex, setId)
+    }
+
+    private fun scheduleTimer(at: Long) {
+        timerJob?.cancel()
+        timerJob = scope.launch {
+            val wait = at - clock()
+            if (wait > 0) sleep(wait)
+            commands.send(Command.TimerFired(at))
+        }
+    }
+
+    private fun cancelTimer() {
+        timerJob?.cancel()
+        timerJob = null
+    }
+
+    private companion object {
+        const val TAG = "WorkoutSession"
+    }
+}
