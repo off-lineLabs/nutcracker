@@ -35,7 +35,6 @@ class WorkoutTimerService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collectJob: Job? = null
-    private var alertJob: Job? = null
     private var foregroundStarted = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var wakeLockRestOverAt: Long? = null
@@ -93,14 +92,7 @@ class WorkoutTimerService : Service() {
                     }
             }
         }
-        if (alertJob == null) {
-            alertJob = scope.launch {
-                controller.alerts.collect {
-                    val settings = (application as FoodLogApplication).settingsManager
-                    WorkoutAlerts.playRestOver(this@WorkoutTimerService, settings.workoutSound, settings.workoutVibrate)
-                }
-            }
-        }
+        // The rest-over alert is played by the controller itself (it works without this service)
     }
 
     /** startForeground (or an update of the notification); false when the system refused. */

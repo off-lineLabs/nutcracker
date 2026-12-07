@@ -84,7 +84,15 @@ class FoodLogApplication : Application() {
 
     /** Runs workout mode app-wide (the screen, the Exercise tab and the service observe it). */
     val workoutSessionController: WorkoutSessionController by lazy {
-        WorkoutSessionController(RepositoryWorkoutStore(foodLogRepository), SettingsWorkoutPrefs(settingsManager))
+        WorkoutSessionController(
+            store = RepositoryWorkoutStore(foodLogRepository),
+            prefs = SettingsWorkoutPrefs(settingsManager),
+            playRestOverAlert = {
+                com.offlinelabs.nutcracker.workout.WorkoutAlerts.playRestOver(
+                    this, settingsManager.workoutSound, settingsManager.workoutVibrate
+                )
+            }
+        )
     }
 
     override fun onCreate() {

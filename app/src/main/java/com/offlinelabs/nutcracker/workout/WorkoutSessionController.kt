@@ -58,7 +58,12 @@ class WorkoutSessionController(
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /**
+     * Plays the rest-over alert (vibration/beep). Called right here when the rest runs out, so the
+     * alert doesn't depend on the timer service being up.
+     */
+    private val playRestOverAlert: () -> Unit = {}
 ) {
     private val _state = MutableStateFlow<WorkoutState?>(null)
 
@@ -330,7 +335,11 @@ class WorkoutSessionController(
                     is WorkoutEffect.UpdateRestPlanned -> store.setOpenRestPlanned(sessionId, effect.seconds)
                     is WorkoutEffect.ScheduleRestTimeout -> scheduleTimer(effect.at)
                     WorkoutEffect.CancelRestTimeout -> cancelTimer()
-                    WorkoutEffect.PlayRestOverAlert -> _alerts.tryEmit(WorkoutAlert.RestOver)
+                    WorkoutEffect.PlayRestOverAlert -> {
+                        AppLogger.i(TAG, "Rest over: playing the alert")
+                        _alerts.tryEmit(WorkoutAlert.RestOver)
+                        playRestOverAlert()
+                    }
                     WorkoutEffect.SessionCompleted -> AppLogger.i(TAG, "Workout $sessionId complete")
                     is WorkoutEffect.PersistRestSeconds -> prefs.restSeconds = effect.seconds
                     is WorkoutEffect.PersistAutoStart -> prefs.autoStart = effect.enabled

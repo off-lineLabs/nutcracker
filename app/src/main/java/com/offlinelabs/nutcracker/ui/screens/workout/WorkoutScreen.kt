@@ -247,7 +247,8 @@ fun WorkoutScreen(
     }
     // Keeps the workout alive in the background (timer notification, alert, wake lock); started from
     // the foreground only
-    LaunchedEffect(state != null) {
+    // Re-checked on every phase change, in case an earlier start didn't take
+    LaunchedEffect(state != null, state?.phase) {
         if (state != null) {
             WorkoutTimerService.ensureRunning(context)
             val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

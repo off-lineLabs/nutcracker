@@ -826,7 +826,7 @@ private fun ExerciseRow(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 ExerciseImageIcon(exercise = exercise, size = 40.dp, showShadow = true)
                 Text(
-                    text = stringResource(R.string.max_weight_display, (maxWeight ?: 0.0).toString()),
+                    text = stringResource(R.string.max_weight_display, com.offlinelabs.nutcracker.ui.components.form.formatDecimal(maxWeight ?: 0.0)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp).weight(1f)

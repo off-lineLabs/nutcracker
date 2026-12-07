@@ -9,15 +9,19 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 
 /**
- * The rest-over alert: a distinctive vibration and/or a short beep. Played only by
- * [WorkoutTimerService]. The beep asks for transient-may-duck focus, so music (Spotify, ...)
- * ducks for a moment instead of pausing, then the focus is abandoned.
+ * The rest-over alert: a distinctive vibration and/or a short beep, played by
+ * [WorkoutSessionController] when a rest runs out. Both use the alarm usage, like a clock app's
+ * timer: phones drop notification-usage vibrations in silent mode, with notification vibration
+ * turned off or from background apps, and the notification volume is often low. The beep still
+ * respects silent mode and DND ([shouldPlaySound]) and asks for transient-may-duck focus, so music
+ * (Spotify, ...) ducks for a moment instead of pausing.
  */
 object WorkoutAlerts {
     private const val TAG = "WorkoutAlerts"
@@ -38,6 +42,7 @@ object WorkoutAlerts {
     }
 
     fun playRestOver(context: Context, sound: Boolean, vibrate: Boolean) {
+        AppLogger.i(TAG, "Rest-over alert: sound=$sound vibrate=$vibrate")
         val appContext = context.applicationContext
         if (vibrate) {
             try {
@@ -62,23 +67,33 @@ object WorkoutAlerts {
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        if (vibrator == null || !vibrator.hasVibrator()) return
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            AppLogger.w(TAG, "No vibrator")
+            return
+        }
         val effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1)
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        vibrator.vibrate(effect, attributes)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            vibrator.vibrate(effect, attributes)
+        }
     }
 
     private fun beep(context: Context) {
         val audio = context.getSystemService(AudioManager::class.java) ?: return
         val filter = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
             ?: NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-        if (!shouldPlaySound(audio.ringerMode, filter, true)) return
+        if (!shouldPlaySound(audio.ringerMode, filter, true)) {
+            AppLogger.i(TAG, "Beep skipped: ringerMode=${audio.ringerMode} filter=$filter")
+            return
+        }
 
         val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -87,7 +102,7 @@ object WorkoutAlerts {
             .build()
         audio.requestAudioFocus(focus)
         val tone = try {
-            ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME_PERCENT)
+            ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME_PERCENT)
         } catch (e: RuntimeException) {
             audio.abandonAudioFocusRequest(focus)
             throw e
