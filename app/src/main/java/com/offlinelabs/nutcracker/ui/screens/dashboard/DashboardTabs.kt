@@ -133,6 +133,8 @@ internal fun DashboardState.ExerciseTab() {
             )
         },
         header = { ExerciseTabHeader() },
+        // Room for the workout button, so it never covers the last row
+        bottomContentPadding = 96.dp,
         externalExerciseService = externalExerciseService,
         foodLogRepository = foodLogRepository,
         onAddExercise = { showAddExerciseDialog = true },

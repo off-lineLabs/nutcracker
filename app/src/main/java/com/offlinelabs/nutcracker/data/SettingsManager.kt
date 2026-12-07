@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import java.util.Locale
 
 enum class ThemeMode {
@@ -58,6 +59,14 @@ class SettingsManager(context: Context) {
         private const val KEY_MEAL_LIST_DESCENDING = "meal_list_descending"
         private const val KEY_EXERCISE_LIST_DESCENDING = "exercise_list_descending"
         private const val KEY_SCROLL_HAND = "scroll_hand"
+        private const val KEY_WORKOUT_REST_SECONDS = "workout_rest_seconds"
+        private const val KEY_WORKOUT_AUTO_START = "workout_auto_start"
+        private const val KEY_WORKOUT_SOUND = "workout_sound"
+        private const val KEY_WORKOUT_VIBRATE = "workout_vibrate"
+        private const val KEY_WORKOUT_KEEP_SCREEN_ON = "workout_keep_screen_on"
+    private const val KEY_WORKOUT_NOTIFICATION_ASKED = "workout_notification_permission_asked"
+        private const val KEY_WORKOUT_TEMPO_UP = "workout_tempo_up_seconds"
+        private const val KEY_WORKOUT_TEMPO_DOWN = "workout_tempo_down_seconds"
     }
 
     private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
@@ -87,6 +96,33 @@ class SettingsManager(context: Context) {
     var exerciseListDescending: Boolean
         get() = prefs.getBoolean(KEY_EXERCISE_LIST_DESCENDING, exerciseListSort.defaultDescending)
         set(value) = prefs.edit().putBoolean(KEY_EXERCISE_LIST_DESCENDING, value).apply()
+
+    // Workout mode settings (global, remembered; changed on the workout screen)
+    var workoutRestSeconds: Int
+        get() = WorkoutSettingsDefaults.clampRest(prefs.getInt(KEY_WORKOUT_REST_SECONDS, WorkoutSettingsDefaults.REST_SECONDS))
+        set(value) = prefs.edit().putInt(KEY_WORKOUT_REST_SECONDS, WorkoutSettingsDefaults.clampRest(value)).apply()
+    var workoutAutoStart: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_AUTO_START, WorkoutSettingsDefaults.AUTO_START)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_AUTO_START, value).apply()
+    var workoutSound: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_SOUND, WorkoutSettingsDefaults.SOUND)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_SOUND, value).apply()
+    var workoutVibrate: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_VIBRATE, WorkoutSettingsDefaults.VIBRATE)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_VIBRATE, value).apply()
+    var workoutKeepScreenOn: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_KEEP_SCREEN_ON, WorkoutSettingsDefaults.KEEP_SCREEN_ON)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_KEEP_SCREEN_ON, value).apply()
+    /** The notifications permission was requested once for workout mode (don't nag). */
+    var workoutNotificationPermissionAsked: Boolean
+        get() = prefs.getBoolean(KEY_WORKOUT_NOTIFICATION_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_WORKOUT_NOTIFICATION_ASKED, value).apply()
+    var workoutTempoUpSeconds: Int
+        get() = WorkoutSettingsDefaults.clampTempo(prefs.getInt(KEY_WORKOUT_TEMPO_UP, WorkoutSettingsDefaults.TEMPO_SECONDS))
+        set(value) = prefs.edit().putInt(KEY_WORKOUT_TEMPO_UP, WorkoutSettingsDefaults.clampTempo(value)).apply()
+    var workoutTempoDownSeconds: Int
+        get() = WorkoutSettingsDefaults.clampTempo(prefs.getInt(KEY_WORKOUT_TEMPO_DOWN, WorkoutSettingsDefaults.TEMPO_SECONDS))
+        set(value) = prefs.edit().putInt(KEY_WORKOUT_TEMPO_DOWN, WorkoutSettingsDefaults.clampTempo(value)).apply()
 
     /** Which thumb scrolls the lists (observable, so the lists follow a change right away). */
     var scrollHand by mutableStateOf(enumPref(KEY_SCROLL_HAND, ScrollHand.RIGHT))

@@ -20,7 +20,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
-import coil.compose.AsyncImage
+import com.offlinelabs.nutcracker.ui.components.exercise.ExerciseImageSlideshow
+import com.offlinelabs.nutcracker.ui.components.exercise.InstructionsCard
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper
 import com.offlinelabs.nutcracker.data.model.ExerciseType
@@ -230,81 +231,6 @@ fun UnifiedExerciseDetailsDialog(
 }
 
 @Composable
-private fun ExerciseImageSlideshow(
-    imagePaths: List<String>,
-    exerciseImageService: ExerciseImageService?
-) {
-    val pagerState = rememberPagerState { imagePaths.size }
-    
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize()
-            ) { page ->
-                val imageFile = exerciseImageService?.getImageFile(imagePaths[page])
-                if (imageFile != null) {
-                    AsyncImage(
-                        model = imageFile,
-                        contentDescription = stringResource(R.string.exercise_image_numbered, page + 1),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    // Fallback to a placeholder or icon
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FitnessCenter,
-                            contentDescription = stringResource(R.string.exercise_image),
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            
-            // Page indicators
-            if (imagePaths.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    repeat(imagePaths.size) { index ->
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(
-                                    if (index == pagerState.currentPage) 
-                                        Color.White 
-                                    else 
-                                        Color.White.copy(alpha = 0.5f),
-                                    CircleShape
-                                )
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ExerciseDetailsCard(exercise: Exercise) {
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
@@ -432,64 +358,6 @@ private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepos
         }
     }
 }
-
-@Composable
-private fun InstructionsCard(instructions: List<String>) {
-    val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
-    val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
-    
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = cardBackgroundColor
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.instructions),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contrastingTextColor
-            )
-            
-            if (instructions.isNotEmpty()) {
-                instructions.forEachIndexed { index, instruction ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = "${index + 1}.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = contrastingTextColor,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                        Text(
-                            text = instruction,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = contrastingTextColor,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.no_instructions_available),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contrastingTextColor.copy(alpha = 0.7f)
-                )
-            }
-        }
-    }
-}
-
 
 @Composable
 private fun PersonalDataRow(label: String, value: String, contrastingTextColor: Color) {

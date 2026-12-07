@@ -11,6 +11,14 @@
     <!-- Daily supplement reminders (approximate alarms, no exact-alarm permission) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Workout mode: foreground timer service, short rest wake lock, rest-over vibration and the
+         Android 16 promoted (Live Update) notification. All are normal permissions granted at install. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- play-services-code-scanner locks its scanner activity to portrait, which makes Google Play
@@ -42,6 +50,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".workout.WorkoutTimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Workout interval timer: shows the running set and rest timer and plays the rest-over alert while the user works out" />
+        </service>
 
         <receiver
             android:name=".reminders.SupplementReminderReceiver"

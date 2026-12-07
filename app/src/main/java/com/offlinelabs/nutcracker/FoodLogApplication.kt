@@ -17,6 +17,9 @@ import com.offlinelabs.nutcracker.reminders.SupplementNotifications
 import com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler
 import com.offlinelabs.nutcracker.data.repair.LegacyRecipeRepair
 import com.offlinelabs.nutcracker.data.repair.RoomLegacyRecipeRepairStore
+import com.offlinelabs.nutcracker.workout.RepositoryWorkoutStore
+import com.offlinelabs.nutcracker.workout.SettingsWorkoutPrefs
+import com.offlinelabs.nutcracker.workout.WorkoutSessionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +50,7 @@ class FoodLogApplication : Application() {
             database.gymDao(),
             database.routineDao(),
             database.mealCategoryDao(),
+            database.workoutDao(),
             exerciseImageService,
             imageDownloadService
         )
@@ -78,6 +82,19 @@ class FoodLogApplication : Application() {
     
     val settingsManager: SettingsManager by lazy { SettingsManager(this) }
 
+    /** Runs workout mode app-wide (the screen, the Exercise tab and the service observe it). */
+    val workoutSessionController: WorkoutSessionController by lazy {
+        WorkoutSessionController(
+            store = RepositoryWorkoutStore(foodLogRepository),
+            prefs = SettingsWorkoutPrefs(settingsManager),
+            playRestOverAlert = {
+                com.offlinelabs.nutcracker.workout.WorkoutAlerts.playRestOver(
+                    this, settingsManager.workoutSound, settingsManager.workoutVibrate
+                )
+            }
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         
@@ -90,7 +107,17 @@ class FoodLogApplication : Application() {
 
         repairLegacyRecipeCheckIns()
 
+        // An active workout survives process death: rebuild it from the DB
+        appScope.launch {
+            try {
+                workoutSessionController.restore()
+            } catch (e: Exception) {
+                AppLogger.e("FoodLogApplication", "Workout session restore failed", e)
+            }
+        }
+
         SupplementNotifications.createChannel(this)
+        com.offlinelabs.nutcracker.workout.WorkoutNotifications.createChannel(this)
         appScope.launch { SupplementReminderScheduler(this@FoodLogApplication).scheduleAll() }
         
         // Log the current locale state for debugging
