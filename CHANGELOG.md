@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.2.0] - Unreleased
+## [2.2.0] - 2026-12-07
 
 ### Added
 - Workout mode: a Play button on the Exercise tab opens your routines with the gym on top (the one selected on the tab, and you can switch it). Each routine shows when you last did it, with a coloured ring that goes from calm to bright the longer it's been, and the top shows your last workout at any gym, so you know what's due today
@@ -16,9 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rep pace bar on the side of the screen fills and empties with your up and down tempo (2 s + 2 s by default) to help you keep a steady rhythm
 - Exercise pictures and instructions on the workout screen, a list to jump to or skip an exercise (and come back to it), and cardio exercises timed in minutes
 - A coffee button that keeps the screen on while you work out
-- A timer notification, also on the lock screen, with Done, Rest, Start and +15 s buttons, and a vibration and short beep when rest is over (both can be turned off; the beep briefly lowers your music instead of pausing it). It sits next to music players like Spotify. The workout keeps running if you leave the app, and the Play button becomes Resume workout
+- A timer notification, also on the lock screen, with Done, Rest, Start and +15 s buttons, and a vibration and short beep when rest is over (both can be turned off). The beep plays in your headphones when they're connected, even in silent mode, and briefly lowers your music instead of pausing it. It sits next to music players like Spotify. The workout keeps running if you leave the app, and the Play button becomes Resume workout
 - Every set, rest and extra rest is saved with its start and end time, ready for future workout statistics
 - A new Help entry explaining workout mode
+
+### Fixed
+- The max weight shown when picking an exercise uses the app's usual decimal format
 
 ## [2.1.0] - 2026-12-05
 
