@@ -126,6 +126,29 @@ class WorkoutNotificationsTest {
     }
 
     @Test
+    fun headphonesBeepEvenInSilentOrDndButNotWithSettingOff() {
+        val silent = AudioManager.RINGER_MODE_SILENT
+        val none = NotificationManager.INTERRUPTION_FILTER_NONE
+        assertTrue(WorkoutAlerts.shouldPlaySound(silent, none, true, headphones = true))
+        assertTrue(WorkoutAlerts.shouldPlaySound(AudioManager.RINGER_MODE_VIBRATE, NotificationManager.INTERRUPTION_FILTER_ALL, true, headphones = true))
+        assertFalse(WorkoutAlerts.shouldPlaySound(AudioManager.RINGER_MODE_NORMAL, NotificationManager.INTERRUPTION_FILTER_ALL, false, headphones = true))
+    }
+
+    @Test
+    fun beepPcmStartsSilentThenHasTwoBeeps() {
+        val rate = 8000
+        val pcm = WorkoutAlerts.beepPcm(rate)
+        val lead = rate * WorkoutAlerts.BEEP_LEAD_SILENCE_MS / 1000
+        val tone = rate * WorkoutAlerts.BEEP_TONE_MS / 1000
+        val gap = rate * WorkoutAlerts.BEEP_GAP_MS / 1000
+        assertEquals(lead + tone + gap + tone, pcm.size)
+        assertTrue((0 until lead).all { pcm[it].toInt() == 0 })
+        assertTrue((lead until lead + tone).any { pcm[it] > 10000 })
+        assertTrue((lead + tone until lead + tone + gap).all { pcm[it].toInt() == 0 })
+        assertTrue((lead + tone + gap until pcm.size).any { pcm[it] > 10000 })
+    }
+
+    @Test
     fun notificationPermissionAskedOnceOnApi33Plus() {
         val t = Build.VERSION_CODES.TIRAMISU
         assertTrue(shouldRequestNotificationPermission(t, granted = false, alreadyAsked = false))
