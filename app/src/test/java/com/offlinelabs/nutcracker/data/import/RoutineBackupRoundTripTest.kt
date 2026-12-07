@@ -18,6 +18,8 @@ import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.Routine
 import com.offlinelabs.nutcracker.data.model.RoutineExercise
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
+import com.offlinelabs.nutcracker.data.model.WorkoutPhase
+import com.offlinelabs.nutcracker.data.model.WorkoutSession
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -95,9 +97,15 @@ class RoutineBackupRoundTripTest {
             MealCheckIn(mealId = oatsId, checkInDate = "2026-11-23", checkInDateTime = "2026-11-23 08:00:00", mealCategoryId = preWorkout)
         )
 
+        // REPLACE wipes the target's workout sessions and phases too
+        val staleSession = target.workoutDao().insertSession(WorkoutSession(routineId = 99, startedAt = 1))
+        target.workoutDao().insertPhase(WorkoutPhase(sessionId = staleSession, type = WorkoutPhase.TYPE_ACTIVE, startedAt = 1))
+
         assertTrue(DatabaseExportManager(context, source).exportToFile(zip).isSuccess)
         val result = DatabaseImportManager(context, target).importDatabase(Uri.fromFile(zip), ImportMode.REPLACE)
         assertTrue(result.exceptionOrNull()?.toString() ?: "", result.isSuccess)
+        assertNull(target.workoutDao().getSession(staleSession))
+        assertTrue(target.workoutDao().getPhases(staleSession).isEmpty())
 
         assertEquals(4, target.mealDao().getAllMealsIncludingHiddenSync().single().sortOrder)
         val exercises = target.exerciseDao().getAllExercisesIncludingHiddenSync().associateBy { it.name }

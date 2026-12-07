@@ -86,7 +86,8 @@ object OldSchemaBuilder {
                     val sql = c.getString(3)
                     if (table in skipTables || table == "room_master_table" || name.startsWith("sqlite_") ||
                         name == "android_metadata" || name in skipIndices ||
-                        (!keepExerciseSets && table == "exercise_sets")
+                        (!keepExerciseSets && table == "exercise_sets") ||
+                        table == "workout_sessions" || table == "workout_phases" // v26: every old schema lacks them
                     ) continue
                     statements += if (type == "table") {
                         val old = if (keepCheckInContext) sql else stripCheckInContext(table, sql)

@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,25 +20,46 @@ import com.offlinelabs.nutcracker.ui.screens.dashboard.DashboardScreen
 import com.offlinelabs.nutcracker.ui.screens.settings.SettingsScreen
 import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsScreen
 import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsSection
+import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_EXERCISE
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_HOME
+import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
 import com.offlinelabs.nutcracker.ui.screens.help.HelpScreen
 import com.offlinelabs.nutcracker.ui.screens.terms.TermsOfUseDialog
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
+import com.offlinelabs.nutcracker.workout.WorkoutNotifications
 
 class MainActivity : AppCompatActivity() {
+    /** Bumped when the workout notification asks to open the workout screen. */
+    private var openWorkoutSignal by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only a fresh launch: a recreated activity (rotation, process restore) must not re-navigate
+        if (savedInstanceState == null) consumeOpenWorkout(intent)
         // Hide the action bar for Compose UI
         supportActionBar?.hide()
         enableEdgeToEdge()
         setContent {
-            AppContent()
+            AppContent(openWorkoutSignal)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeOpenWorkout(intent)
+    }
+
+    private fun consumeOpenWorkout(intent: Intent?) {
+        if (intent?.getBooleanExtra(WorkoutNotifications.EXTRA_OPEN_WORKOUT, false) == true) {
+            intent.removeExtra(WorkoutNotifications.EXTRA_OPEN_WORKOUT)
+            openWorkoutSignal++
         }
     }
 }
 
 @Composable
-fun AppContent() {
+fun AppContent(openWorkoutSignal: Int = 0) {
     val context = LocalContext.current
     val settingsManager = (context.applicationContext as FoodLogApplication).settingsManager
     
@@ -49,13 +71,13 @@ fun AppContent() {
         FoodLogTheme(
             darkTheme = settingsManager.isDarkTheme(context)
         ) {
-            AppNavigation(settingsManager)
+            AppNavigation(settingsManager, openWorkoutSignal)
         }
     }
 }
 
 @Composable
-fun AppNavigation(settingsManager: SettingsManager) {
+fun AppNavigation(settingsManager: SettingsManager, openWorkoutSignal: Int = 0) {
     val context = LocalContext.current
     val database = (context.applicationContext as FoodLogApplication).database
     // Saveable so rotation or a language change (activity recreation) keeps the user on the same screen
@@ -87,6 +109,14 @@ fun AppNavigation(settingsManager: SettingsManager) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     
+    // The workout notification was tapped: same destination as the dashboard's Resume button
+    LaunchedEffect(openWorkoutSignal) {
+        if (openWorkoutSignal > 0) {
+            dashboardPage = DASHBOARD_PAGE_EXERCISE
+            currentScreen = "workout"
+        }
+    }
+
     // Check if user has agreed to terms - use state to track changes
     var hasAgreedToTerms by remember { mutableStateOf(settingsManager.hasAgreedToTerms()) }
     var showTermsDialog by remember { mutableStateOf(!hasAgreedToTerms) }
@@ -103,7 +133,7 @@ fun AppNavigation(settingsManager: SettingsManager) {
     }
     
     // Handle system back button
-    BackHandler(enabled = currentScreen == "settings" || currentScreen == "analytics" || currentScreen == "help") {
+    BackHandler(enabled = currentScreen == "settings" || currentScreen == "analytics" || currentScreen == "help" || currentScreen == "workout") {
         currentScreen = "dashboard"
     }
     
@@ -121,12 +151,18 @@ fun AppNavigation(settingsManager: SettingsManager) {
             onDateChanged = { dashboardEpochDay = it.toEpochDay() },
             resetToTodaySignal = resetToTodaySignal,
             onNavigateToHelp = { currentScreen = "help" },
+            onNavigateToWorkout = {
+                // Back from the workout lands on the Exercise tab; the workout keeps running
+                dashboardPage = DASHBOARD_PAGE_EXERCISE
+                currentScreen = "workout"
+            },
             isDarkTheme = settingsManager.isDarkTheme(LocalContext.current),
             settingsManager = settingsManager,
             // Only show tutorial if terms are agreed and tutorial flag is set
             shouldShowTutorial = shouldShowTutorial && hasAgreedToTerms && !showTermsDialog,
             onTutorialCompleted = { shouldShowTutorial = false }
         )
+        "workout" -> WorkoutScreen(onNavigateBack = { currentScreen = "dashboard" })
         "settings" -> SettingsScreen(
             onNavigateBack = { currentScreen = "dashboard" },
             settingsManager = settingsManager,

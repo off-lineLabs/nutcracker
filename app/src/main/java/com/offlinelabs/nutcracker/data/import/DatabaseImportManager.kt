@@ -415,6 +415,10 @@ class DatabaseImportManager(
      * Delete every user row in FK-safe order (junctions and logs first). Runs inside the import transaction.
      */
     private suspend fun wipeAllTables() {
+        // Workout phases point at sets and sessions, so they go first (an active workout session
+        // disappearing is noticed by WorkoutSessionController, which drops its state)
+        database.workoutDao().deleteAllPhases()
+        database.workoutDao().deleteAllSessions()
         database.mealTagDao().deleteAllMealTags()
         database.exerciseTagDao().deleteAllExerciseTags()
         database.routineDao().deleteAllRoutineExercises()

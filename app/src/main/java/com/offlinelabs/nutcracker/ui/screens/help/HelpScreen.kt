@@ -164,6 +164,7 @@ fun HelpScreen(
         FAQItem(stringResource(R.string.faq_quick_exercise_q), stringResource(R.string.faq_quick_exercise_a), FaqSection.EXERCISE),
         FAQItem(stringResource(R.string.faq_sets_q), stringResource(R.string.faq_sets_a), FaqSection.EXERCISE),
         FAQItem(stringResource(R.string.faq_routines_q), stringResource(R.string.faq_routines_a), FaqSection.EXERCISE),
+        FAQItem(stringResource(R.string.faq_workout_q), stringResource(R.string.faq_workout_a), FaqSection.EXERCISE),
         FAQItem(
             question = stringResource(R.string.faq_how_gyms),
             answer = stringResource(R.string.faq_answer_gyms),
