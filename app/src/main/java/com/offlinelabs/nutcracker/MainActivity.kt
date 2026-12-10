@@ -28,6 +28,12 @@ import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsSection
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_EXERCISE
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_HOME
 import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
+import com.offlinelabs.nutcracker.ui.screens.food.FoodFlowController
+import com.offlinelabs.nutcracker.ui.screens.food.FoodSearchScreen
+import com.offlinelabs.nutcracker.ui.screens.food.LocalFoodFlow
+import com.offlinelabs.nutcracker.ui.screens.recipes.RecipeDetailsScreen
+import com.offlinelabs.nutcracker.ui.screens.recipes.RecipeEditorScreen
+import com.offlinelabs.nutcracker.ui.screens.recipes.RecipesScreen
 import com.offlinelabs.nutcracker.ui.screens.help.HelpScreen
 import com.offlinelabs.nutcracker.ui.screens.terms.TermsOfUseDialog
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
@@ -152,8 +158,17 @@ fun AppNavigation(
         }
     }
     
+    // The food search and recipe screens log and save through this; it outlives each of them
+    val foodFlowScope = rememberCoroutineScope()
+    val foodFlow = remember(context) { FoodFlowController(context, foodFlowScope) }
+    // Read in composition (not inside SideEffect) so a day change recomposes and updates the date
+    val selectedEpochDay = dashboardEpochDay
+    SideEffect {
+        foodFlow.selectedDate = selectedEpochDay?.let { java.time.LocalDate.ofEpochDay(it) } ?: java.time.LocalDate.now()
+    }
+
     // AppNavHost owns system Back (incl. predictive back); Back on the dashboard leaves the app.
-    CompositionLocalProvider(LocalNavigator provides navigator) {
+    CompositionLocalProvider(LocalNavigator provides navigator, LocalFoodFlow provides foodFlow) {
     AppNavHost(navigator) { screen ->
     when (screen) {
         Screen.Dashboard -> DashboardScreen(
@@ -180,6 +195,10 @@ fun AppNavigation(
             onTutorialCompleted = { shouldShowTutorial = false }
         )
         Screen.Workout -> WorkoutScreen(onNavigateBack = { navigator.back() })
+        Screen.FoodSearch -> FoodSearchScreen(foodFlow, navigator)
+        Screen.Recipes -> RecipesScreen(foodFlow, navigator)
+        is Screen.RecipeDetails -> RecipeDetailsScreen(screen.recipeId, foodFlow, navigator)
+        is Screen.RecipeEditor -> RecipeEditorScreen(screen.recipeId, foodFlow, navigator)
         Screen.Settings -> SettingsScreen(
             onNavigateBack = { navigator.back() },
             settingsManager = settingsManager,

@@ -98,9 +98,35 @@ class AppNavigatorTest {
 
     @Test
     fun everyScreenEncodesAndDecodes() {
-        listOf(Screen.Dashboard, Screen.Settings, Screen.Analytics, Screen.Help, Screen.Workout).forEach {
+        listOf(
+            Screen.Dashboard, Screen.Settings, Screen.Analytics, Screen.Help, Screen.Workout,
+            Screen.FoodSearch, Screen.Recipes, Screen.RecipeDetails(42L),
+            Screen.RecipeEditor(), Screen.RecipeEditor(7L)
+        ).forEach {
             assertEquals(it, Screen.decode(Screen.encode(it)))
         }
         assertNull(Screen.decode("nope"))
+    }
+
+    @Test
+    fun recipeScreensRejectMissingOrBadArguments() {
+        assertNull(Screen.decode("recipe"))
+        assertNull(Screen.decode("recipe|abc"))
+        assertNull(Screen.decode("recipeeditor|x"))
+        assertEquals(Screen.RecipeEditor(null), Screen.decode("recipeeditor"))
+    }
+
+    @Test
+    fun foodFlowStackSurvivesSaveAndPopsBackToDashboard() {
+        val navigator = AppNavigator()
+        navigator.navigate(Screen.Recipes)
+        navigator.navigate(Screen.RecipeDetails(3L))
+        navigator.navigate(Screen.RecipeEditor(3L))
+        val restored = AppNavigator.Saver.restore(arrayListOf("dashboard", "recipes", "recipe|3", "recipeeditor|3"))!!
+        assertEquals(navigator.backStack, restored.backStack)
+        restored.back()
+        assertEquals(Screen.RecipeDetails(3L), restored.current)
+        assertEquals(true, restored.popTo(Screen.Dashboard))
+        assertEquals(listOf<Screen>(Screen.Dashboard), restored.backStack)
     }
 }

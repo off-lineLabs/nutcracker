@@ -40,7 +40,6 @@ import com.offlinelabs.nutcracker.data.exercisesForGym
 import com.offlinelabs.nutcracker.data.groupExercises
 import com.offlinelabs.nutcracker.data.groupMeals
 import com.offlinelabs.nutcracker.data.hiddenFoodsToShow
-import com.offlinelabs.nutcracker.data.mapper.FoodInfoToMealMapper
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
@@ -52,7 +51,6 @@ import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
 import kotlinx.coroutines.flow.first
-import com.offlinelabs.nutcracker.data.model.Recipe
 import com.offlinelabs.nutcracker.data.model.Routine
 import com.offlinelabs.nutcracker.data.model.RoutineExercise
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
@@ -60,7 +58,6 @@ import com.offlinelabs.nutcracker.data.model.UserGoal
 import com.offlinelabs.nutcracker.data.model.toInternalExercise
 import com.offlinelabs.nutcracker.data.reorderWithinGroup
 import com.offlinelabs.nutcracker.data.resolveGymSelection
-import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import com.offlinelabs.nutcracker.data.sortExercises
 import com.offlinelabs.nutcracker.data.sortMeals
 import com.offlinelabs.nutcracker.ui.components.dialogs.defaultCheckInDateTime
@@ -131,13 +128,11 @@ internal class DashboardState(
     val foodLogRepository = app.foodLogRepository
     val externalExerciseService = app.externalExerciseService
     val exerciseImageService = app.exerciseImageService
-    val imageDownloadService = ImageDownloadService(context)
     val snackbarHostState = SnackbarHostState()
 
     // ----- Data from the database -----
     var meals by mutableStateOf(emptyList<Meal>())
     var exercises by mutableStateOf(emptyList<Exercise>())
-    var recipes by mutableStateOf(emptyList<Recipe>())
     var gyms by mutableStateOf(emptyList<Gym>())
     var userGoal by mutableStateOf(UserGoal.default())
     var dailyMealCheckIns by mutableStateOf(emptyList<DailyNutritionEntry>())
@@ -176,7 +171,6 @@ internal class DashboardState(
     // dialog instead of leaking into the next one that opens.
     var showAddMealDialog by saved.showAddMealDialog
     var showBarcodeScanDialog by mutableStateOf(false)
-    var showFoodSearchDialog by mutableStateOf(false)
     var showFoodInfoDialog by mutableStateOf<FoodInfo?>(null)
     var showServingSizeDialog by mutableStateOf<FoodInfo?>(null)
     var currentBarcode by mutableStateOf<String?>(null)
@@ -185,9 +179,6 @@ internal class DashboardState(
     var showCheckInExerciseDialog by mutableStateOf<Exercise?>(null)
     var showUnifiedExerciseDetailDialog by mutableStateOf<Exercise?>(null)
     var showUnifiedMealDetailDialog by mutableStateOf<Meal?>(null)
-    var showSelectRecipeDialog by mutableStateOf(false)
-    var showCreateRecipeDialog by mutableStateOf(false)
-    var editingRecipe by mutableStateOf<Recipe?>(null)
     var selectedExternalExercise by mutableStateOf<ExternalExercise?>(null)
     var selectedExerciseForEdit by mutableStateOf<Exercise?>(null)
     var selectedExerciseForCheckIn by mutableStateOf<Exercise?>(null)
@@ -576,16 +567,9 @@ internal class DashboardState(
         barcode: String?,
         isVisible: Boolean
     ): Long {
-        val meal = FoodInfoToMealMapper.mapToMeal(
-            foodInfo = foodInfo,
-            servingSizeValue = servingSizeValue,
-            servingSizeUnit = servingSizeUnit,
-            barcode = barcode,
-            source = if (barcode != null) "barcode" else "search",
-            isVisible = isVisible
+        return com.offlinelabs.nutcracker.ui.screens.food.insertMealFromFoodInfo(
+            foodLogRepository, app.imageDownloadService, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
         )
-        val localImagePath = foodInfo.imageUrl?.let { imageDownloadService.downloadAndSaveImage(it) }
-        return foodLogRepository.insertMeal(meal.copy(localImagePath = localImagePath))
     }
 
     // ----- Tutorial -----
@@ -662,7 +646,6 @@ internal fun DashboardState.CollectDashboardData(
     // Whole-library data
     LaunchedEffect(Unit) {
         launch { foodLogRepository.getAllMeals().collectLatest { meals = it } }
-        launch { foodLogRepository.getAllRecipes().collectLatest { recipes = it } }
         launch { foodLogRepository.getAllExercises().collectLatest { exercises = it } }
         launch { foodLogRepository.getMaxWeights().collectLatest { exerciseMaxWeights = it } }
         launch { foodLogRepository.getLastReps().collectLatest { exerciseLastReps = it } }

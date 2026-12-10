@@ -436,8 +436,6 @@
     <string name="search_food_tip">Consejo: los productos que vienen en un paquete con código de barras tienen más probabilidades de ser encontrados, ¡pero también puedes probar con algunos alimentos naturales!</string>
     <string name="search_food_placeholder">Buscar alimentos…</string>
     <string name="search_loading">Por favor espera mientras recopilamos los resultados</string>
-    <string name="search_error_title">Hubo algunos errores técnicos durante tu búsqueda. Por favor, inténtalo de nuevo y verifica tu conexión a internet</string>
-    <string name="search_error_message">Mensaje de error: %1$s</string>
     <string name="search_no_results">Lamentamos que no haya resultados para tu búsqueda. Si quieres contribuir con una base de datos de alimentos pública, puedes ser el primero en agregarlo a Open Food Facts.</string>
     <string name="open_food_facts">Open Food Facts</string>
     <string name="whole_foods_only">Solo alimentos naturales</string>
@@ -946,4 +944,9 @@
     <string name="supplement_marked_not_taken">%1$s marcado como no tomado</string>
     <string name="supplement_edit_named">Editar %1$s</string>
     <string name="macro_lock_named">Bloquear %1$s</string>
+    <string name="search_error_friendly">No se pudo buscar ahora. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="recipe_view_details">Ver detalles</string>
+    <string name="recipes_empty_title">Aún no hay recetas</string>
+    <string name="recipes_empty_message">Combina alimentos que ya guardaste en una receta y regístrala con un toque.</string>
+    <string name="recipe_not_found">Esta receta ya no existe.</string>
 </resources>

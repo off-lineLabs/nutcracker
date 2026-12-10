@@ -25,6 +25,23 @@ sealed interface Screen {
     data object Help : Screen { override val route get() = "help" }
     data object Workout : Screen { override val route get() = "workout" }
 
+    /** Search the Open Food Facts database; the query itself is kept by the screen. */
+    data object FoodSearch : Screen { override val route get() = "foodsearch" }
+
+    /** "My recipes": the list, from which a recipe is logged, viewed, edited or deleted. */
+    data object Recipes : Screen { override val route get() = "recipes" }
+
+    data class RecipeDetails(val recipeId: Long) : Screen {
+        override val route get() = "recipe"
+        override val args get() = listOf(recipeId.toString())
+    }
+
+    /** Creates a recipe ([recipeId] null) or edits an existing one. */
+    data class RecipeEditor(val recipeId: Long? = null) : Screen {
+        override val route get() = "recipeeditor"
+        override val args get() = listOfNotNull(recipeId?.toString())
+    }
+
     companion object {
         private const val SEPARATOR = "|"
 
@@ -37,7 +54,6 @@ sealed interface Screen {
         fun decode(encoded: String): Screen? {
             val parts = encoded.split(SEPARATOR)
             val route = parts.first()
-            @Suppress("UNUSED_VARIABLE") // used by destinations with arguments, added later
             val args = parts.drop(1).map { URLDecoder.decode(it, "UTF-8") }
             return try {
                 when (route) {
@@ -46,6 +62,10 @@ sealed interface Screen {
                     "analytics" -> Analytics
                     "help" -> Help
                     "workout" -> Workout
+                    "foodsearch" -> FoodSearch
+                    "recipes" -> Recipes
+                    "recipe" -> RecipeDetails(args[0].toLong())
+                    "recipeeditor" -> RecipeEditor(args.firstOrNull()?.toLong())
                     else -> null
                 }
             } catch (_: RuntimeException) {

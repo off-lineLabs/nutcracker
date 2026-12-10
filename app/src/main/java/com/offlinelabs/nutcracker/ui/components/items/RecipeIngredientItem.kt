@@ -25,7 +25,9 @@ fun RecipeIngredientItem(
     ingredient: RecipeIngredient,
     meal: Meal?,
     onEdit: (RecipeIngredient) -> Unit,
-    onDelete: (RecipeIngredient) -> Unit
+    onDelete: (RecipeIngredient) -> Unit,
+    /** Hides the edit and delete buttons (the recipe details screen). */
+    readOnly: Boolean = false
 ) {
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
@@ -78,7 +80,7 @@ fun RecipeIngredientItem(
                 }
             }
             
-            Row(
+            if (!readOnly) Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconButton(

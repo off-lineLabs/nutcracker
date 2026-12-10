@@ -74,6 +74,7 @@ fun DashboardScreen(
         }
     }
     state.CollectDashboardData(onPageChanged, onDateChanged)
+    state.ShowFoodFlowEvents()
     state.TutorialEffects(shouldShowTutorial)
 
     // Back from Food or Exercise returns to Home; on Home back behaves as before.

@@ -15,137 +15,52 @@ import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCategory
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.data.model.firstSelectedCategoryId
-import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
-import com.offlinelabs.nutcracker.data.model.RecipeIngredient
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
 import com.offlinelabs.nutcracker.ui.components.dialogs.AddMealDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.CheckInMealDialog
-import com.offlinelabs.nutcracker.ui.components.dialogs.CreateRecipeDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.EditMealDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.FoodInfoDialog
-import com.offlinelabs.nutcracker.ui.components.dialogs.FoodSearchDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.GoogleCodeScannerDialog
-import com.offlinelabs.nutcracker.ui.components.dialogs.SelectRecipeDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.ServingSizeDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.UnifiedMealDetailsDialog
 import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoriesDialog
 import com.offlinelabs.nutcracker.util.logger.AppLogger
+import com.offlinelabs.nutcracker.ui.screens.food.FoodFlowEvent
+import com.offlinelabs.nutcracker.ui.screens.food.LocalFoodFlow
 import kotlinx.coroutines.launch
 
-/** Dialogs opened from the Food tab: adding, scanning and searching foods, recipes and meal types. */
+/**
+ * Shows what the food search and recipe screens did (they log after the user has already left them):
+ * the "Logged" snackbar for a check-in, plain messages for everything else.
+ */
+@Composable
+internal fun DashboardState.ShowFoodFlowEvents() {
+    val foodFlow = LocalFoodFlow.current ?: return
+    LaunchedEffect(foodFlow.events.size) {
+        while (true) {
+            when (val event = foodFlow.events.poll() ?: break) {
+                is FoodFlowEvent.CheckInLogged -> {
+                    showCheckInLoggedSnackbar(event.homeMessage)
+                    refreshCheckIns++
+                }
+                is FoodFlowEvent.Message -> showSnackbar(event.text)
+            }
+        }
+    }
+}
+
+/** Dialogs opened from the Food tab: adding and scanning foods and meal types (search and recipes are screens). */
 @Composable
 internal fun DashboardState.FoodDialogs() {
-    if (showSelectRecipeDialog) SelectRecipeDialogHost()
-    if (showCreateRecipeDialog) CreateRecipeDialogHost()
     if (showAddMealDialog) AddMealDialogHost()
     showCheckInMealDialog?.let { CheckInMealDialogHost(it) }
     if (showMealCategories) MealCategoriesDialogHost()
-    if (showFoodSearchDialog) FoodSearchDialogHost()
     if (showBarcodeScanDialog) BarcodeScanDialogHost()
     // The food info dialog steps aside while its serving size dialog is open
     showFoodInfoDialog?.let { if (showServingSizeDialog == null) FoodInfoDialogHost(it) }
     showServingSizeDialog?.let { ServingSizeDialogHost(it) }
     showUnifiedMealDetailDialog?.let { UnifiedMealDetailsDialogHost(it) }
     showEditMealDefinitionDialog?.let { EditMealDefinitionDialogHost(it) }
-}
-
-@Composable
-private fun DashboardState.SelectRecipeDialogHost() {
-    SelectRecipeDialog(
-        recipes = recipes,
-        onDismiss = { showSelectRecipeDialog = false },
-        onCreateNew = {
-            showSelectRecipeDialog = false
-            editingRecipe = null
-            showCreateRecipeDialog = true
-        },
-        onSelectRecipe = { recipe ->
-            showSelectRecipeDialog = false
-            coroutineScope.launch {
-                try {
-                    // Each log gets its own hidden nutrition snapshot meal
-                    val snapshotMealId = foodLogRepository.createRecipeSnapshotMeal(recipe.id)
-                    if (snapshotMealId != null) {
-                        val mealCheckIn = MealCheckIn.create(
-                            mealId = snapshotMealId,
-                            servingSize = 1.0,
-                            notes = "recipe:${recipe.id}",
-                            customDateTime = newCheckInDateTime()
-                        )
-                        foodLogRepository.insertMealCheckIn(mealCheckIn)
-                        showCheckInLoggedSnackbar(context.getString(R.string.check_in_completed_success))
-                    } else {
-                        // Recipe nutrition could not be calculated (e.g., no ingredients)
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.check_in_completed_error))
-                    }
-                } catch (e: Exception) {
-                    AppLogger.exception("DashboardScreen", "Failed to log recipe", e)
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.check_in_completed_error))
-                }
-            }
-        },
-        onEditRecipe = { recipe ->
-            showSelectRecipeDialog = false
-            editingRecipe = recipe
-            showCreateRecipeDialog = true
-        },
-        onDeleteRecipe = { recipe ->
-            coroutineScope.launch {
-                try {
-                    foodLogRepository.deleteRecipe(recipe)
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.recipe_deleted))
-                } catch (e: Exception) {
-                    AppLogger.exception("DashboardScreen", "Failed to delete recipe", e)
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.failed_delete_recipe))
-                }
-            }
-        }
-    )
-}
-
-@Composable
-private fun DashboardState.CreateRecipeDialogHost() {
-    var loadedIngredients by remember { mutableStateOf<List<Pair<RecipeIngredient, Meal?>>>(emptyList()) }
-    // Load the existing ingredients when editing
-    LaunchedEffect(editingRecipe) {
-        loadedIngredients = editingRecipe?.let { recipe ->
-            foodLogRepository.getIngredientsByRecipeIdSync(recipe.id).map { ingredient ->
-                ingredient to meals.find { it.id == ingredient.mealId }
-            }
-        } ?: emptyList()
-    }
-    CreateRecipeDialog(
-        recipe = editingRecipe,
-        meals = meals,
-        initialIngredients = loadedIngredients,
-        onDismiss = {
-            showCreateRecipeDialog = false
-            editingRecipe = null
-        },
-        onSave = { recipe, ingredients ->
-            coroutineScope.launch {
-                try {
-                    val recipeId = if (recipe.id > 0) {
-                        foodLogRepository.updateRecipe(recipe)
-                        // Replace the old ingredients
-                        foodLogRepository.deleteIngredientsByRecipeId(recipe.id)
-                        recipe.id
-                    } else {
-                        foodLogRepository.insertRecipe(recipe)
-                    }
-                    foodLogRepository.insertRecipeIngredients(ingredients.map { it.copy(recipeId = recipeId) })
-                    snackbarHostState.showSnackbar(
-                        message = context.getString(if (recipe.id > 0) R.string.recipe_updated else R.string.recipe_created)
-                    )
-                    showCreateRecipeDialog = false
-                    editingRecipe = null
-                } catch (e: Exception) {
-                    AppLogger.exception("DashboardScreen", "Failed to save recipe", e)
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.failed_save_recipe))
-                }
-            }
-        }
-    )
 }
 
 @Composable
@@ -206,27 +121,6 @@ private fun DashboardState.MealCategoriesDialogHost() {
         },
         onDelete = { category -> coroutineScope.launch { foodLogRepository.deleteMealCategory(category.id) } },
         onReorder = { ids -> coroutineScope.launch { foodLogRepository.applyMealCategoryOrder(ids) } }
-    )
-}
-
-@Composable
-private fun DashboardState.FoodSearchDialogHost() {
-    val app = context.applicationContext as FoodLogApplication
-    FoodSearchDialog(
-        onDismiss = { showFoodSearchDialog = false },
-        onProductSelected = { product ->
-            val foodInfo = FoodInfoMapper.mapToFoodInfo(
-                OpenFoodFactsResponse(status = 1, statusVerbose = "found", product = product),
-                currentLanguage = app.settingsManager.currentAppLanguage
-            )
-            if (foodInfo != null) {
-                showFoodInfoDialog = foodInfo
-            } else {
-                showSnackbar(context.getString(R.string.unable_to_process_food_info))
-            }
-        },
-        openFoodFactsService = app.openFoodFactsService,
-        currentLanguage = app.settingsManager.currentAppLanguage
     )
 }
 

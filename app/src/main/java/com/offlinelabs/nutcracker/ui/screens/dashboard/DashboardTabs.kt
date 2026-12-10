@@ -50,6 +50,8 @@ import com.offlinelabs.nutcracker.ui.components.lists.ListArrangementBar
 import com.offlinelabs.nutcracker.ui.components.lists.exerciseGroupingLabel
 import com.offlinelabs.nutcracker.ui.components.lists.mealGroupingLabel
 import com.offlinelabs.nutcracker.util.logger.AppLogger
+import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
+import com.offlinelabs.nutcracker.ui.navigation.Screen
 import kotlinx.coroutines.launch
 
 /** The Food tab: the food list with search, scan, recipes, order and grouping. */
@@ -57,14 +59,15 @@ import kotlinx.coroutines.launch
 internal fun DashboardState.FoodTab() {
     // Session-level (not persisted): the eye toggle lists the hidden foods for restoring
     var showHidden by rememberSaveable { mutableStateOf(false) }
+    val navigator = LocalNavigator.current
     MealPickerContent(
         meals = meals,
         onAddMeal = { showAddMealDialog = true },
         onSelectMeal = { meal -> showCheckInMealDialog = meal },
         onEditMeal = { meal -> openEditMealDefinition(meal) },
-        onSearchMeal = { showFoodSearchDialog = true },
+        onSearchMeal = { navigator.navigate(Screen.FoodSearch) },
         onScanBarcode = { showBarcodeScanDialog = true },
-        onSelectRecipe = { showSelectRecipeDialog = true },
+        onSelectRecipe = { navigator.navigate(Screen.Recipes) },
         registerElementCoordinates = registerElementCoordinates,
         groups = mealGroups,
         canReorder = { mealSort == ListSort.CUSTOM },
