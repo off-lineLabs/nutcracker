@@ -8,6 +8,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -454,10 +455,16 @@ internal class DashboardState(
     }
 
     // ----- Home toggles -----
+    /**
+     * Marks a supplement taken or not taken and offers Undo, which puts back exactly the earlier
+     * state (the removed check-in keeps its id and time).
+     */
     fun togglePill(pillId: Long) {
         coroutineScope.launch {
             try {
                 val checkIn = pillCheckInsMap[pillId]
+                val dateString = selectedDateString
+                val pillName = pills.firstOrNull { it.id == pillId }?.name.orEmpty()
                 if (checkIn == null) {
                     // Today: the current time; another day: 00:00
                     val timestamp = if (selectedDate == LocalDate.now()) {
@@ -468,14 +475,32 @@ internal class DashboardState(
                     val newCheckIn = PillCheckIn(pillId = pillId, timestamp = timestamp)
                     foodLogRepository.insertPillCheckIn(newCheckIn)
                     // Optimistic update, then refresh so the Flow catches up
-                    pillCheckInsMap = pillCheckInsMap + (pillId to newCheckIn)
+                    pillCheckInsMap = SupplementLogic.checkInsAfterToggle(pillCheckInsMap, pillId, newCheckIn)
                     refreshPillCheckIns++
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.daily_supplement_taken))
                 } else {
-                    foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, selectedDateString)
-                    pillCheckInsMap = pillCheckInsMap - pillId
+                    foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, dateString)
+                    pillCheckInsMap = SupplementLogic.checkInsAfterToggle(pillCheckInsMap, pillId, null)
                     refreshPillCheckIns++
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.daily_supplement_removed))
+                }
+                clearSnackbarsForUndo()
+                val result = snackbarHostState.showSnackbar(
+                    message = context.getString(
+                        if (checkIn == null) R.string.supplement_marked_taken else R.string.supplement_marked_not_taken,
+                        pillName
+                    ),
+                    actionLabel = context.getString(R.string.undo),
+                    duration = SnackbarDuration.Long
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    if (checkIn == null) {
+                        foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, dateString)
+                    } else {
+                        foodLogRepository.insertPillCheckIn(checkIn)
+                    }
+                    if (selectedDateString == dateString) {
+                        pillCheckInsMap = SupplementLogic.checkInsAfterUndo(pillCheckInsMap, pillId, checkIn)
+                    }
+                    refreshPillCheckIns++
                 }
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to update pill status", e, mapOf(

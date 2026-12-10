@@ -1,7 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +57,7 @@ import com.offlinelabs.nutcracker.ui.theme.nutrientCarbsColor
 import com.offlinelabs.nutcracker.ui.theme.nutrientFatColor
 import com.offlinelabs.nutcracker.ui.theme.nutrientProteinColor
 import com.offlinelabs.nutcracker.ui.theme.progressTrackColor
+import com.offlinelabs.nutcracker.ui.components.dialogs.toggleMacroLock
 import com.offlinelabs.nutcracker.ui.components.dialogs.upModeFill
 import com.offlinelabs.nutcracker.ui.components.dialogs.upModeKcalForShare
 import com.offlinelabs.nutcracker.utils.TEFCalculator
@@ -91,6 +100,8 @@ fun CombinedMacroBar(
     scaleToNetKcal: Boolean = false,
     useTef: Boolean = false,
     showKcalShare: Boolean = false,
+    lockedMacros: Set<String>? = null,
+    onLockedMacrosChange: ((Set<String>) -> Unit)? = null,
     onMacrosChanged: (carbs: Double, protein: Double, fat: Double) -> Unit
 ) {
     val carbsColor = nutrientCarbsColor()
@@ -99,7 +110,10 @@ fun CombinedMacroBar(
     val trackColor = progressTrackColor()
     
     // Track which macros are locked (can lock up to 2)
-    var lockedMacros by remember { mutableStateOf(setOf<String>()) }
+    // (hoisted by the goals dialog, so its typed fields can respect the locks)
+    var ownLockedMacros by remember { mutableStateOf(setOf<String>()) }
+    val lockedMacros = lockedMacros ?: ownLockedMacros
+    val setLockedMacros: (Set<String>) -> Unit = { onLockedMacrosChange?.invoke(it) ?: run { ownLockedMacros = it } }
     
     // Calculate max values based on caloric density
     val maxCarbsGrams = if (totalKcal > 0) totalKcal / 4.0 else 500.0
@@ -188,15 +202,7 @@ fun CombinedMacroBar(
             color = carbsColor,
             trackColor = trackColor,
             isLocked = lockedMacros.contains("CARBS"),
-            onLockToggle = {
-                lockedMacros = if (lockedMacros.contains("CARBS")) {
-                    lockedMacros - "CARBS"
-                } else if (lockedMacros.size < 2) {
-                    lockedMacros + "CARBS"
-                } else {
-                    lockedMacros // Already 2 locked, can't lock more
-                }
-            },
+            onLockToggle = { setLockedMacros(toggleMacroLock(lockedMacros, "CARBS")) },
             onFractionChange = { fraction ->
                 val newValue = gramsFor(fraction, maxCarbsGrams, proteinNet + fatNet, carbsTef, 4.0)
                 onMacrosChanged(newValue, proteinGrams, fatGrams)
@@ -218,15 +224,7 @@ fun CombinedMacroBar(
             color = proteinColor,
             trackColor = trackColor,
             isLocked = lockedMacros.contains("PROTEIN"),
-            onLockToggle = {
-                lockedMacros = if (lockedMacros.contains("PROTEIN")) {
-                    lockedMacros - "PROTEIN"
-                } else if (lockedMacros.size < 2) {
-                    lockedMacros + "PROTEIN"
-                } else {
-                    lockedMacros // Already 2 locked, can't lock more
-                }
-            },
+            onLockToggle = { setLockedMacros(toggleMacroLock(lockedMacros, "PROTEIN")) },
             onFractionChange = { fraction ->
                 val newValue = gramsFor(fraction, maxProteinGrams, carbsNet + fatNet, proteinTef, 4.0)
                 onMacrosChanged(carbsGrams, newValue, fatGrams)
@@ -248,15 +246,7 @@ fun CombinedMacroBar(
             color = fatColor,
             trackColor = trackColor,
             isLocked = lockedMacros.contains("FAT"),
-            onLockToggle = {
-                lockedMacros = if (lockedMacros.contains("FAT")) {
-                    lockedMacros - "FAT"
-                } else if (lockedMacros.size < 2) {
-                    lockedMacros + "FAT"
-                } else {
-                    lockedMacros // Already 2 locked, can't lock more
-                }
-            },
+            onLockToggle = { setLockedMacros(toggleMacroLock(lockedMacros, "FAT")) },
             onFractionChange = { fraction ->
                 val newValue = gramsFor(fraction, maxFatGrams, carbsNet + proteinNet, fatTef, 9.0)
                 onMacrosChanged(carbsGrams, proteinGrams, newValue)
@@ -298,6 +288,7 @@ private fun MacroStatBar(
     val integerFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     val kcalText = stringResource(R.string.kcal_value_format, integerFormat.format(kcal.roundToInt()))
     val shareText = remember(locale) { NumberFormat.getPercentInstance(locale) }.format(dietShare)
+    val gramsText = stringResource(R.string.grams_value_format, grams.roundToInt().toString())
     val suggestedText = stringResource(R.string.grams_value_format, suggestedGrams.roundToInt().toString()) +
         "  ·  " +
         stringResource(R.string.kcal_value_format, integerFormat.format((suggestedGrams * kcalPerGram).roundToInt()))
@@ -318,15 +309,27 @@ private fun MacroStatBar(
                     fontWeight = FontWeight.SemiBold,
                     color = appTextPrimaryColor()
                 )
-                // Lock icon - clickable
-                Icon(
-                    imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                    contentDescription = stringResource(if (isLocked) R.string.locked else R.string.unlocked),
+                // Lock switch: a 48 dp target with its own name and state
+                val lockLabel = stringResource(R.string.macro_lock_named, label)
+                val lockState = stringResource(if (isLocked) R.string.locked else R.string.unlocked)
+                Box(
                     modifier = Modifier
-                        .size(16.dp)
-                        .clickable { onLockToggle() },
-                    tint = if (isLocked) color else appTextSecondaryColor()
-                )
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .toggleable(value = isLocked, role = Role.Switch, onValueChange = { onLockToggle() })
+                        .semantics {
+                            contentDescription = lockLabel
+                            stateDescription = lockState
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = if (isLocked) color else appTextSecondaryColor()
+                    )
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Same shape and colour as the fill: these numbers describe the fill.
@@ -361,6 +364,17 @@ private fun MacroStatBar(
                     .height(12.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(trackColor)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = label
+                        stateDescription = gramsText
+                        progressBarRangeInfo = ProgressBarRangeInfo(fillRatio.toFloat(), 0f..1f)
+                        if (!isLocked) {
+                            setProgress { target ->
+                                currentOnFractionChange(target.toDouble().coerceIn(0.0, 1.0))
+                                true
+                            }
+                        }
+                    }
                     .pointerInput(isLocked) {
                         if (!isLocked) {
                             detectHorizontalDragGestures(

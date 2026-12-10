@@ -186,8 +186,6 @@
     <!-- Additional hardcoded strings from DashboardScreen -->
     <string name="default_pill_name">Supplement</string>
     <string name="supplement_tracker">Supplement tracker</string>
-    <string name="daily_supplement_taken">Daily supplement taken</string>
-    <string name="daily_supplement_removed">Daily supplement removed</string>
     <string name="edit_pill">Edit pill</string>
     <string name="add_pill">Add pill</string>
     <string name="pill_name">Pill name</string>
@@ -628,8 +626,8 @@
     <string name="none">None</string>
     <string name="unknown_error">Unknown error</string>
     <string name="error_with_reason">Error: %1$s</string>
-    <string name="exercise_bonus_toggle">Toggle exercise bonus calories</string>
-    <string name="tef_bonus_toggle">Toggle TEF bonus calories</string>
+    <string name="exercise_bonus_toggle">Exercise bonus calories</string>
+    <string name="tef_bonus_toggle">Thermic effect of food (TEF) bonus calories</string>
     <string name="pill_content_description">Supplement</string>
 
     <!-- Generic units and value formats -->
@@ -1013,4 +1011,10 @@
     <string name="history_empty_meals">Meals you check in will appear here.</string>
     <string name="history_empty_exercises">Exercises you check in will appear here.</string>
     <string name="history_show_all">Show all %1$d</string>
+    <string name="toggle_state_on">On</string>
+    <string name="toggle_state_off">Off</string>
+    <string name="supplement_marked_taken">Marked %1$s as taken</string>
+    <string name="supplement_marked_not_taken">Marked %1$s as not taken</string>
+    <string name="supplement_edit_named">Edit %1$s</string>
+    <string name="macro_lock_named">Lock %1$s</string>
 </resources>

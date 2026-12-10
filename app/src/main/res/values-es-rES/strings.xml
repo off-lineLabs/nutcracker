@@ -43,8 +43,6 @@
     <string name="error_loading_document">Error al cargar documento</string>
     <string name="retry">Reintentar</string>
     <string name="common_units">Unidades Comunes</string>
-    <string name="daily_supplement_removed">Suplemento diario eliminado</string>
-    <string name="daily_supplement_taken">Suplemento diario tomado</string>
     <string name="dark_theme">Tema Oscuro</string>
     <string name="database">Base de Datos</string>
     <string name="database_export">Exportar Base de Datos</string>
@@ -544,8 +542,8 @@
     <string name="none">Ninguno</string>
     <string name="unknown_error">Error desconocido</string>
     <string name="error_with_reason">Error: %1$s</string>
-    <string name="exercise_bonus_toggle">Activar/desactivar calorías de ejercicio</string>
-    <string name="tef_bonus_toggle">Activar/desactivar calorías TEF</string>
+    <string name="exercise_bonus_toggle">Calorías extra por ejercicio</string>
+    <string name="tef_bonus_toggle">Calorías extra por efecto térmico de los alimentos (TEF)</string>
     <string name="pill_content_description">Suplemento</string>
 
     <!-- Generic units and value formats -->
@@ -942,4 +940,10 @@
     <string name="history_empty_meals">Las comidas que registres aparecerán aquí.</string>
     <string name="history_empty_exercises">Los ejercicios que registres aparecerán aquí.</string>
     <string name="history_show_all">Mostrar todos (%1$d)</string>
+    <string name="toggle_state_on">Activado</string>
+    <string name="toggle_state_off">Desactivado</string>
+    <string name="supplement_marked_taken">%1$s marcado como tomado</string>
+    <string name="supplement_marked_not_taken">%1$s marcado como no tomado</string>
+    <string name="supplement_edit_named">Editar %1$s</string>
+    <string name="macro_lock_named">Bloquear %1$s</string>
 </resources>

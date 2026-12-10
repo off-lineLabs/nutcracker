@@ -117,23 +117,6 @@ fun nutrientFatColor(): Color = if (isDarkTheme()) NutrientFat else NutrientFatD
 @ReadOnlyComposable
 fun nutrientFiberColor(): Color = if (isDarkTheme()) NutrientFiber else NutrientFiberDark
 
-// ===== THEMED COMPONENT COLORS =====
-@Composable
-@ReadOnlyComposable
-fun exerciseEnabledColor(): Color = BrandRed
-
-@Composable
-@ReadOnlyComposable
-fun exerciseDisabledColor(): Color = ToggleOff
-
-@Composable
-@ReadOnlyComposable
-fun tefEnabledColor(): Color = BrandGold
-
-@Composable
-@ReadOnlyComposable
-fun tefDisabledColor(): Color = ToggleOff
-
 // ===== THEMED FAB AND ACTION COLORS =====
 @Composable
 @ReadOnlyComposable

@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.supplements
 
+import com.offlinelabs.nutcracker.data.model.PillCheckIn
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -35,6 +36,20 @@ object SupplementLogic {
         val pattern = if (is24Hour) "HH:mm" else "h:mm a"
         return time.format(DateTimeFormatter.ofPattern(pattern, locale))
     }
+
+    /** The map of today's check-ins after marking [pillId] taken with [checkIn], or not taken when null. */
+    fun checkInsAfterToggle(
+        current: Map<Long, PillCheckIn>, pillId: Long, checkIn: PillCheckIn?
+    ): Map<Long, PillCheckIn> =
+        if (checkIn == null) current - pillId else current + (pillId to checkIn)
+
+    /**
+     * The map after undoing a toggle: [previous] is the pill's check-in before the toggle (null when
+     * it was not taken), so the exact earlier state, timestamp included, comes back.
+     */
+    fun checkInsAfterUndo(
+        current: Map<Long, PillCheckIn>, pillId: Long, previous: PillCheckIn?
+    ): Map<Long, PillCheckIn> = checkInsAfterToggle(current, pillId, previous)
 
     /** True when the edited values differ from the saved pill's (blank-trimmed name). */
     fun isChanged(

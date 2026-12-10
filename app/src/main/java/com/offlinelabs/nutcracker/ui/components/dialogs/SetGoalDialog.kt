@@ -88,6 +88,14 @@ private class GoalFormState(goal: UserGoal, initialMode: GoalLinkMode = GoalLink
     var salt by mutableStateOf(wholeGoalText(goal.sodiumGoal_mg))
     var useTef by mutableStateOf(false)
 
+    /** Macros the user locked on the bar; locked ones can't be dragged or typed. */
+    var lockedMacros by mutableStateOf(emptySet<String>())
+
+    /** The grams fields' text. Kept apart from the numbers so typing "2," isn't reformatted mid-way. */
+    var carbsText by mutableStateOf(wholeGoalText(goal.carbsGoal_g))
+    var proteinText by mutableStateOf(wholeGoalText(goal.proteinGoal_g))
+    var fatText by mutableStateOf(wholeGoalText(goal.fatGoal_g))
+
     /**
      * Macros the ratios come from in Down mode. Updated only when the user drags the bar (and on
      * open), so typing "2500" doesn't lose the split while passing through "2" and "25".
@@ -109,6 +117,31 @@ private class GoalFormState(goal: UserGoal, initialMode: GoalLinkMode = GoalLink
         carbs = c
         protein = p
         fat = f
+        syncMacroTexts()
+    }
+
+    /** Refreshes the grams fields whose text no longer matches the number (not the one being typed). */
+    private fun syncMacroTexts() {
+        if (typedMacroGrams(carbsText) != carbs) carbsText = wholeGoalText(carbs)
+        if (typedMacroGrams(proteinText) != protein) proteinText = wholeGoalText(protein)
+        if (typedMacroGrams(fatText) != fat) fatText = wholeGoalText(fat)
+    }
+
+    fun macroText(macro: String): String = when (macro) {
+        MACRO_CARBS -> carbsText
+        MACRO_PROTEIN -> proteinText
+        else -> fatText
+    }
+
+    /** Typing grams: goes through the same path as a drag (anchor, Up-mode calories), unless the macro is locked. */
+    fun onMacroTyped(macro: String, text: String) {
+        when (macro) {
+            MACRO_CARBS -> carbsText = text
+            MACRO_PROTEIN -> proteinText = text
+            else -> fatText = text
+        }
+        val next = macrosAfterTyping(Triple(carbs, protein, fat), macro, text, lockedMacros) ?: return
+        onMacrosDragged(next.first, next.second, next.third)
     }
 
     fun onCaloriesEdited(text: String) {
@@ -121,6 +154,7 @@ private class GoalFormState(goal: UserGoal, initialMode: GoalLinkMode = GoalLink
         protein = p
         fat = f
         anchor = Triple(c, p, f)
+        syncMacroTexts()
         syncCalories()
     }
 
@@ -136,7 +170,9 @@ private class GoalFormState(goal: UserGoal, initialMode: GoalLinkMode = GoalLink
         syncCalories()
     }
 
-    fun buildGoal(id: Int): UserGoal? = buildUserGoal(id, calories, carbs, protein, fat, fiber, salt)
+    fun buildGoal(id: Int): UserGoal? = if (
+        typedMacroGrams(carbsText) == null || typedMacroGrams(proteinText) == null || typedMacroGrams(fatText) == null
+    ) null else buildUserGoal(id, calories, carbs, protein, fat, fiber, salt)
 }
 
 @Composable
@@ -220,7 +256,7 @@ private fun ColumnScope.SetGoalBody(
 
     Spacer(Modifier.height(12.dp))
 
-    // Macros (drag the bar) and TEF.
+    // Macros (drag the bar or type grams) and TEF.
     val suggested = MacroCalculator.calculateMacrosFromKcal(
         targetKcal ?: 2000,
         currentRatios,
@@ -241,14 +277,28 @@ private fun ColumnScope.SetGoalBody(
             scaleToNetKcal = linkMode == GoalLinkMode.MACROS_TO_KCAL,
             useTef = state.useTef,
             showKcalShare = true,
+            lockedMacros = state.lockedMacros,
+            onLockedMacrosChange = { state.lockedMacros = it },
             onMacrosChanged = { carbs, protein, fat ->
-                state.onMacrosDragged(
-                    carbs.roundToInt().coerceAtLeast(0),
-                    protein.roundToInt().coerceAtLeast(0),
-                    fat.roundToInt().coerceAtLeast(0)
-                )
+                state.onMacrosDragged(wholeMacroGrams(carbs), wholeMacroGrams(protein), wholeMacroGrams(fat))
             }
         )
+        // Typed grams, for those who can't or don't want to drag (WCAG 2.5.7)
+        listOf(
+            MACRO_CARBS to R.string.macro_carbs,
+            MACRO_PROTEIN to R.string.macro_protein,
+            MACRO_FAT to R.string.macro_fat
+        ).forEach { (macro, labelRes) ->
+            val text = state.macroText(macro)
+            NumericInputRow(
+                label = stringResource(labelRes),
+                value = text,
+                onValueChange = { state.onMacroTyped(macro, it) },
+                unit = stringResource(R.string.unit_g),
+                enabled = macro !in state.lockedMacros,
+                errorText = if (typedMacroGrams(text) == null) stringResource(R.string.form_error_invalid_number) else null
+            )
+        }
         FormSectionDivider()
         TefRow(
             checked = state.useTef,
