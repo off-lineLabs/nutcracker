@@ -394,7 +394,6 @@ private fun MealRow(
         // Food is the first page: a swipe left turns to Home, so the actions open with a swipe right
         revealFromLeft = true,
         highlight = if (logged) colors.accent.copy(alpha = LOGGED_ROW_TINT_ALPHA) else null,
-        indicator = if (logged) colors.accent else null,
         actions = {
             if (draggable) {
                 ReorderSwipeAction(

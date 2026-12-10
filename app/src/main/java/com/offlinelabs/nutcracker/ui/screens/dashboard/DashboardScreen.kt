@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -23,7 +22,6 @@ import com.offlinelabs.nutcracker.FoodLogApplication
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -38,7 +36,6 @@ import com.offlinelabs.nutcracker.data.SettingsManager
 import com.offlinelabs.nutcracker.ui.components.tutorial.SpotlightOverlay
 import com.offlinelabs.nutcracker.ui.components.tutorial.TutorialStep
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
-import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
 import com.offlinelabs.nutcracker.ui.theme.appSurfaceVariantColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,7 +121,6 @@ private fun DashboardState.DashboardScaffold(
     }
     val gradientStartColor = appBackgroundColor()
     val gradientEndColor = appSurfaceVariantColor()
-    val innerContainerBackgroundColor = appSurfaceColor()
 
     Scaffold(
         topBar = {
@@ -179,16 +175,8 @@ private fun DashboardState.DashboardScaffold(
                     // The lists sit directly on the page, using the full width
                     DASHBOARD_PAGE_FOOD -> FoodTab()
                     DASHBOARD_PAGE_EXERCISE -> ExerciseTab()
-                    // Home keeps its card
-                    else -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            .background(color = innerContainerBackgroundColor.copy(alpha = 0.8f), shape = RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                    ) {
-                        HomeTab()
-                    }
+                    // Home sits on the page too: grouped by spacing and section headers (S-037)
+                    else -> HomeTab()
                 }
             }
         }
@@ -275,6 +263,7 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
                 val wasLastStep = tutorialState.currentStepIndex == tutorialState.steps.size - 1
                 tutorialState.nextStep()
                 if (wasLastStep) {
+                    coroutineScope.launch { lazyListState.scrollToItem(0) }
                     settingsManager?.setTutorialCompleted()
                     onTutorialCompleted()
                 }
@@ -282,6 +271,7 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
         },
         onSkip = {
             tutorialState.skipTutorial()
+            coroutineScope.launch { lazyListState.scrollToItem(0) }
             settingsManager?.setTutorialCompleted()
             onTutorialCompleted()
         },

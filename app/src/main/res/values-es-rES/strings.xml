@@ -926,4 +926,20 @@
     <string name="faq_state_collapsed">Contraído</string>
     <string name="thumbwheel_description">Multiplicador de porción</string>
     <string name="reorder_options">Opciones de orden</string>
+
+    <!-- Home: calorie ring and nutrient bars (S-039) -->
+    <string name="over_by_label">Excedido en</string>
+    <string name="over_by_format">Excedido en %1$s</string>
+    <string name="ring_cd_remaining">%1$s de %2$s kcal, quedan %3$s</string>
+    <string name="ring_cd_over">%1$s de %2$s kcal, excedido en %3$s</string>
+    <string name="nutrient_cd_format">%1$s: %2$s de %3$s %4$s</string>
+    <string name="nutrient_cd_over_format">%1$s: %2$s de %3$s %4$s, excedido en %5$s</string>
+
+    <!-- History empty states and cap (S-050, S-077) -->
+    <string name="history_empty_title_today">Nada registrado hoy</string>
+    <string name="history_empty_title_day">Nada registrado este día</string>
+    <string name="history_empty_all">Las comidas y los ejercicios que registres aparecerán aquí.</string>
+    <string name="history_empty_meals">Las comidas que registres aparecerán aquí.</string>
+    <string name="history_empty_exercises">Los ejercicios que registres aparecerán aquí.</string>
+    <string name="history_show_all">Mostrar todos (%1$d)</string>
 </resources>

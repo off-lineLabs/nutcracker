@@ -18,7 +18,6 @@ class ColorLiteralTest {
         "ui/components/dialogs/FoodInfoDialog.kt" to 17,
         "ui/components/dialogs/UnifiedMealDetailsDialog.kt" to 17,
         "ui/components/dialogs/SelectMealForCheckInDialog.kt" to 5,
-        "ui/components/items/MealItem.kt" to 5
     )
 
     /** Grey hex values allowed despite [greyHexes], with the reason. Paths relative as above. */

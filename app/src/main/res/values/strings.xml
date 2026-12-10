@@ -997,4 +997,20 @@
     <string name="faq_state_collapsed">Collapsed</string>
     <string name="thumbwheel_description">Serving multiplier</string>
     <string name="reorder_options">Reorder options</string>
+
+    <!-- Home: calorie ring and nutrient bars (S-039) -->
+    <string name="over_by_label">Over by</string>
+    <string name="over_by_format">Over by %1$s</string>
+    <string name="ring_cd_remaining">%1$s of %2$s kcal, %3$s remaining</string>
+    <string name="ring_cd_over">%1$s of %2$s kcal, over by %3$s</string>
+    <string name="nutrient_cd_format">%1$s: %2$s of %3$s %4$s</string>
+    <string name="nutrient_cd_over_format">%1$s: %2$s of %3$s %4$s, over by %5$s</string>
+
+    <!-- History empty states and cap (S-050, S-077) -->
+    <string name="history_empty_title_today">Nothing logged today</string>
+    <string name="history_empty_title_day">Nothing logged on this day</string>
+    <string name="history_empty_all">Meals and exercises you check in will appear here.</string>
+    <string name="history_empty_meals">Meals you check in will appear here.</string>
+    <string name="history_empty_exercises">Exercises you check in will appear here.</string>
+    <string name="history_show_all">Show all %1$d</string>
 </resources>

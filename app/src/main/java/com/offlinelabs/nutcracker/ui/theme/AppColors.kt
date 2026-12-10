@@ -173,11 +173,15 @@ fun progressTrackColor(): Color = MaterialTheme.colorScheme.outlineVariant
 // ===== THEMED CALORIE RING COLORS (protected: unchanged) =====
 @Composable
 @ReadOnlyComposable
-fun calorieRingTrackColor(): Color = CalorieRingTrack
+fun calorieRingTrackColor(): Color =
+    // Dark: the protected slate. Light: a light neutral, so an empty ring reads as empty (S-039)
+    if (isDarkTheme()) CalorieRingTrack else MaterialTheme.colorScheme.outlineVariant
 
 @Composable
 @ReadOnlyComposable
-fun calorieRingProgressColor(): Color = CalorieRingProgress
+fun calorieRingProgressColor(): Color =
+    // Dark: the protected orange. Light: brand gold, since the orange is under 3:1 on ivory (S-039)
+    if (isDarkTheme()) CalorieRingProgress else BrandGold
 
 // ===== UTILITY FUNCTIONS =====
 /**

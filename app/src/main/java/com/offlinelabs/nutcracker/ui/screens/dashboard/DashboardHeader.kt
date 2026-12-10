@@ -1,13 +1,16 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -28,6 +31,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +60,19 @@ internal fun Modifier.tutorialTarget(
     }
 }
 
+/** Size of a header touch target (S-031). */
+private val HeaderTarget = 48.dp
+
+/**
+ * True when the date switcher doesn't fit between the icon groups on one row, so the header stacks
+ * into two (icons, then the date). Six 48 dp targets, 16 dp of side padding and a 24 dp margin
+ * are taken off [widthDp]; the date needs about 84 dp at 16 sp, growing with [fontScale].
+ */
+internal fun headerNeedsTwoRows(widthDp: Float, fontScale: Float): Boolean {
+    val free = widthDp - 6 * 48f - 16f - 24f
+    return free < 84f * fontScale
+}
+
 /** The dashboard's top bar: help and calendar, the day with arrows, settings and analytics. */
 @Composable
 internal fun DashboardHeader(
@@ -68,49 +85,20 @@ internal fun DashboardHeader(
     registerElementCoordinates: (String, Offset, Size) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+        val twoRows = headerNeedsTwoRows(maxWidth.value, fontScale)
+        val leftIcons: @Composable () -> Unit = {
+            Row {
                 HeaderIcon(Icons.AutoMirrored.Filled.Help, stringResource(R.string.help), onNavigateToHelp)
                 HeaderIcon(
                     Icons.Filled.DateRange, stringResource(R.string.select_date), onOpenCalendar,
                     Modifier.tutorialTarget("calendar_icon", 8.dp, registerElementCoordinates)
                 )
             }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_day)) {
-                    onSelectedDateChange(selectedDate.minusDays(1))
-                }
-                val dateText = if (selectedDate == LocalDate.now()) {
-                    stringResource(R.string.today)
-                } else {
-                    selectedDate.format(
-                        java.time.format.DateTimeFormatter
-                            .ofLocalizedDate(java.time.format.FormatStyle.SHORT)
-                            .withLocale(java.util.Locale.getDefault())
-                    )
-                }
-                Text(
-                    text = dateText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = appTextPrimaryColor(),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(80.dp)
-                )
-                DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_day)) {
-                    onSelectedDateChange(selectedDate.plusDays(1))
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        }
+        val rightIcons: @Composable () -> Unit = {
+            Row {
                 HeaderIcon(
                     Icons.Filled.Settings, stringResource(R.string.settings_icon_description), onNavigateToSettings,
                     Modifier.tutorialTarget("settings_icon", 8.dp, registerElementCoordinates)
@@ -121,19 +109,92 @@ internal fun DashboardHeader(
                 )
             }
         }
+        if (twoRows) {
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    leftIcons()
+                    rightIcons()
+                }
+                DateSwitcher(selectedDate, onSelectedDateChange, onOpenCalendar)
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                leftIcons()
+                DateSwitcher(selectedDate, onSelectedDateChange, onOpenCalendar, Modifier.weight(1f))
+                rightIcons()
+            }
+        }
+    }
+}
+
+/** Previous-day arrow, the date (opens the calendar, like the calendar icon) and next-day arrow. */
+@Composable
+private fun DateSwitcher(
+    selectedDate: LocalDate,
+    onSelectedDateChange: (LocalDate) -> Unit,
+    onOpenCalendar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_day)) {
+            onSelectedDateChange(selectedDate.minusDays(1))
+        }
+        val dateText = if (selectedDate == LocalDate.now()) {
+            stringResource(R.string.today)
+        } else {
+            selectedDate.format(
+                java.time.format.DateTimeFormatter
+                    .ofLocalizedDate(java.time.format.FormatStyle.SHORT)
+                    .withLocale(java.util.Locale.getDefault())
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .widthIn(min = 64.dp)
+                .heightIn(min = HeaderTarget)
+                .clickable(
+                    onClickLabel = stringResource(R.string.select_date),
+                    role = Role.Button,
+                    onClick = onOpenCalendar
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = dateText,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = appTextPrimaryColor(),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+        DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_day)) {
+            onSelectedDateChange(selectedDate.plusDays(1))
+        }
     }
 }
 
 @Composable
 private fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+    IconButton(onClick = onClick, modifier = modifier.size(HeaderTarget)) {
         Icon(icon, contentDescription = description, tint = appTextSecondaryColor(), modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
 private fun DayArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
-        Icon(icon, contentDescription = description, tint = appTextSecondaryColor(), modifier = Modifier.size(20.dp))
+    IconButton(onClick = onClick, modifier = Modifier.size(HeaderTarget)) {
+        Icon(icon, contentDescription = description, tint = appTextSecondaryColor(), modifier = Modifier.size(24.dp))
     }
 }

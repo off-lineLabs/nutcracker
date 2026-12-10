@@ -1,19 +1,15 @@
 package com.offlinelabs.nutcracker.ui.components.items
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import com.offlinelabs.nutcracker.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,17 +29,14 @@ fun CheckInItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clickable { onEdit?.invoke() }
-            .shadow(
-                elevation = 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                ambientColor = Color.Black.copy(alpha = 0.1f),
-                spotColor = Color.Black.copy(alpha = 0.1f)
-            ),
+            .clip(MaterialTheme.shapes.small)
+            .clickable { onEdit?.invoke() },
         colors = CardDefaults.cardColors(
             containerColor = appContainerBackgroundColor() // Use themed container color
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
+        // White on ivory in light: a hairline edge keeps the row distinguishable
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
@@ -53,34 +46,7 @@ fun CheckInItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Meal icon with modern gradient and shadow - using your brand gold
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = mealItemBackgroundColor().copy(alpha = 0.3f),
-                        spotColor = mealItemBackgroundColor().copy(alpha = 0.3f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                mealItemBackgroundColor(),
-                                mealItemBackgroundColor().copy(alpha = 0.8f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Restaurant,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
+            MealRowIcon(Icons.Rounded.Restaurant)
 
             Spacer(modifier = Modifier.width(16.dp))
 

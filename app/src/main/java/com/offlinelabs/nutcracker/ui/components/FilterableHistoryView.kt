@@ -3,8 +3,11 @@ package com.offlinelabs.nutcracker.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -45,9 +48,12 @@ fun FilterableHistoryView(
     onEditMeal: (DailyNutritionEntry) -> Unit,
     onEditExercise: (DailyExerciseEntry) -> Unit,
     /** Sets of the exercise check-ins by check-in id (varied sets are listed one by one). */
-    exerciseSets: Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>> = emptyMap()
+    exerciseSets: Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>> = emptyMap(),
+    /** Whether the day shown is today (the empty state says "today" only then). */
+    isToday: Boolean = true
 ) {
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     
     // Convert to unified history items and sort by timestamp
     val allHistoryItems = remember(mealEntries, exerciseEntries) {
@@ -109,25 +115,24 @@ fun FilterableHistoryView(
         
         // Content based on filter
         if (filteredItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = when (selectedFilter) {
-                        HistoryFilter.ALL -> stringResource(R.string.no_activities_today)
-                        HistoryFilter.MEALS -> stringResource(R.string.no_meals_today)
-                        HistoryFilter.EXERCISES -> stringResource(R.string.no_exercises_today)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            EmptyState(
+                icon = when (selectedFilter) {
+                    HistoryFilter.ALL -> Icons.Rounded.History
+                    HistoryFilter.MEALS -> Icons.Filled.Restaurant
+                    HistoryFilter.EXERCISES -> Icons.Rounded.FitnessCenter
+                },
+                title = stringResource(if (isToday) R.string.history_empty_title_today else R.string.history_empty_title_day),
+                message = stringResource(
+                    when (selectedFilter) {
+                        HistoryFilter.ALL -> R.string.history_empty_all
+                        HistoryFilter.MEALS -> R.string.history_empty_meals
+                        HistoryFilter.EXERCISES -> R.string.history_empty_exercises
+                    }
                 )
-            }
+            )
         } else {
             Column {
-                filteredItems.take(30).forEach { item ->
+                historyVisibleItems(filteredItems, showAll).forEach { item ->
                     when (item) {
                         is HistoryItem.MealItem -> {
                             CheckInItem(
@@ -144,10 +149,26 @@ fun FilterableHistoryView(
                         }
                     }
                 }
+                // Nothing is dropped silently: say that more exist and let the user show them
+                if (!showAll && filteredItems.size > HISTORY_INITIAL_LIMIT) {
+                    TextButton(
+                        onClick = { showAll = true },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(stringResource(R.string.history_show_all, filteredItems.size))
+                    }
+                }
             }
         }
     }
 }
+
+/** How many history rows are listed before "Show all N". */
+internal const val HISTORY_INITIAL_LIMIT = 30
+
+/** The rows to list: the first [limit] unless [showAll]. Nothing is dropped without a way to see it. */
+internal fun <T> historyVisibleItems(items: List<T>, showAll: Boolean, limit: Int = HISTORY_INITIAL_LIMIT): List<T> =
+    if (showAll || items.size <= limit) items else items.take(limit)
 
 @Composable
 private fun HistoryFilterChip(

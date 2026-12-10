@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -68,6 +69,8 @@ import com.offlinelabs.nutcracker.ui.components.workout.RelativeDay
 import com.offlinelabs.nutcracker.ui.components.workout.formatElapsed
 import com.offlinelabs.nutcracker.ui.components.workout.groupRoutinesByGym
 import com.offlinelabs.nutcracker.ui.components.workout.relativeDay
+import com.offlinelabs.nutcracker.ui.theme.AppTheme
+import com.offlinelabs.nutcracker.ui.theme.tabular
 import com.offlinelabs.nutcracker.workout.WorkoutSessionController
 import com.offlinelabs.nutcracker.workout.WorkoutStartResult
 import com.offlinelabs.nutcracker.workout.WorkoutState
@@ -81,8 +84,12 @@ import java.time.format.FormatStyle
 /** Play button on the Exercise tab; while a workout runs it becomes "Resume workout · mm:ss". */
 @Composable
 internal fun WorkoutFab(state: WorkoutState?, onStart: () -> Unit, onResume: () -> Unit) {
+    // Brand-red container with a computed-contrast glyph; the M3 FAB shape (16 dp), not the 24 dp blob
+    val container = AppTheme.extendedColors.exerciseFill
+    val content = AppTheme.extendedColors.onExerciseFill
+    val fabShape = MaterialTheme.shapes.medium
     if (state == null) {
-        FloatingActionButton(onClick = onStart) {
+        FloatingActionButton(onClick = onStart, containerColor = container, contentColor = content, shape = fabShape) {
             Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.workout_start_fab_cd))
         }
     } else {
@@ -95,10 +102,14 @@ internal fun WorkoutFab(state: WorkoutState?, onStart: () -> Unit, onResume: () 
         }
         ExtendedFloatingActionButton(
             onClick = onResume,
+            containerColor = container,
+            contentColor = content,
+            shape = fabShape,
             icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
             text = {
                 Text(
                     stringResource(R.string.workout_resume_fab, formatElapsed(now - state.sessionStartedAt)),
+                    style = LocalTextStyle.current.tabular(),
                     maxLines = 1
                 )
             }
@@ -361,7 +372,7 @@ private fun RoutineRow(name: String, freshness: RoutineFreshness, date: String?,
 private fun FreshnessRing(freshness: RoutineFreshness) {
     val colors = MaterialTheme.colorScheme
     val color = when (freshness.level) {
-        FreshnessLevel.TODAY -> colors.secondary
+        FreshnessLevel.TODAY -> AppTheme.extendedColors.success
         FreshnessLevel.RECENT -> colors.outline
         FreshnessLevel.DUE -> colors.tertiary
         FreshnessLevel.OVERDUE -> colors.error
