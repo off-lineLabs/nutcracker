@@ -1,5 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,16 +82,9 @@ fun GoogleCodeScannerDialog(
         }
     }
     
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.scan_barcode),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-        },
+        title = { Text(text = stringResource(R.string.scan_barcode)) },
         text = {
             Column(
                 modifier = Modifier
@@ -166,12 +161,7 @@ fun GoogleCodeScannerDialog(
             // No confirm button needed - barcode is processed automatically
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                )
-            }
+            AppDialogDismissButton(onClick = onDismiss)
         }
     )
 }

@@ -15,14 +15,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
-import com.offlinelabs.nutcracker.ui.theme.BrandNavy
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
 
 /**
@@ -72,8 +69,6 @@ private fun ConfirmDeleteActions(
     onDismiss: () -> Unit,
     colors: FormColors
 ) {
-    // 0.179 is the WCAG crossover where dark text beats white; the dark theme's light red needs dark text
-    val onError = if (colors.error.luminance() > 0.179f) BrandNavy else Color.White
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -93,7 +88,7 @@ private fun ConfirmDeleteActions(
             } else {
                 ButtonDefaults.ContentPadding
             },
-            colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = onError)
+            colors = appDialogConfirmColors(colors, destructive = true)
         ) {
             Text(confirmLabel, maxLines = 2, textAlign = TextAlign.Center)
         }

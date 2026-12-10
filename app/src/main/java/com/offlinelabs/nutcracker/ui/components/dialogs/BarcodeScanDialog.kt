@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -71,16 +74,9 @@ fun BarcodeScanDialog(
         }
     }
     
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.scan_barcode),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-        },
+        title = { Text(text = stringResource(R.string.scan_barcode)) },
         text = {
             Column(
                 modifier = Modifier
@@ -148,23 +144,17 @@ fun BarcodeScanDialog(
         },
         confirmButton = {
             if (barcodeResult != null) {
-                Button(
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.use_this_barcode),
                     onClick = {
                         onBarcodeScanned(barcodeResult!!)
                         onDismiss()
                     }
-                ) {
-                    Text(stringResource(R.string.use_this_barcode))
-                }
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                )
-            }
+            AppDialogDismissButton(onClick = onDismiss)
         }
     )
 }

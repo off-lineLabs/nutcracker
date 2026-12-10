@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.supplements
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -318,10 +321,9 @@ private fun ReminderTimePickerDialog(
         initialMinute = SupplementLogic.minuteOf(initialMinutes),
         is24Hour = is24Hour
     )
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.container,
-        title = { Text(stringResource(R.string.supplement_reminder_time), color = colors.content) },
+        title = { Text(stringResource(R.string.supplement_reminder_time)) },
         text = {
             // Scrolls in landscape, where the dial doesn't fit
             Box(
@@ -346,14 +348,11 @@ private fun ReminderTimePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(SupplementLogic.toMinutes(state.hour, state.minute)) }) {
-                Text(stringResource(R.string.ok), color = colors.accent)
-            }
+            AppDialogConfirmButton(
+                text = stringResource(R.string.save),
+                onClick = { onConfirm(SupplementLogic.toMinutes(state.hour, state.minute)) }
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), color = colors.accent)
-            }
-        }
+        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
     )
 }

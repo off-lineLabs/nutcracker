@@ -1,5 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -480,7 +482,7 @@ private fun SelectMealForIngredientDialog(
     // Filter to only show visible meals
     val visibleMeals = meals.filter { it.isVisible }
     
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.select_ingredient)) },
         text = {
@@ -495,10 +497,7 @@ private fun SelectMealForIngredientDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+        confirmButton = {},
+        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
     )
 }

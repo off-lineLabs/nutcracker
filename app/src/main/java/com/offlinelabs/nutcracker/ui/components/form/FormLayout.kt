@@ -22,13 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,10 +70,37 @@ fun FormDialog(
     dismissOnClickOutside: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    FormDialogWindow(
+        onDismissRequest = onDismissRequest,
+        dismissOnClickOutside = dismissOnClickOutside
+    ) {
+        FormDialogSurface(
+            title = title,
+            actions = actions,
+            // Swallow taps on the card so they don't reach the dismiss handler.
+            modifier = modifier.pointerInput(Unit) { detectTapGestures { } },
+            content = content
+        )
+    }
+}
+
+/**
+ * The edge-to-edge dialog window shared by [FormDialog] and the app dialog shell ([AppAlertDialog]):
+ * the card is centred, padded by the safe-drawing insets and margins, and tapping the dimmed area
+ * calls [onDismissRequest] when [dismissOnClickOutside]. The [content] card must swallow its own taps.
+ */
+@Composable
+internal fun FormDialogWindow(
+    onDismissRequest: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    dismissOnBackPress: Boolean = true,
+    content: @Composable () -> Unit
+) {
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
+            dismissOnBackPress = dismissOnBackPress,
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false
         )
@@ -93,13 +121,7 @@ fun FormDialog(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = verticalMargin),
                 contentAlignment = Alignment.Center
             ) {
-                FormDialogSurface(
-                    title = title,
-                    actions = actions,
-                    // Swallow taps on the card so they don't reach the dismiss handler.
-                    modifier = modifier.pointerInput(Unit) { detectTapGestures { } },
-                    content = content
-                )
+                content()
             }
         }
     }
@@ -127,9 +149,33 @@ fun FormDialogSurface(
     colors: FormColors = FormDefaults.colors(),
     content: @Composable ColumnScope.() -> Unit
 ) {
+    FormDialogCard(
+        header = { Text(text = title) },
+        actions = actions,
+        modifier = modifier,
+        colors = colors,
+        scrollContent = true,
+        content = content
+    )
+}
+
+/**
+ * The one dialog card: [header] (title, optional icon) in the modal title style, [content], then
+ * [actions]. [FormDialogSurface] and [AppAlertDialog] are thin wrappers. With [scrollContent] false
+ * the content gets the remaining height but doesn't scroll itself (for lazy lists inside).
+ */
+@Composable
+internal fun FormDialogCard(
+    header: (@Composable () -> Unit)?,
+    actions: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    colors: FormColors = FormDefaults.colors(),
+    scrollContent: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Surface(
         modifier = modifier.widthIn(max = 560.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = colors.container,
         contentColor = colors.content,
         shadowElevation = 6.dp
@@ -140,32 +186,38 @@ fun FormDialogSurface(
             val horizontalPadding = if (compactWidth) 16.dp else 20.dp
             val cardScroll = rememberScrollState()
             val contentScroll = rememberScrollState()
+            val wholeCardScrolls = compactHeight && scrollContent
             CompositionLocalProvider(LocalFormCompactWidth provides compactWidth) {
                 Column(
                     modifier = Modifier
-                        .then(if (compactHeight) Modifier.verticalScroll(cardScroll) else Modifier)
+                        .then(if (wholeCardScrolls) Modifier.verticalScroll(cardScroll) else Modifier)
                         .padding(top = if (compactHeight) 12.dp else 24.dp, bottom = if (compactHeight) 4.dp else 12.dp)
                 ) {
-                    Text(
-                        text = title,
-                        style = if (compactHeight) {
-                            MaterialTheme.typography.titleLarge
-                        } else {
-                            MaterialTheme.typography.headlineSmall
-                        },
-                        color = colors.content,
-                        modifier = Modifier.padding(horizontal = horizontalPadding)
-                    )
-                    Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
+                    if (header != null) {
+                        Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                            CompositionLocalProvider(LocalContentColor provides colors.content) {
+                                ProvideTextStyle(
+                                    if (compactHeight) {
+                                        MaterialTheme.typography.titleLarge
+                                    } else {
+                                        MaterialTheme.typography.headlineSmall
+                                    }
+                                ) { header() }
+                            }
+                        }
+                        Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
+                    }
                     Column(
                         modifier = Modifier
                             .then(
                                 // Nested scrolling isn't needed (nor allowed with weight) when the
                                 // whole card scrolls.
-                                if (compactHeight) {
+                                if (wholeCardScrolls) {
                                     Modifier
-                                } else {
+                                } else if (scrollContent) {
                                     Modifier.weight(1f, fill = false).verticalScroll(contentScroll)
+                                } else {
+                                    Modifier.weight(1f, fill = false)
                                 }
                             )
                             .padding(horizontal = horizontalPadding),
@@ -202,7 +254,7 @@ fun FormSection(
             )
         }
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             color = colors.section,
             contentColor = colors.content,
             modifier = Modifier.fillMaxWidth()

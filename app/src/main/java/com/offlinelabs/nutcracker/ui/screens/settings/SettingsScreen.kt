@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.screens.settings
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -123,7 +126,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = Color(0xFFC0C0C0),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -133,7 +136,7 @@ fun SettingsScreen(
                         text = stringResource(R.string.settings),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFC0C0C0),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
@@ -281,14 +284,9 @@ fun SettingsScreen(
     
     // Terms of Use Dialog (HTML)
     if (showTermsDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showTermsDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.terms_of_use_dialog_title),
-                    color = appTextPrimaryColor()
-                )
-            },
+            title = { Text(text = stringResource(R.string.terms_of_use_dialog_title)) },
             text = {
                 // Resolve themed text color in composable scope
                 val themedTextHex = run {
@@ -350,98 +348,50 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.close),
                     onClick = { showTermsDialog = false }
-                ) {
-                    Text(
-                        text = stringResource(R.string.close),
-                        color = Color(0xFF60A5FA)
-                    )
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = appTextPrimaryColor(),
-            textContentColor = appTextSecondaryColor()
+                )
+            }
         )
     }
     
     // Language Change Dialog
     if (showLanguageChangeDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showLanguageChangeDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.language),
-                    color = appTextPrimaryColor()
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.language_change_message),
-                    color = appTextSecondaryColor()
-                )
-            },
+            title = { Text(text = stringResource(R.string.language)) },
+            text = { Text(text = stringResource(R.string.language_change_message)) },
+            scrollable = true,
             confirmButton = {
-                TextButton(
-                    onClick = { 
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.restart_app),
+                    onClick = {
                         showLanguageChangeDialog = false
                         // Restart the activity to apply language change
                         (context as? androidx.activity.ComponentActivity)?.recreate()
                     }
-                ) {
-                    Text(
-                        text = stringResource(R.string.restart_app),
-                        color = Color(0xFF60A5FA)
-                    )
-                }
+                )
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showLanguageChangeDialog = false }
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = appTextSecondaryColor()
-                    )
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = appTextPrimaryColor(),
-            textContentColor = appTextSecondaryColor()
+                AppDialogDismissButton(onClick = { showLanguageChangeDialog = false })
+            }
         )
     }
     
     // Export message dialog
     if (exportHandler.showMessage) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = exportHandler.onDismissMessage,
-            title = {
-                Text(
-                    text = stringResource(R.string.database_export),
-                    color = appTextPrimaryColor(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = exportHandler.exportMessage ?: "",
-                    color = appTextPrimaryColor(),
-                    fontSize = 14.sp
-                )
-            },
+            title = { Text(text = stringResource(R.string.database_export)) },
+            text = { Text(text = exportHandler.exportMessage ?: "") },
+            scrollable = true,
             confirmButton = {
-                TextButton(
-                    onClick = exportHandler.onDismissMessage,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = Color(0xFF2196F3) // Use a blue color instead of appAccentColor
-                    )
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            containerColor = appSurfaceColor(),
-            shape = RoundedCornerShape(12.dp)
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.ok),
+                    onClick = exportHandler.onDismissMessage
+                )
+            }
         )
     }
 }
@@ -524,7 +474,7 @@ private fun ThemeOption(
             selected = isSelected,
             onClick = onClick,
             colors = RadioButtonDefaults.colors(
-                selectedColor = Color(0xFF60A5FA),
+                selectedColor = MaterialTheme.colorScheme.primary,
                 unselectedColor = appTextSecondaryColor()
             )
         )
@@ -778,7 +728,7 @@ private fun LegalInformation(
                 }
                 withStyle(
                     style = SpanStyle(
-                        color = Color(0xFF60A5FA),
+                        color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline
                     )
                 ) {
@@ -817,13 +767,13 @@ private fun LegalItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isClickable) Color(0xFF60A5FA) else appTextSecondaryColor(),
+            tint = if (isClickable) MaterialTheme.colorScheme.primary else appTextSecondaryColor(),
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
-            color = if (isClickable) Color(0xFF60A5FA) else appTextSecondaryColor(),
+            color = if (isClickable) MaterialTheme.colorScheme.primary else appTextSecondaryColor(),
             fontSize = 12.sp
         )
     }

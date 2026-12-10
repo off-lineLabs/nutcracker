@@ -1,5 +1,8 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -43,7 +46,7 @@ fun FoodInfoDialog(
     onBack: () -> Unit,
     onSelect: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onBack,
         title = {
             Row(
@@ -56,10 +59,7 @@ fun FoodInfoDialog(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = foodInfo.name,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    Text(text = foodInfo.name)
                     foodInfo.brand?.let { brand ->
                         Text(
                             text = brand,
@@ -107,24 +107,10 @@ fun FoodInfoDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                    )
-                }
-                Button(
-                    onClick = onSelect,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text(stringResource(R.string.select))
-                }
-            }
+            AppDialogConfirmButton(text = stringResource(R.string.select), onClick = onSelect)
+        },
+        dismissButton = {
+            AppDialogDismissButton(onClick = onBack)
         }
     )
 }

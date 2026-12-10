@@ -1,5 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,16 +34,9 @@ fun SelectExerciseForCheckInDialog(
     onSelectExercise: (Exercise) -> Unit,
     onEditExercise: (Exercise) -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.my_exercises),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-        },
+        title = { Text(text = stringResource(R.string.my_exercises)) },
         text = {
             Column(
                 modifier = Modifier
@@ -138,13 +133,7 @@ fun SelectExerciseForCheckInDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                )
-            }
-        }
+        confirmButton = {},
+        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
     )
 }

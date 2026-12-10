@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -181,19 +184,20 @@ fun AddExerciseDialog(
     }
 
     if (confirmUnsync && syncedWith != null && onUnsync != null) {
-        val colors = FormDefaults.colors()
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmUnsync = false },
             icon = { Icon(Icons.Filled.SyncDisabled, contentDescription = null) },
             title = { Text(stringResource(R.string.sync_stop_title)) },
             text = { Text(stringResource(R.string.sync_stop_message, syncedWith)) },
             confirmButton = {
-                TextButton(onClick = { confirmUnsync = false; unsynced = true; onUnsync() }) {
-                    Text(stringResource(R.string.sync_stop), color = colors.error)
-                }
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.sync_stop),
+                    onClick = { confirmUnsync = false; unsynced = true; onUnsync() },
+                    destructive = true
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmUnsync = false }) { Text(stringResource(R.string.cancel), color = colors.accent) }
+                AppDialogDismissButton(onClick = { confirmUnsync = false })
             }
         )
     }

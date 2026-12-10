@@ -1,5 +1,8 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -49,7 +52,7 @@ fun UnifiedMealDetailsDialog(
     onEdit: (Meal) -> Unit,
     onCheckIn: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onBack,
         title = {
             Row(
@@ -62,10 +65,7 @@ fun UnifiedMealDetailsDialog(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = meal.name,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    Text(text = meal.name)
                     meal.brand?.let { brand ->
                         Text(
                             text = brand,
@@ -137,30 +137,14 @@ fun UnifiedMealDetailsDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.close),
-                        color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                    )
-                }
-                Button(
-                    onClick = onCheckIn,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.check_in_meal))
-                }
-            }
+            AppDialogConfirmButton(
+                text = stringResource(R.string.check_in_meal),
+                onClick = onCheckIn,
+                leadingIcon = Icons.Filled.CheckCircle
+            )
+        },
+        dismissButton = {
+            AppDialogDismissButton(onClick = onBack, text = stringResource(R.string.close))
         }
     )
 }

@@ -1137,7 +1137,6 @@ private fun WorkoutSettingsSheet(
             Text(
                 text = stringResource(R.string.workout_settings_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Row(
@@ -1272,7 +1271,6 @@ private fun WorkoutJumpSheet(
             Text(
                 text = stringResource(R.string.workout_jump_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             state.items.forEachIndexed { index, item ->

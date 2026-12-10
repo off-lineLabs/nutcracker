@@ -21,8 +21,6 @@ class ColorLiteralTest {
         "ui/components/items/MealItem.kt" to 5,
         // Tailwind blue/red accents in the search dialog (S-078, food batch)
         "ui/components/dialogs/FoodSearchDialog.kt" to 9,
-        // Header silver #C0C0C0, blue #60A5FA/#2196F3 accents (S-058, S-061, S-021, settings batch)
-        "ui/screens/settings/SettingsScreen.kt" to 9,
         // Link blue in FAQ answers (help batch)
         "ui/screens/help/HelpScreen.kt" to 2
     )

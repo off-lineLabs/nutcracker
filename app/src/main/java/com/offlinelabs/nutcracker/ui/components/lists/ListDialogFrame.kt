@@ -1,13 +1,11 @@
 package com.offlinelabs.nutcracker.ui.components.lists
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,14 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
+import com.offlinelabs.nutcracker.ui.components.form.FormDialogCard
+import com.offlinelabs.nutcracker.ui.components.form.FormDialogWindow
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * Dialog card with a title, a scrolling (reorderable-friendly) list and an actions row; the list
- * takes the free height, up to most of the screen.
+ * takes the free height, up to most of the screen. Same window, card, padding and title style as
+ * the form-kit [com.offlinelabs.nutcracker.ui.components.form.FormDialog] (S-072).
  */
 @Composable
 fun ListDialogFrame(
@@ -39,34 +40,22 @@ fun ListDialogFrame(
     actions: @Composable () -> Unit,
     content: LazyListScope.() -> Unit
 ) {
-    val colors = FormDefaults.colors()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.container,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .heightIn(max = maxHeight)
-                .imePadding()
+    FormDialogWindow(onDismissRequest = onDismiss) {
+        FormDialogCard(
+            header = { Text(text = title) },
+            actions = actions,
+            // Swallow taps on the card so they don't reach the dismiss handler.
+            modifier = Modifier.heightIn(max = maxHeight).pointerInput(Unit) { detectTapGestures { } },
+            scrollContent = false
         ) {
-            Column(modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.content,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f, fill = false),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    content = content
-                )
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) { actions() }
-            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f, fill = false),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content
+            )
         }
     }
 }
@@ -80,7 +69,7 @@ fun ListCard(
     modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {}
 ) {
-    Surface(shape = RoundedCornerShape(12.dp), color = colors.section, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.small, color = colors.section, modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 28.dp),
             verticalAlignment = Alignment.CenterVertically

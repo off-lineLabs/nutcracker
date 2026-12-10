@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.FormDialogStackedActions
+import com.offlinelabs.nutcracker.ui.components.form.FormStackedAction
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -199,8 +202,7 @@ internal fun DashboardState.WorkoutPickerSheet(
             item(key = "title") {
                 Text(
                     text = stringResource(R.string.workout_picker_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -299,23 +301,27 @@ internal fun DashboardState.WorkoutPickerSheet(
     val conflictId = conflictRoutineId
     val conflictRoutine = conflictId?.let { id -> routines.firstOrNull { it.id == id } }
     if (conflictRoutine != null && activeState != null) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { conflictRoutineId = null },
             title = { Text(stringResource(R.string.workout_active_title)) },
             text = { Text(stringResource(R.string.workout_active_message, activeState.routineName)) },
+            scrollable = true,
             confirmButton = {
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = {
+                FormDialogStackedActions(
+                    primaryText = stringResource(R.string.workout_resume),
+                    onPrimary = {
                         conflictRoutineId = null
                         onDismiss()
                         onOpenWorkout()
-                    }) { Text(stringResource(R.string.workout_resume)) }
-                    TextButton(onClick = {
-                        conflictRoutineId = null
-                        attemptStart(conflictRoutine.id, replaceActive = true)
-                    }) { Text(stringResource(R.string.workout_finish_and_start, conflictRoutine.name)) }
-                    TextButton(onClick = { conflictRoutineId = null }) { Text(stringResource(R.string.cancel)) }
-                }
+                    },
+                    secondary = listOf(
+                        FormStackedAction(stringResource(R.string.workout_finish_and_start, conflictRoutine.name)) {
+                            conflictRoutineId = null
+                            attemptStart(conflictRoutine.id, replaceActive = true)
+                        }
+                    ),
+                    onDismiss = { conflictRoutineId = null }
+                )
             }
         )
     }

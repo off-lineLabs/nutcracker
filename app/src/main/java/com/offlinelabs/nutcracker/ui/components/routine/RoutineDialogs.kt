@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.routine
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -321,80 +324,65 @@ private fun ExerciseMultiPickerSheet(
     }
     // A dialog rather than a bottom sheet: pulling down at the list's top while scrolling used to
     // drag the sheet closed and lose the picks. Cancel/Add, Back or a tap outside close it.
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-      Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = colors.container,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-      ) {
-        SheetContent {
-            Text(
-                text = stringResource(R.string.routine_add_exercises),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.routine_pick_search)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = FormDefaults.outlinedTextFieldColors(colors),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-            if (candidates.isEmpty()) {
-                Text(
-                    stringResource(R.string.routine_pick_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.routine_add_exercises)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.routine_pick_search)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.small,
+                    colors = FormDefaults.outlinedTextFieldColors(colors),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                 )
-            }
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                items(shown, key = { it.id }) { exercise ->
-                    val checked = exercise.id in picked
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { picked = ArrayList(if (checked) picked - exercise.id else picked + exercise.id) }
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = null,
-                            colors = CheckboxDefaults.colors(checkedColor = colors.accent, checkmarkColor = colors.onAccent)
-                        )
-                        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text(exercise.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                text = exercise.gymId?.let { id -> gymsById[id]?.let { gymLabel(it.name, it.unit) } }
-                                    ?: stringResource(R.string.gym_shared_section),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (candidates.isEmpty()) {
+                    Text(
+                        stringResource(R.string.routine_pick_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                    items(shown, key = { it.id }) { exercise ->
+                        val checked = exercise.id in picked
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { picked = ArrayList(if (checked) picked - exercise.id else picked + exercise.id) }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(checkedColor = colors.accent, checkmarkColor = colors.onAccent)
                             )
+                            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                                Text(exercise.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = exercise.gymId?.let { id -> gymsById[id]?.let { gymLabel(it.name, it.unit) } }
+                                        ?: stringResource(R.string.gym_shared_section),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = colors.accent) }
-                Button(
-                    onClick = { onAdd(picked.toList()) },
-                    enabled = picked.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text(stringResource(R.string.routine_pick_add_format, picked.size)) }
-            }
-        }
-      }
-    }
-}
-
-@Composable
-private fun SheetContent(content: @Composable ColumnScope.() -> Unit) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
-    Column(modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(top = 24.dp, bottom = 4.dp), content = content)
+        },
+        confirmButton = {
+            AppDialogConfirmButton(
+                text = stringResource(R.string.routine_pick_add_format, picked.size),
+                onClick = { onAdd(picked.toList()) },
+                enabled = picked.isNotEmpty()
+            )
+        },
+        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
+    )
 }
