@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark navy cold-start background, same as the dark scheme's background (#0B1426). -->
+    <color name="window_background">#FF0B1426</color>
+    <color name="theme_primary">#FFA3C0E0</color>
+    <color name="theme_on_primary">#FF0B1426</color>
+    <color name="theme_secondary">#FFA62934</color>
+    <color name="theme_on_secondary">#FFFFFFFF</color>
+</resources>

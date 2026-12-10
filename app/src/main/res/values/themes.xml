@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Template" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <!-- Simple dark background for system splash screen -->
-        <item name="android:windowBackground">@color/splash_background</item>
+    <!-- Base theme. The UI is Compose (FoodLogTheme); this only styles the window before the first
+         frame and any View-based system UI. values-night/themes.xml overrides the colours. -->
+    <style name="Theme.NutCracker" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Cold-start background: warm ivory here, navy in values-night -->
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="colorPrimary">@color/theme_primary</item>
+        <item name="colorOnPrimary">@color/theme_on_primary</item>
+        <item name="colorSecondary">@color/theme_secondary</item>
+        <item name="colorOnSecondary">@color/theme_on_secondary</item>
     </style>
 </resources>

@@ -1,99 +1,52 @@
 package com.offlinelabs.nutcracker.ui.theme
 
 import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Dark theme color scheme using your brand colors
-private val DarkColorScheme = darkColorScheme(
-    primary = BrandNavyLightTheme,           // Your lighter navy blue for main elements
-    onPrimary = Color.White,
-    primaryContainer = BrandNavy,       // Your dark navy blue
-    onPrimaryContainer = BrandGoldLight, // Your light gold for contrast
-    
-    secondary = BrandRed,               // Your brand red
-    onSecondary = Color.White,
-    secondaryContainer = BrandRed.copy(alpha = 0.2f),
-    onSecondaryContainer = BrandRed,
-    
-    tertiary = BrandGold,               // Your brand gold
-    onTertiary = Color.White,
-    tertiaryContainer = BrandGold.copy(alpha = 0.2f),
-    onTertiaryContainer = BrandGold,
-    
-    background = BrandNavy,             // Your dark navy blue background
-    onBackground = Color.White,
-    surface = BrandNavyLight,           // Your lighter navy blue for surfaces
-    onSurface = Color.White,
-    surfaceVariant = NeutralDark300,
-    onSurfaceVariant = NeutralDark600,
-    
-    error = Error,
-    onError = Color.White,
-    errorContainer = Error.copy(alpha = 0.2f),
-    onErrorContainer = ErrorLight,
-    
-    outline = NeutralDark400,
-    outlineVariant = NeutralDark300,
-    scrim = Color.Black.copy(alpha = 0.5f)
-)
+/**
+ * Whether the app is drawing its dark scheme. Follows the in-app theme setting (passed to
+ * [FoodLogTheme]), not the system. Use this instead of comparing colours to decide "dark".
+ */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
-// Light theme color scheme using your brand colors
-private val LightColorScheme = lightColorScheme(
-    primary = BrandNavyLightTheme,      // Your lighter navy blue for light theme
-    onPrimary = Color.White,
-    primaryContainer = BrandNavyDarkLightTheme, // Your dark navy blue for light theme
-    onPrimaryContainer = BrandGoldLightTheme,   // Your gold for light theme
-    
-    secondary = BrandRedLightTheme,     // Your brand red for light theme
-    onSecondary = Color.White,
-    secondaryContainer = BrandRedLightTheme.copy(alpha = 0.1f),
-    onSecondaryContainer = BrandRedLightTheme,
-    
-    tertiary = BrandGoldLightTheme,     // Your brand gold for light theme
-    onTertiary = Color.White,
-    tertiaryContainer = BrandGoldLightTheme.copy(alpha = 0.1f),
-    onTertiaryContainer = BrandGoldLightTheme,
-    
-    background = NeutralLight50,        // Light background
-    onBackground = TextPrimary,
-    surface = Color.White,              // White surfaces
-    onSurface = TextPrimary,
-    surfaceVariant = NeutralLight100,
-    onSurfaceVariant = TextSecondary,
-    
-    error = Error,
-    onError = Color.White,
-    errorContainer = Error.copy(alpha = 0.1f),
-    onErrorContainer = ErrorDark,
-    
-    outline = NeutralLight300,
-    outlineVariant = NeutralLight200,
-    scrim = Color.Black.copy(alpha = 0.3f)
-)
+/** App colours without a Material role (brand text tints, meal/exercise fills, semantic). */
+val LocalExtendedColors = staticCompositionLocalOf { DarkExtendedColors }
+
+/** Theme values beyond [MaterialTheme]. */
+object AppTheme {
+    /** True when the dark scheme is active (in-app setting). */
+    val isDark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIsDarkTheme.current
+
+    val extendedColors: ExtendedColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalExtendedColors.current
+}
+
+/** Window background for the given theme, matching the XML themes' cold-start colour. */
+fun windowBackgroundArgb(darkTheme: Boolean): Int =
+    (if (darkTheme) DarkColors.background else LightColors.background).toArgb()
 
 @Composable
 fun FoodLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        darkTheme -> {
-            com.offlinelabs.nutcracker.util.logger.AppLogger.d("FoodLogTheme", "Using custom dark colors: darkTheme=$darkTheme")
-            DarkColorScheme
-        }
-        else -> {
-            com.offlinelabs.nutcracker.util.logger.AppLogger.d("FoodLogTheme", "Using custom light colors: darkTheme=$darkTheme")
-            LightColorScheme
-        }
-    }
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -102,16 +55,25 @@ fun FoodLogTheme(
             if (activity != null) {
                 val window = activity.window
                 // Edge-to-edge is enabled by MainActivity via enableEdgeToEdge().
-                // Configure status bar icons based on theme
+                // Keep the window background (seen before the first frame and during
+                // transitions) and the system bar icons in step with the in-app theme.
+                window.setBackgroundDrawable(ColorDrawable(windowBackgroundArgb(darkTheme)))
                 val insetsController = WindowCompat.getInsetsController(window, view)
                 insetsController.isAppearanceLightStatusBars = !darkTheme
+                insetsController.isAppearanceLightNavigationBars = !darkTheme
             }
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalExtendedColors provides extendedColors
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }

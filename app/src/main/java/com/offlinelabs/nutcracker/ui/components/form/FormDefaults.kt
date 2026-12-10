@@ -8,13 +8,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.offlinelabs.nutcracker.ui.theme.BrandRedLight
+import com.offlinelabs.nutcracker.ui.theme.LocalIsDarkTheme
 import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
-import com.offlinelabs.nutcracker.ui.theme.dialogPrimaryColorMaxContrast
 
 /** Colors used by the form kit. Get the themed set from [FormDefaults.colors]. */
 @Immutable
@@ -84,27 +81,26 @@ object FormDefaults {
 
     /**
      * Themed colors for the current [MaterialTheme]. Works for the app's light and dark schemes
-     * (dark is detected from the surface luminance, so previews and nested themes behave too).
+     * (dark is the in-app theme flag provided by FoodLogTheme).
      */
     @Composable
     fun colors(): FormColors {
         val scheme = MaterialTheme.colorScheme
-        val dark = scheme.surface.luminance() < 0.5f
+        val dark = LocalIsDarkTheme.current
         return if (dark) {
-            val accent = dialogPrimaryColorMaxContrast()
             FormColors(
                 container = scheme.surface,
-                // Recessed panel: the navy background blended into the surface.
-                section = scheme.background.copy(alpha = 0.45f).compositeOver(scheme.surface),
+                // Recessed panel: the navy step between the page and the dialog surface.
+                section = scheme.surfaceContainer,
                 field = scheme.surface,
                 fieldBorder = scheme.outline,
-                fieldBorderFocused = accent,
+                fieldBorderFocused = scheme.primary,
                 divider = scheme.outline.copy(alpha = 0.6f),
                 content = scheme.onSurface,
                 contentSecondary = appTextSecondaryColor(),
-                accent = accent,
-                onAccent = scheme.background,
-                error = BrandRedLight
+                accent = scheme.primary,
+                onAccent = scheme.onPrimary,
+                error = scheme.error
             )
         } else {
             FormColors(

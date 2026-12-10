@@ -78,7 +78,7 @@ object WorkoutNotifications {
     const val NOTIFICATION_ID = 4201
     const val EXTRA_OPEN_WORKOUT = "com.offlinelabs.nutcracker.extra.OPEN_WORKOUT"
 
-    private const val COLOR_ACTIVE = 0xFF2C3E50.toInt() // theme primary
+    private const val COLOR_ACTIVE = 0xFF283D59.toInt() // brand navy (BrandNavyLight)
     private const val COLOR_REST = 0xFFA66A21.toInt() // theme tertiary (dark)
     private const val COLOR_EXTRA_REST = 0xFFD93025.toInt() // theme error
 

@@ -82,18 +82,11 @@ fun SettingsScreen(
     
     // Get current settings from the manager
     val currentTheme = settingsManager.currentThemeMode
-    val isDarkTheme = settingsManager.isDarkTheme(context)
     
-    // Use specific colors for the exact look you want
-    val lightGray50 = Color(0xFFFAFBFC)
-    val lightGray100 = Color(0xFFF3F4F6)
-    val darkGray800 = Color(0xFF1F2937)
-    val darkGray900 = Color(0xFF111827)
-    val textGray200 = Color(0xFFE5E7EB)
-
-    val gradientStartColor = if (isDarkTheme) darkGray900 else lightGray50
-    val gradientEndColor = if (isDarkTheme) darkGray800 else lightGray100
-    val innerContainerBackgroundColor = if (isDarkTheme) darkGray800 else Color(0xFFC6C6C7)
+    // Same page gradient and container as the dashboard (navy ramp / warm ramp)
+    val gradientStartColor = appBackgroundColor()
+    val gradientEndColor = appSurfaceVariantColor()
+    val innerContainerBackgroundColor = appSurfaceColor()
 
     val view = LocalView.current
     val density = LocalDensity.current
@@ -366,7 +359,7 @@ fun SettingsScreen(
                     )
                 }
             },
-            containerColor = if (isDarkTheme) Color(0xFF374151) else Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = appTextPrimaryColor(),
             textContentColor = appTextSecondaryColor()
         )
@@ -408,11 +401,11 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.cancel),
-                        color = Color(0xFF9CA3AF)
+                        color = appTextSecondaryColor()
                     )
                 }
             },
-            containerColor = if (isDarkTheme) Color(0xFF374151) else Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = appTextPrimaryColor(),
             textContentColor = appTextSecondaryColor()
         )

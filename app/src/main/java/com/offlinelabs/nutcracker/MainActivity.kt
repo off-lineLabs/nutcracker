@@ -1,6 +1,7 @@
 package com.offlinelabs.nutcracker
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +27,7 @@ import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
 import com.offlinelabs.nutcracker.ui.screens.help.HelpScreen
 import com.offlinelabs.nutcracker.ui.screens.terms.TermsOfUseDialog
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
+import com.offlinelabs.nutcracker.ui.theme.windowBackgroundArgb
 import com.offlinelabs.nutcracker.workout.WorkoutNotifications
 
 class MainActivity : AppCompatActivity() {
@@ -36,8 +38,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Only a fresh launch: a recreated activity (rotation, process restore) must not re-navigate
         if (savedInstanceState == null) consumeOpenWorkout(intent)
-        // Hide the action bar for Compose UI
-        supportActionBar?.hide()
+        // The XML theme follows the system night mode; repaint the window background in the
+        // in-app theme's colour before the first frame so a differing choice doesn't flash.
+        val settingsManager = (application as FoodLogApplication).settingsManager
+        window.setBackgroundDrawable(ColorDrawable(windowBackgroundArgb(settingsManager.isDarkTheme(this))))
         enableEdgeToEdge()
         setContent {
             AppContent(openWorkoutSignal)

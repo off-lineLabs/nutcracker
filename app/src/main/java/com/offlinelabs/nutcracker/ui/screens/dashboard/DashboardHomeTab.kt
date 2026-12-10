@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +49,13 @@ import com.offlinelabs.nutcracker.ui.components.FilterableHistoryView
 import com.offlinelabs.nutcracker.ui.components.MultiPillTracker
 import com.offlinelabs.nutcracker.ui.components.TEFToggle
 import com.offlinelabs.nutcracker.ui.components.form.formatSaltMg
-import com.offlinelabs.nutcracker.ui.theme.ExceededColor
-import com.offlinelabs.nutcracker.ui.theme.ProteinFiberColor
+import com.offlinelabs.nutcracker.ui.theme.TabularFigures
 import com.offlinelabs.nutcracker.ui.theme.appContainerBackgroundColor
+import com.offlinelabs.nutcracker.ui.theme.calorieRingProgressColor
+import com.offlinelabs.nutcracker.ui.theme.calorieRingTrackColor
+import com.offlinelabs.nutcracker.ui.theme.exceededColor
+import com.offlinelabs.nutcracker.ui.theme.exceededPositiveColor
+import com.offlinelabs.nutcracker.ui.theme.tabular
 import com.offlinelabs.nutcracker.ui.theme.appTextPrimaryColor
 import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
 import com.offlinelabs.nutcracker.ui.theme.nutrientCarbsColor
@@ -195,8 +200,8 @@ fun NutrientProgressDisplay(
     val fiberLabel = stringResource(R.string.fiber_label)
     val isFiber = nutrientName == fiberLabel
     val finalValueColor = when {
-        consumed > goal && isFiber -> ProteinFiberColor
-        consumed > goal -> ExceededColor
+        consumed > goal && isFiber -> exceededPositiveColor()
+        consumed > goal -> exceededColor()
         else -> valueColor
     }
 
@@ -214,7 +219,7 @@ fun NutrientProgressDisplay(
         )
         Text(
             text = buildAnnotatedString {
-                withStyle(style = SpanStyle(color = finalValueColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
+                withStyle(style = SpanStyle(color = finalValueColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
                     append(if (wholeNumbers) formatSaltMg(consumed, locale) else String.format(locale, "%.1f", consumed))
                 }
                 withStyle(style = SpanStyle(color = goalColor, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
@@ -241,8 +246,8 @@ private fun CaloriesRing(
     valueColor: Color,
     consumedColor: Color,
     goalColor: Color,
-    ringTrackColor: Color = Color(0xFF374151),
-    ringProgressColor: Color = Color(0xFFFFA94D),
+    ringTrackColor: Color = calorieRingTrackColor(),
+    ringProgressColor: Color = calorieRingProgressColor(),
     sizeDp: Dp = 160.dp,
     strokeWidthDp: Dp = 12.dp
 ) {
@@ -251,7 +256,7 @@ private fun CaloriesRing(
     val tefBonus = if (includeTEF) tefCalories else 0.0
     val remaining = goalCalories - foodCalories + exerciseBonus + tefBonus
     val progress = if (goalCalories > 0) (foodCalories / goalCalories).toFloat().coerceIn(0f, 1f) else 0f
-    val finalValueColor = if (remaining < 0) ExceededColor else valueColor
+    val finalValueColor = if (remaining < 0) exceededColor() else valueColor
     val kcalUnit = stringResource(R.string.unit_kcal)
 
     Box(contentAlignment = Alignment.Center) {
@@ -266,10 +271,10 @@ private fun CaloriesRing(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(text = stringResource(id = R.string.calories_remaining_label), color = labelColor, fontSize = 12.sp)
-            Text(text = remaining.toInt().toString(), color = finalValueColor, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            Text(text = remaining.toInt().toString(), color = finalValueColor, fontSize = 36.sp, fontWeight = FontWeight.Bold, style = LocalTextStyle.current.tabular())
             Text(
                 text = buildAnnotatedString {
-                    withStyle(style = SpanStyle(color = consumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
+                    withStyle(style = SpanStyle(color = consumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
                         append(String.format(Locale.getDefault(), "%.0f", foodCalories))
                     }
                     withStyle(style = SpanStyle(color = goalColor, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
@@ -298,8 +303,8 @@ private fun NutrientBarRow(
     val fiberLabel = stringResource(R.string.fiber_label)
     val isProteinOrFiber = title == proteinLabel || title == fiberLabel
     val finalConsumedColor = when {
-        consumed > goal && isProteinOrFiber -> ProteinFiberColor
-        consumed > goal -> ExceededColor
+        consumed > goal && isProteinOrFiber -> exceededPositiveColor()
+        consumed > goal -> exceededColor()
         else -> appTextPrimaryColor()
     }
 
@@ -314,7 +319,7 @@ private fun NutrientBarRow(
             val consumedText = String.format(Locale.getDefault(), "%.0f", consumed)
             Text(
                 text = buildAnnotatedString {
-                    withStyle(style = SpanStyle(color = finalConsumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
+                    withStyle(style = SpanStyle(color = finalConsumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
                         append(consumedText)
                     }
                     withStyle(style = SpanStyle(color = appTextSecondaryColor(), fontSize = 12.sp)) {

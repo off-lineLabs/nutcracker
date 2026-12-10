@@ -148,7 +148,7 @@ fun CheckInItem(
                 Text(
                     text = formatCheckInTime(checkIn.checkInDateTime),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF6B7280)
+                    color = appTextSecondaryColor()
                 )
             }
         }

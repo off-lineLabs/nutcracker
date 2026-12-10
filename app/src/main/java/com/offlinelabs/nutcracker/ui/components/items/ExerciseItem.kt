@@ -174,14 +174,14 @@ fun ExerciseItem(
                     text = stringResource(R.string.kcal_value_format, "-${exerciseEntry.caloriesBurned.toInt()}"),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF10B981)
+                    color = successColor()
                 )
                 
                 // Time
                 Text(
                     text = formatTime(exerciseEntry.logDateTime),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF6B7280),
+                    color = appTextSecondaryColor(),
                     fontSize = 12.sp
                 )
             }

@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.theme.LocalIsDarkTheme
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
 import com.offlinelabs.nutcracker.ui.theme.getDiscreteTextColor
@@ -47,7 +48,7 @@ fun SpotlightOverlay(
     if (step == null) return
     
     val density = LocalDensity.current
-    val isDarkTheme = true // Will be passed from parent
+    val isDarkTheme = LocalIsDarkTheme.current
     
     // Animate spotlight position
     val animatedOffset by animateOffsetAsState(

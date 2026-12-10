@@ -35,7 +35,7 @@
     android:label="@string/app_name"
     android:roundIcon="@mipmap/ic_launcher_round"
     android:supportsRtl="true"
-    android:theme="@style/Theme.Template"
+    android:theme="@style/Theme.NutCracker"
     android:localeConfig="@xml/locales_config">
         
         <!-- ML Kit Barcode Scanning dependencies -->
@@ -44,7 +44,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.Template">
+            android:theme="@style/Theme.NutCracker">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
