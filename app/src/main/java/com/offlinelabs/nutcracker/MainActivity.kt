@@ -9,7 +9,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.BackHandler
+import com.offlinelabs.nutcracker.ui.navigation.AppNavHost
+import com.offlinelabs.nutcracker.ui.navigation.AppNavigator
+import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
+import com.offlinelabs.nutcracker.ui.navigation.Screen
+import com.offlinelabs.nutcracker.ui.navigation.rememberAppNavigator
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -70,22 +74,28 @@ fun AppContent(openWorkoutSignal: Int = 0) {
     // Directly observe the mutable state from SettingsManager
     val currentThemeMode = settingsManager.currentThemeMode
     
+    // Held above the key() below: a theme change rebuilds the tree but must keep the user on the
+    // same screen. Saveable, so rotation, a language change and process death keep the stack too.
+    val navigator = rememberAppNavigator()
+
     // Use the theme mode as a key to force recomposition when theme changes
     key(currentThemeMode) {
         FoodLogTheme(
             darkTheme = settingsManager.isDarkTheme(context)
         ) {
-            AppNavigation(settingsManager, openWorkoutSignal)
+            AppNavigation(settingsManager, navigator, openWorkoutSignal)
         }
     }
 }
 
 @Composable
-fun AppNavigation(settingsManager: SettingsManager, openWorkoutSignal: Int = 0) {
+fun AppNavigation(
+    settingsManager: SettingsManager,
+    navigator: AppNavigator,
+    openWorkoutSignal: Int = 0
+) {
     val context = LocalContext.current
     val database = (context.applicationContext as FoodLogApplication).database
-    // Saveable so rotation or a language change (activity recreation) keeps the user on the same screen
-    var currentScreen by rememberSaveable { mutableStateOf("dashboard") }
     var shouldShowTutorial by rememberSaveable { mutableStateOf(false) }
     // Dashboard tab and day survive a trip to analytics/settings/help (the dashboard leaves composition)
     var dashboardPage by rememberSaveable { mutableIntStateOf(DASHBOARD_PAGE_HOME) }
@@ -114,10 +124,16 @@ fun AppNavigation(settingsManager: SettingsManager, openWorkoutSignal: Int = 0) 
     }
     
     // The workout notification was tapped: same destination as the dashboard's Resume button
+    // (handledOpenWorkoutSignal lives on the navigator so a theme-change rebuild doesn't replay it)
     LaunchedEffect(openWorkoutSignal) {
-        if (openWorkoutSignal > 0) {
+        if (openWorkoutSignal > navigator.handledOpenWorkoutSignal) {
+            navigator.handledOpenWorkoutSignal = openWorkoutSignal
             dashboardPage = DASHBOARD_PAGE_EXERCISE
-            currentScreen = "workout"
+            // Workout sits directly on the dashboard, once
+            if (!navigator.popTo(Screen.Workout)) {
+                navigator.popTo(Screen.Dashboard)
+                navigator.navigate(Screen.Workout)
+            }
         }
     }
 
@@ -136,29 +152,26 @@ fun AppNavigation(settingsManager: SettingsManager, openWorkoutSignal: Int = 0) 
         }
     }
     
-    // Handle system back button
-    BackHandler(enabled = currentScreen == "settings" || currentScreen == "analytics" || currentScreen == "help" || currentScreen == "workout") {
-        currentScreen = "dashboard"
-    }
-    
-    // Show dashboard (and other screens) as background
-    when (currentScreen) {
-        "dashboard" -> DashboardScreen(
-            onNavigateToSettings = { currentScreen = "settings" },
+    // AppNavHost owns system Back (incl. predictive back); Back on the dashboard leaves the app.
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+    AppNavHost(navigator) { screen ->
+    when (screen) {
+        Screen.Dashboard -> DashboardScreen(
+            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
             onNavigateToAnalytics = { fromExerciseTab ->
                 analyticsSection = if (fromExerciseTab) AnalyticsSection.EXERCISE else AnalyticsSection.NUTRITION
-                currentScreen = "analytics"
+                navigator.navigate(Screen.Analytics)
             },
             initialPage = dashboardPage,
             initialDate = dashboardEpochDay?.let { java.time.LocalDate.ofEpochDay(it) },
             onPageChanged = { dashboardPage = it },
             onDateChanged = { dashboardEpochDay = it.toEpochDay() },
             resetToTodaySignal = resetToTodaySignal,
-            onNavigateToHelp = { currentScreen = "help" },
+            onNavigateToHelp = { navigator.navigate(Screen.Help) },
             onNavigateToWorkout = {
                 // Back from the workout lands on the Exercise tab; the workout keeps running
                 dashboardPage = DASHBOARD_PAGE_EXERCISE
-                currentScreen = "workout"
+                navigator.navigate(Screen.Workout)
             },
             isDarkTheme = settingsManager.isDarkTheme(LocalContext.current),
             settingsManager = settingsManager,
@@ -166,31 +179,33 @@ fun AppNavigation(settingsManager: SettingsManager, openWorkoutSignal: Int = 0) 
             shouldShowTutorial = shouldShowTutorial && hasAgreedToTerms && !showTermsDialog,
             onTutorialCompleted = { shouldShowTutorial = false }
         )
-        "workout" -> WorkoutScreen(onNavigateBack = { currentScreen = "dashboard" })
-        "settings" -> SettingsScreen(
-            onNavigateBack = { currentScreen = "dashboard" },
+        Screen.Workout -> WorkoutScreen(onNavigateBack = { navigator.back() })
+        Screen.Settings -> SettingsScreen(
+            onNavigateBack = { navigator.back() },
             settingsManager = settingsManager,
             database = database
         )
-        "analytics" -> AnalyticsScreen(
-            onNavigateBack = { currentScreen = "dashboard" },
+        Screen.Analytics -> AnalyticsScreen(
+            onNavigateBack = { navigator.back() },
             initialSection = analyticsSection,
             isDarkTheme = settingsManager.isDarkTheme(context)
         )
-        "help" -> HelpScreen(
-            onNavigateBack = { currentScreen = "dashboard" },
+        Screen.Help -> HelpScreen(
+            onNavigateBack = { navigator.back() },
             isDarkTheme = settingsManager.isDarkTheme(context),
             // The tab Help was opened from lists its questions first
             focusPage = dashboardPage,
             onReplayTutorial = { 
                 // The tutorial spotlights Home elements
                 dashboardPage = DASHBOARD_PAGE_HOME
-                currentScreen = "dashboard"
+                navigator.popTo(Screen.Dashboard)
                 shouldShowTutorial = true
             }
         )
     }
-    
+    }
+    }
+
     // Show terms dialog overlay if user hasn't agreed yet
     if (showTermsDialog) {
         TermsOfUseDialog(

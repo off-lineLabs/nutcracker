@@ -88,8 +88,6 @@ fun AnalyticsScreen(
     /** Section shown on open, e.g. Exercise when coming from the dashboard's Exercise tab. */
     initialSection: AnalyticsSection = AnalyticsSection.NUTRITION
 ) {
-    // Animation state for the circular reveal effect
-    var isVisible by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     var currentSection by rememberSaveable { mutableStateOf(initialSection) }
@@ -107,63 +105,18 @@ fun AnalyticsScreen(
     LaunchedEffect(currentTimePeriod) { nutritionHolder.setPeriod(currentTimePeriod) }
     val nutritionState by nutritionHolder.state.collectAsState()
 
-    // Start animation on first composition
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
-    // Animated values for scale and alpha
-    val scale by animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "scale"
-    )
-
-    val alpha by animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = 300,
-            easing = FastOutSlowInEasing
-        ),
-        label = "alpha"
-    )
-
-    // Handle back navigation with reverse animation
-    fun handleBack() {
-        isVisible = false
-        // Delay to allow animation to complete
-        coroutineScope.launch {
-            delay(300)
-            onNavigateBack()
-        }
-    }
-
-    // Intercept system back button
-    androidx.activity.compose.BackHandler {
-        handleBack()
-    }
-
+    // Enter/exit and system Back are handled by the app navigator (shared transition, immediate back)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .graphicsLayer {
-                this.scaleX = scale
-                this.scaleY = scale
-                this.alpha = alpha
-                // Center the scaling transformation
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.9f, 0.1f)
-            }
     ) {
         Scaffold(
             topBar = {
                 Column {
                     AppTopBar(
                         title = stringResource(R.string.analytics_title),
-                        onBack = { handleBack() }
+                        onBack = onNavigateBack
                     )
 
                     AnalyticsHeaderColumn {
