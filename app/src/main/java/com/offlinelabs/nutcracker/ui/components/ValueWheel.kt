@@ -36,8 +36,24 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.minimumInteractiveComponentSize
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import com.offlinelabs.nutcracker.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -53,6 +69,19 @@ import kotlinx.coroutines.flow.drop
 import kotlin.math.abs
 
 internal val WheelItemHeight = 24.dp
+
+/** Unit labels under the wheels: 12 sp is the smallest readable size (S-046). */
+private val UnitLabelSize = 12.sp
+
+/** The entry of [values] closest to [target]. */
+internal fun nearestValue(values: List<Double>, target: Double): Double? =
+    values.minByOrNull { abs(it - target) }
+
+/** The entry [delta] places away from the one closest to [current], or null past either end. */
+internal fun adjacentValue(values: List<Double>, current: Double, delta: Int): Double? {
+    val index = values.indices.minByOrNull { abs(values[it] - current) } ?: return null
+    return values.getOrNull(index + delta)
+}
 
 /** "42" for whole values, otherwise one decimal ("42.5"). */
 fun formatWheelValue(value: Double): String =
@@ -88,7 +117,23 @@ fun ValuePicker(
         }
     }
     val accent = FormDefaults.colors().accent
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    // Assistive tech can't drag a wheel: Increase/Decrease actions and a slider-like range step the
+    // value to its neighbour in [values] (S-045). The latest value/values are read when invoked.
+    val currentValue by rememberUpdatedState(value)
+    val currentValues by rememberUpdatedState(values)
+    val currentOnChange by rememberUpdatedState(onValueChange)
+    val increaseLabel = stringResource(R.string.increase)
+    val decreaseLabel = stringResource(R.string.decrease)
+    val openLabel = stringResource(R.string.value_picker_open_action)
+    val valueText = if (unit != null) "${formatWheelValue(value)} $unit" else formatWheelValue(value)
+    val setTo: (Double) -> Unit = { target ->
+        if (target != currentValue) {
+            currentOnChange(target)
+            currentOnClose()
+        }
+    }
+    // The box keeps its look; the layout leaves room for a 48 dp touch target around it (S-046)
+    Box(modifier = modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Surface(
             onClick = { open = true },
             shape = RoundedCornerShape(10.dp),
@@ -96,7 +141,25 @@ fun ValuePicker(
             border = BorderStroke(1.dp, if (open) accent else MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .size(width = width, height = height)
-                .semantics { this.contentDescription = contentDescription }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    stateDescription = valueText
+                    role = Role.Button
+                    onClick(label = openLabel) { open = true; true }
+                    val list = currentValues
+                    if (list.size > 1) {
+                        progressBarRangeInfo = ProgressBarRangeInfo(
+                            current = currentValue.toFloat(),
+                            range = list.first().toFloat()..list.last().toFloat(),
+                            steps = (list.size - 2).coerceAtLeast(0)
+                        )
+                        setProgress { target -> nearestValue(list, target.toDouble())?.let(setTo); true }
+                        customActions = listOf(
+                            CustomAccessibilityAction(increaseLabel) { adjacentValue(list, currentValue, 1)?.let(setTo); true },
+                            CustomAccessibilityAction(decreaseLabel) { adjacentValue(list, currentValue, -1)?.let(setTo); true }
+                        )
+                    }
+                }
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(
@@ -109,7 +172,7 @@ fun ValuePicker(
                 if (unit != null && !inlineUnit) {
                     Text(
                         text = unit,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = UnitLabelSize),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -128,8 +191,14 @@ fun ValuePicker(
                 // Closes itself a moment after the user stops turning it
                 var scrolling by remember { mutableStateOf(false) }
                 var turned by remember { mutableStateOf(false) }
+                // ...unless touch exploration is on: a screen reader user needs time (WCAG 2.2.1)
+                val context = LocalContext.current
+                val keepOpen = remember {
+                    (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+                        ?.let { it.isEnabled && it.isTouchExplorationEnabled } == true
+                }
                 LaunchedEffect(scrolling, turned) {
-                    if (turned && !scrolling) {
+                    if (turned && !scrolling && !keepOpen) {
                         delay(900)
                         close()
                     }
@@ -280,7 +349,7 @@ fun ValueWheel(
         if (unit != null) {
             Text(
                 text = unit,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = UnitLabelSize),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

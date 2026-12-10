@@ -299,8 +299,9 @@ private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepos
                 IconButton(
                     onClick = onEdit,
                     modifier = Modifier
-                        .size(24.dp)
                         .align(Alignment.CenterEnd)
+                        .minimumInteractiveComponentSize()
+                        .size(24.dp)
                 ) {
                     Icon(
                         Icons.Filled.Edit, 

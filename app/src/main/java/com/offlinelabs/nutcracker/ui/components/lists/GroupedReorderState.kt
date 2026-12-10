@@ -54,6 +54,27 @@ class GroupedReorderState<T>(
         return true
     }
 
+    /**
+     * Moves the row [key] [delta] places inside its group (-1 up, +1 down), like a one-place drag.
+     * Returns the group's new id order, or null when it can't move (unknown row, or at that end).
+     */
+    fun moveBy(key: Any?, delta: Int): List<Long>? {
+        val row = rows[key] ?: return null
+        val group = groups.firstOrNull { it.key == row.groupKey } ?: return null
+        val index = group.items.indexOfFirst { idOf(it) == row.id }
+        val moved = group.items.movedBy(index, delta) ?: return null
+        groups = groups.map { if (it.key == row.groupKey) it.copy(items = moved) else it }
+        return moved.map(idOf)
+    }
+
+    /** True when the row [key] has a neighbour [delta] places away in its group. */
+    fun canMoveBy(key: Any?, delta: Int): Boolean {
+        val row = rows[key] ?: return false
+        val items = groups.firstOrNull { it.key == row.groupKey }?.items ?: return false
+        val index = items.indexOfFirst { idOf(it) == row.id }
+        return index >= 0 && index + delta in items.indices
+    }
+
     /** Current ids of group [groupKey] in their (possibly dragged) order. */
     fun groupOrder(groupKey: String): List<Long> =
         groups.firstOrNull { it.key == groupKey }?.items?.map(idOf).orEmpty()

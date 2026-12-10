@@ -54,6 +54,8 @@ import com.offlinelabs.nutcracker.ui.components.lists.GroupedReorderState
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.offlinelabs.nutcracker.ui.components.lists.ReorderSwipeAction
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -391,6 +393,12 @@ private fun MainExerciseSelectionContent(
                         enabled = draggable,
                         handleDescription = stringResource(R.string.reorder_handle_description, exercise.name),
                         onDragStopped = { onReorder(group.key, reorder.groupOrder(group.key)) },
+                        onMoveUp = if (draggable && reorder.canMoveBy(rowKey, -1)) {
+                            { reorder.moveBy(rowKey, -1)?.let { onReorder(group.key, it) } }
+                        } else null,
+                        onMoveDown = if (draggable && reorder.canMoveBy(rowKey, 1)) {
+                            { reorder.moveBy(rowKey, 1)?.let { onReorder(group.key, it) } }
+                        } else null,
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
                     ) { handleModifier ->
@@ -771,18 +779,20 @@ private fun ExerciseRow(
         actionCount = if (draggable) 3 else 2,
         actions = {
             if (draggable) {
-                SwipeAction(
-                    icon = Icons.Filled.DragIndicator,
+                ReorderSwipeAction(
                     label = stringResource(R.string.reorder_handle_description, exercise.name),
                     background = MaterialTheme.colorScheme.outline,
                     content = MaterialTheme.colorScheme.surface,
-                    modifier = handleModifier,
-                    onClick = {}
+                    handleModifier = handleModifier
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), accent, onAccent, onClick = onEdit)
             SwipeAction(Icons.Filled.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onDelete)
         },
+        accessibilityActions = listOf(
+            CustomAccessibilityAction(stringResource(R.string.edit)) { onEdit(); true },
+            CustomAccessibilityAction(stringResource(R.string.delete)) { onDelete(); true }
+        ),
         onClick = onClick,
         controls = {
             QuickControls(
@@ -836,7 +846,7 @@ private fun ExerciseRow(
                         targetValue = if (expanded) 180f else 0f,
                         label = "chevron"
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
                         Icon(
                             imageVector = Icons.Filled.ExpandMore,
                             contentDescription = stringResource(if (expanded) R.string.hide_sets else R.string.show_sets, exercise.name),

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -75,7 +76,10 @@ fun SwipeActionsRow(
         Row(
             modifier = Modifier
                 .matchParentSize()
-                .graphicsLayer { alpha = if (offset.value * dir > 0f) 1f else 0f },
+                .graphicsLayer { alpha = if (offset.value * dir > 0f) 1f else 0f }
+                // Closed: invisible, so not in the accessibility tree either (the row exposes the
+                // same actions as custom actions instead, S-070)
+                .then(if (open) Modifier else Modifier.clearAndSetSemantics {}),
             horizontalArrangement = if (revealFromLeft) {
                 androidx.compose.foundation.layout.Arrangement.Absolute.Left
             } else {

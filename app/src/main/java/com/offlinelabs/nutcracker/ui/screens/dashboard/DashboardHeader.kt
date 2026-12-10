@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -132,7 +133,7 @@ private fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Un
 
 @Composable
 private fun DayArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
         Icon(icon, contentDescription = description, tint = appTextSecondaryColor(), modifier = Modifier.size(20.dp))
     }
 }

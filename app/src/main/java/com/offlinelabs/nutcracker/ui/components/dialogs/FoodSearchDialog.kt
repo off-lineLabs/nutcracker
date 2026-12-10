@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,8 +17,8 @@ import com.offlinelabs.nutcracker.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -241,7 +242,7 @@ fun FoodSearchDialog(
                         onSearch = { keyboardController?.hide() }
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF60A5FA),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = appTextSecondaryColor().copy(alpha = 0.3f),
                         focusedTextColor = appTextPrimaryColor(),
                         unfocusedTextColor = appTextPrimaryColor()
@@ -250,25 +251,31 @@ fun FoodSearchDialog(
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 
-                // Whole Foods Filter Button
+                // Whole Foods Filter Button: the whole row is the switch (E-004)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = wholeFoodsOnly,
+                            role = Role.Switch,
+                            onValueChange = { wholeFoodsOnly = it }
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.whole_foods_only),
                         color = appTextPrimaryColor(),
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
                     )
-                    
+
                     Switch(
                         checked = wholeFoodsOnly,
-                        onCheckedChange = { wholeFoodsOnly = it },
+                        onCheckedChange = null,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF60A5FA),
-                            uncheckedThumbColor = Color.White,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
                             uncheckedTrackColor = appTextSecondaryColor().copy(alpha = 0.3f)
                         )
                     )
@@ -289,7 +296,7 @@ fun FoodSearchDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 CircularProgressIndicator(
-                                    color = Color(0xFF60A5FA)
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
@@ -314,7 +321,7 @@ fun FoodSearchDialog(
                                 Icon(
                                     imageVector = Icons.Filled.Error,
                                     contentDescription = null,
-                                    tint = Color(0xFFEF4444),
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(48.dp)
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -368,7 +375,7 @@ fun FoodSearchDialog(
                                                 url = openFoodFactsUrl,
                                                 styles = TextLinkStyles(
                                                     style = SpanStyle(
-                                                        color = Color(0xFF60A5FA),
+                                                        color = MaterialTheme.colorScheme.primary,
                                                         textDecoration = TextDecoration.Underline
                                                     )
                                                 )
@@ -410,7 +417,7 @@ fun FoodSearchDialog(
                                             .fillMaxWidth()
                                             .padding(horizontal = 0.dp, vertical = 4.dp),
                                         colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFF60A5FA).copy(alpha = 0.1f)
+                                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                                         )
                                     ) {
                                         Row(
@@ -422,13 +429,13 @@ fun FoodSearchDialog(
                                             Icon(
                                                 imageVector = Icons.Filled.FilterList,
                                                 contentDescription = null,
-                                                tint = Color(0xFF60A5FA),
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 text = stringResource(R.string.showing_whole_foods_only),
-                                                color = Color(0xFF60A5FA),
+                                                color = MaterialTheme.colorScheme.primary,
                                                 fontSize = 12.sp
                                             )
                                         }
@@ -462,7 +469,7 @@ fun FoodSearchDialog(
                                         ) {
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(20.dp),
-                                                color = Color(0xFF60A5FA),
+                                                color = MaterialTheme.colorScheme.primary,
                                                 strokeWidth = 2.dp
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))

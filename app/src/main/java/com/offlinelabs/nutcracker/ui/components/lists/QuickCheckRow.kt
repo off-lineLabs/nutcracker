@@ -23,7 +23,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
@@ -54,10 +56,13 @@ fun QuickCheckRow(
     revealFromLeft: Boolean = false,
     highlight: Color? = null,
     indicator: Color? = null,
+    /** The swipe [actions] as accessibility actions (the panel is hidden from TalkBack while closed). */
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
     controls: @Composable RowScope.() -> Unit,
     content: @Composable RowScope.() -> Unit
 ) {
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val rowActions = accessibilityActions + LocalReorderActions.current
     SwipeActionsRow(
         open = open,
         onOpenChange = onOpenChange,
@@ -81,6 +86,7 @@ fun QuickCheckRow(
                 }
                 // While open, a tap closes the row instead of opening the item
                 .clickable { if (open) onOpenChange(false) else onClick() }
+                .then(if (rowActions.isEmpty()) Modifier else Modifier.semantics { customActions = rowActions })
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -158,6 +164,7 @@ fun SwipeAction(
     background: Color,
     content: Color,
     modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
     onClick: () -> Unit
 ) {
     Box(
@@ -166,7 +173,7 @@ fun SwipeAction(
             .width(SwipeActionWidth)
             .fillMaxHeight()
             .background(background)
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
     ) {
         Icon(icon, contentDescription = label, tint = content)
     }

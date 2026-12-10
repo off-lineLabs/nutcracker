@@ -65,6 +65,8 @@ import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
 import com.offlinelabs.nutcracker.ui.theme.brandAccentShade
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.offlinelabs.nutcracker.ui.components.lists.ReorderSwipeAction
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -313,6 +315,12 @@ fun MealPickerContent(
                         enabled = draggable,
                         handleDescription = stringResource(R.string.reorder_handle_description, meal.name),
                         onDragStopped = { onReorder(group.key, reorder.groupOrder(group.key)) },
+                        onMoveUp = if (draggable && reorder.canMoveBy(rowKey, -1)) {
+                            { reorder.moveBy(rowKey, -1)?.let { onReorder(group.key, it) } }
+                        } else null,
+                        onMoveDown = if (draggable && reorder.canMoveBy(rowKey, 1)) {
+                            { reorder.moveBy(rowKey, 1)?.let { onReorder(group.key, it) } }
+                        } else null,
                         // The handle lives in the swipe panel instead of beside the row
                         showHandle = false
                     ) { handleModifier ->
@@ -389,13 +397,11 @@ private fun MealRow(
         indicator = if (logged) colors.accent else null,
         actions = {
             if (draggable) {
-                SwipeAction(
-                    icon = Icons.Filled.DragIndicator,
+                ReorderSwipeAction(
                     label = stringResource(R.string.reorder_handle_description, meal.name),
                     background = MaterialTheme.colorScheme.outline,
                     content = MaterialTheme.colorScheme.surface,
-                    modifier = handleModifier,
-                    onClick = {}
+                    handleModifier = handleModifier
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), colors.accent, colors.onAccent, onClick = onEdit)
@@ -405,6 +411,14 @@ private fun MealRow(
                 SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
             }
         },
+        accessibilityActions = listOfNotNull(
+            CustomAccessibilityAction(stringResource(R.string.edit)) { onEdit(); true },
+            if (onRestore != null) {
+                CustomAccessibilityAction(stringResource(R.string.restore_food, meal.name)) { onRestore(); true }
+            } else {
+                CustomAccessibilityAction(stringResource(R.string.hide_food)) { onHide(); true }
+            }
+        ),
         onClick = onClick,
         controls = {
             val box: @Composable () -> Unit = {
@@ -496,7 +510,7 @@ private fun MealRow(
                     }
                 }
                 if (onRestore != null) {
-                    IconButton(onClick = onRestore, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onRestore, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
                         Icon(
                             Icons.Filled.Visibility,
                             contentDescription = stringResource(R.string.restore_food, meal.name),
@@ -509,7 +523,7 @@ private fun MealRow(
                         targetValue = if (expanded) 180f else 0f,
                         label = "chevron"
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
                         Icon(
                             imageVector = Icons.Filled.ExpandMore,
                             contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),

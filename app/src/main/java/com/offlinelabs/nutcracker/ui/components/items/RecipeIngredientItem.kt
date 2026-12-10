@@ -83,7 +83,7 @@ fun RecipeIngredientItem(
             ) {
                 IconButton(
                     onClick = { onEdit(ingredient) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
@@ -93,7 +93,7 @@ fun RecipeIngredientItem(
                 }
                 IconButton(
                     onClick = { onDelete(ingredient) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,

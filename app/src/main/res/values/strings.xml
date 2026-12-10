@@ -988,4 +988,13 @@
     <string name="faq_sort_group_a">Above the Food and Exercise lists, choose how to sort (your own order, name, date added or last check-in) and how to group them. Tap the arrow in the Sort box to flip the direction. In your own order, swipe an item and hold the drag handle to move it.</string>
     <string name="faq_scroll_hand_q">Why are the number boxes on the left?</string>
     <string name="faq_scroll_hand_a">So your scrolling thumb doesn’t change them by accident. If you scroll with your left hand, go to Settings, Scrolling hand, and choose Left hand to move them to the right.</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="increase">Increase</string>
+    <string name="decrease">Decrease</string>
+    <string name="value_picker_open_action">Open the number wheel</string>
+    <string name="faq_state_expanded">Expanded</string>
+    <string name="faq_state_collapsed">Collapsed</string>
+    <string name="thumbwheel_description">Serving multiplier</string>
+    <string name="reorder_options">Reorder options</string>
 </resources>

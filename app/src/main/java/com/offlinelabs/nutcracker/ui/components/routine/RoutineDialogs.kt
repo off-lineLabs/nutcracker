@@ -77,6 +77,7 @@ import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListCard
 import com.offlinelabs.nutcracker.ui.components.lists.ListDialogFrame
 import com.offlinelabs.nutcracker.ui.components.lists.ListHint
+import com.offlinelabs.nutcracker.ui.components.lists.movedBy
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -142,7 +143,13 @@ fun RoutinesDialog(
                         key = "routine_${routine.id}",
                         enabled = true,
                         handleDescription = stringResource(R.string.reorder_handle_description, routine.name),
-                        onDragStopped = { onReorder(order.map { it.id }) }
+                        onDragStopped = { onReorder(order.map { it.id }) },
+                        onMoveUp = order.movedBy(order.indexOf(routine), -1)?.let { moved ->
+                            { order = moved; onReorder(moved.map { it.id }) }
+                        },
+                        onMoveDown = order.movedBy(order.indexOf(routine), 1)?.let { moved ->
+                            { order = moved; onReorder(moved.map { it.id }) }
+                        }
                     ) {
                         ListCard(routine.name, subtitle, colors, modifier = Modifier.clickable { onEdit(routine) })
                     }
@@ -260,7 +267,13 @@ fun RoutineEditorDialog(
                 key = "re_${exercise.id}",
                 enabled = true,
                 handleDescription = stringResource(R.string.reorder_handle_description, exercise.name),
-                onDragStopped = {}
+                onDragStopped = {},
+                onMoveUp = exerciseIds.indexOf(exercise.id).let { i -> ArrayList(exerciseIds).movedBy(i, -1) }?.let { moved ->
+                    { exerciseIds = ArrayList(moved) }
+                },
+                onMoveDown = exerciseIds.indexOf(exercise.id).let { i -> ArrayList(exerciseIds).movedBy(i, 1) }?.let { moved ->
+                    { exerciseIds = ArrayList(moved) }
+                }
             ) {
                 ListCard(
                     title = exercise.name,

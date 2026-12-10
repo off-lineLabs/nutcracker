@@ -917,4 +917,13 @@
     <string name="faq_sort_group_a">Acima das listas de Comida e Exercício, escolha como ordenar (sua ordem, nome, data de inclusão ou último registro) e como agrupar. Toque na seta da caixa Ordenar para inverter o sentido. Na sua ordem personalizada, deslize um item e segure a alça para movê-lo.</string>
     <string name="faq_scroll_hand_q">Por que as caixas de números ficam à esquerda?</string>
     <string name="faq_scroll_hand_a">Para que o polegar com que você rola a tela não as altere sem querer. Se você rola com a mão esquerda, vá em Configurações, Mão para rolar, e escolha Mão esquerda para movê-las para a direita.</string>
+    <string name="move_up">Mover para cima</string>
+    <string name="move_down">Mover para baixo</string>
+    <string name="increase">Aumentar</string>
+    <string name="decrease">Diminuir</string>
+    <string name="value_picker_open_action">Abrir a roda de números</string>
+    <string name="faq_state_expanded">Expandido</string>
+    <string name="faq_state_collapsed">Recolhido</string>
+    <string name="thumbwheel_description">Multiplicador da porção</string>
+    <string name="reorder_options">Opções de ordem</string>
 </resources>

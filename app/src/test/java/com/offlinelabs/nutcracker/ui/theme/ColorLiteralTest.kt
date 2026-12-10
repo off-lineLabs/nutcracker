@@ -18,11 +18,7 @@ class ColorLiteralTest {
         "ui/components/dialogs/FoodInfoDialog.kt" to 17,
         "ui/components/dialogs/UnifiedMealDetailsDialog.kt" to 17,
         "ui/components/dialogs/SelectMealForCheckInDialog.kt" to 5,
-        "ui/components/items/MealItem.kt" to 5,
-        // Tailwind blue/red accents in the search dialog (S-078, food batch)
-        "ui/components/dialogs/FoodSearchDialog.kt" to 9,
-        // Link blue in FAQ answers (help batch)
-        "ui/screens/help/HelpScreen.kt" to 2
+        "ui/components/items/MealItem.kt" to 5
     )
 
     /** Grey hex values allowed despite [greyHexes], with the reason. Paths relative as above. */

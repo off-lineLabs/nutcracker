@@ -917,4 +917,13 @@
     <string name="faq_sort_group_a">Encima de las listas de Comida y Ejercicio elige cómo ordenarlas (tu orden, nombre, fecha de alta o último registro) y cómo agruparlas. Toca la flecha de la casilla Ordenar para invertir el sentido. En tu orden personalizado, desliza un elemento y mantén pulsada el asa para moverlo.</string>
     <string name="faq_scroll_hand_q">¿Por qué las casillas de números están a la izquierda?</string>
     <string name="faq_scroll_hand_a">Para que el pulgar con el que te desplazas no las cambie sin querer. Si te desplazas con la mano izquierda, ve a Ajustes, Mano para desplazarte, y elige Mano izquierda para moverlas a la derecha.</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="increase">Aumentar</string>
+    <string name="decrease">Disminuir</string>
+    <string name="value_picker_open_action">Abrir la rueda de números</string>
+    <string name="faq_state_expanded">Expandido</string>
+    <string name="faq_state_collapsed">Contraído</string>
+    <string name="thumbwheel_description">Multiplicador de porción</string>
+    <string name="reorder_options">Opciones de orden</string>
 </resources>

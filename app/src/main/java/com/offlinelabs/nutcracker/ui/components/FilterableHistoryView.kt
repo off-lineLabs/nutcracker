@@ -1,21 +1,16 @@
 package com.offlinelabs.nutcracker.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.offlinelabs.nutcracker.R
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry
@@ -83,7 +78,7 @@ fun FilterableHistoryView(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // Filter bubbles - centered layout
+        // Filter chips: labelled, with a selected state (S-049)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,29 +86,21 @@ fun FilterableHistoryView(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Exercises filter (left) - icon only
-            FilterBubble(
-                text = null,
+            HistoryFilterChip(
+                text = stringResource(R.string.exercises),
                 isSelected = selectedFilter == HistoryFilter.EXERCISES,
                 onClick = { selectedFilter = HistoryFilter.EXERCISES },
-                modifier = Modifier.size(48.dp),
                 painter = painterResource(R.drawable.ic_sprint)
             )
-            
-            // All filter (center)
-            FilterBubble(
+            HistoryFilterChip(
                 text = stringResource(R.string.all),
                 isSelected = selectedFilter == HistoryFilter.ALL,
-                onClick = { selectedFilter = HistoryFilter.ALL },
-                modifier = Modifier.padding(horizontal = 16.dp)
+                onClick = { selectedFilter = HistoryFilter.ALL }
             )
-            
-            // Meals filter (right) - icon only
-            FilterBubble(
-                text = null,
+            HistoryFilterChip(
+                text = stringResource(R.string.meals),
                 isSelected = selectedFilter == HistoryFilter.MEALS,
                 onClick = { selectedFilter = HistoryFilter.MEALS },
-                modifier = Modifier.size(48.dp),
                 icon = Icons.Filled.Restaurant
             )
         }
@@ -163,87 +150,29 @@ fun FilterableHistoryView(
 }
 
 @Composable
-private fun FilterBubble(
-    text: String?,
+private fun HistoryFilterChip(
+    text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     painter: Painter? = null
 ) {
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(backgroundColor)
-            .clickable { onClick() }
-            .then(
-                if (text != null) {
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                } else {
-                    Modifier // No padding for icon-only bubbles
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (text != null) {
-            // Text + optional icon layout
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                icon?.let {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                painter?.let {
-                    Icon(
-                        painter = it,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = contentColor
-                )
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        modifier = modifier,
+        label = { Text(text = text, maxLines = 1) },
+        leadingIcon = if (icon == null && painter == null) null else {
+            {
+                icon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                painter?.let { Icon(painter = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             }
-        } else {
-            // Icon-only layout
-            icon?.let {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            painter?.let {
-                Icon(
-                    painter = it,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-    }
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+        )
+    )
 }

@@ -257,8 +257,9 @@ private fun BasicNutritionCard(meal: Meal, onEdit: (Meal) -> Unit) {
                 IconButton(
                     onClick = { onEdit(meal) },
                     modifier = Modifier
-                        .size(24.dp)
                         .align(Alignment.CenterEnd)
+                        .minimumInteractiveComponentSize()
+                        .size(24.dp)
                 ) {
                     Icon(
                         Icons.Filled.Edit, 

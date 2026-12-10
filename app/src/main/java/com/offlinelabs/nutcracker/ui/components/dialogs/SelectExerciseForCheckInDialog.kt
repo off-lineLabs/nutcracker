@@ -117,7 +117,7 @@ fun SelectExerciseForCheckInDialog(
                                     // Edit button with pencil icon on the right
                                     IconButton(
                                         onClick = { onEditExercise(exercise) },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Edit,

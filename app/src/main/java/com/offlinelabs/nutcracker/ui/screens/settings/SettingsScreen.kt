@@ -5,6 +5,9 @@ import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.viewinterop.AndroidView
@@ -142,7 +145,7 @@ fun SettingsScreen(
                         SettingsSection(
                             title = stringResource(R.string.settings_scroll_hand_title)
                         ) {
-                            Column {
+                            Column(modifier = Modifier.selectableGroup()) {
                                 Text(
                                     text = stringResource(R.string.settings_scroll_hand_explanation),
                                     style = MaterialTheme.typography.bodySmall,
@@ -365,7 +368,7 @@ private fun ThemeSelector(
     selectedTheme: ThemeMode,
     onThemeSelected: (ThemeMode) -> Unit
 ) {
-    Column {
+    Column(modifier = Modifier.selectableGroup()) {
         ThemeOption(
             title = stringResource(R.string.light_theme),
             isSelected = selectedTheme == ThemeMode.LIGHT,
@@ -393,13 +396,13 @@ private fun ThemeOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(
             selected = isSelected,
-            onClick = onClick,
+            onClick = null,
             colors = RadioButtonDefaults.colors(
                 selectedColor = MaterialTheme.colorScheme.primary,
                 unselectedColor = appTextSecondaryColor()
