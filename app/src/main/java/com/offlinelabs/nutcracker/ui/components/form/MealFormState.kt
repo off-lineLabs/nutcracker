@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.form
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.os.ConfigurationCompat
+import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
 import java.util.Locale
@@ -23,6 +25,18 @@ import kotlin.math.roundToInt
  * milligrams; [MealFormState] converts between the two.
  */
 enum class MealField { Name, Quantity, Calories, Carbs, Protein, Fat, Fiber, Salt }
+
+/**
+ * Why a disabled "Add meal" is disabled (E-011): the required fields still empty, else a field that
+ * has an error. [MealFormState.hint] is null once the form is valid.
+ */
+enum class MealFormHint(@StringRes val messageRes: Int) {
+    NameAndCalories(R.string.meal_form_hint_name_and_calories),
+    Name(R.string.meal_form_hint_name),
+    Calories(R.string.meal_form_hint_calories),
+    Quantity(R.string.meal_form_hint_quantity),
+    FixErrors(R.string.meal_form_hint_fix_errors)
+}
 
 /**
  * Parsed, validated output of a [MealFormState]. Units: calories in kcal, [sodiumMg] is salt in mg
@@ -165,6 +179,21 @@ class MealFormState(
         error(field)?.takeIf { it != FieldError.Required || dirty[field] == true }
 
     val isValid: Boolean get() = MealField.entries.all { error(it) == null }
+
+    /** What is stopping the form from being submitted, or null when it is valid. */
+    val hint: MealFormHint?
+        get() {
+            if (isValid) return null
+            val missing = listOf(MealField.Name, MealField.Quantity, MealField.Calories)
+                .filter { error(it) == FieldError.Required }
+            return when {
+                MealField.Name in missing && MealField.Calories in missing -> MealFormHint.NameAndCalories
+                MealField.Name in missing -> MealFormHint.Name
+                MealField.Calories in missing -> MealFormHint.Calories
+                MealField.Quantity in missing -> MealFormHint.Quantity
+                else -> MealFormHint.FixErrors
+            }
+        }
 
     /** The parsed values, or null while any field is invalid. */
     fun toResult(): MealFormResult? {

@@ -949,4 +949,20 @@
     <string name="recipes_empty_title">Ainda não há receitas</string>
     <string name="recipes_empty_message">Combine alimentos que você já salvou em uma receita e registre com um toque.</string>
     <string name="recipe_not_found">Esta receita não existe mais.</string>
+    <string name="add_food">Adicionar alimento</string>
+    <string name="add_food_type_it_in">Digitar</string>
+    <string name="add_food_from_recipe">De uma receita</string>
+    <string name="manage_recipes">Gerenciar receitas</string>
+    <string name="food_list_empty_title">Nenhum alimento ainda</string>
+    <string name="food_list_empty_message">Escaneie um código de barras, busque na base de dados ou digite um alimento, e ele aparecerá aqui.</string>
+    <string name="check_in_deleted">Registro excluído</string>
+    <string name="edit_check_in_title">Editar registro</string>
+    <string name="meal_form_hint_name_and_calories">Informe um nome e as calorias para continuar</string>
+    <string name="meal_form_hint_name">Informe um nome para continuar</string>
+    <string name="meal_form_hint_calories">Informe as calorias para continuar</string>
+    <string name="meal_form_hint_quantity">Informe o tamanho da porção para continuar</string>
+    <string name="meal_form_hint_fix_errors">Corrija os campos destacados para continuar</string>
+    <string name="camera_permission_denied_message">Escanear precisa de acesso à câmera. Você pode permitir nas configurações do app ou buscar o alimento na base de dados.</string>
+    <string name="open_app_settings">Abrir configurações</string>
+    <string name="search_instead">Buscar em vez disso</string>
 </resources>

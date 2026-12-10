@@ -195,38 +195,41 @@ private fun DashboardState.EditMealCheckInDialogHost(checkIn: DailyNutritionEntr
             }
             showEditMealDialog = null
         },
+        // No confirm step: Undo restores the same row (same id, date, amount, unit and notes)
         onDelete = {
-            pendingDelete = PendingDelete(
-                title = context.getString(R.string.confirm_delete_check_in_title),
-                message = context.getString(R.string.confirm_delete_check_in_message, foundMeal.name)
-            ) {
-                coroutineScope.launch {
-                    try {
-                        foodLogRepository.deleteMealCheckIn(existingMealCheckIn)
-                        val result = snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.meal_deleted_success),
-                            actionLabel = context.getString(R.string.undo),
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            // REPLACE restores the same row (same id) with identical values
-                            foodLogRepository.insertMealCheckIn(existingMealCheckIn)
-                        }
-                    } catch (e: Exception) {
-                        AppLogger.exception("DashboardScreen", "Failed to delete meal", e, mapOf(
-                            "mealId" to existingMealCheckIn.mealId,
-                            "date" to existingMealCheckIn.checkInDate
-                        ))
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_meal))
-                    }
-                }
-                showEditMealDialog = null
-            }
+            showEditMealDialog = null
+            deleteMealCheckInWithUndo(existingMealCheckIn)
         },
         isEditMode = true,
         meal = foundMeal,
         existingMealCheckIn = existingMealCheckIn
     )
+}
+
+/**
+ * Deletes one food log from its edit dialog and offers Undo for a long while (E-010). Undo puts the
+ * same row back (REPLACE on the same id), so recipe snapshot links survive.
+ */
+private fun DashboardState.deleteMealCheckInWithUndo(checkIn: MealCheckIn) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.deleteMealCheckIn(checkIn)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to delete check-in", e, mapOf(
+                "mealId" to checkIn.mealId,
+                "date" to checkIn.checkInDate
+            ))
+            snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_meal))
+            return@launch
+        }
+        clearSnackbarsForUndo()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.check_in_deleted),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(listOf(checkIn))
+    }
 }
 
 @Composable

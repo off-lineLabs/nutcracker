@@ -118,6 +118,9 @@ data class ExtendedColors(
     /** Meal fill (brand gold). Only icons sit on it: use [onMealFill] (>= 3:1). */
     val mealFill: Color,
     val onMealFill: Color,
+    /** Fill of the Food tab's primary "Add food" button, with its label colour [onMealAction] (>= 4.5:1). */
+    val mealAction: Color,
+    val onMealAction: Color,
     /** Exercise fill (brand red), with [onExerciseFill] text/icons (>= 4.5:1). */
     val exerciseFill: Color,
     val onExerciseFill: Color,
@@ -138,6 +141,8 @@ internal val DarkExtendedColors = ExtendedColors(
     redText = BrandRedLight,
     mealFill = BrandGold,
     onMealFill = Color.White,
+    mealAction = BrandGoldLight,
+    onMealAction = BrandNavy,
     exerciseFill = BrandRed,
     onExerciseFill = Color.White,
     mealFab = BrandGold,
@@ -152,6 +157,8 @@ internal val LightExtendedColors = ExtendedColors(
     redText = BrandRed,
     mealFill = BrandGold,
     onMealFill = Color.White,
+    mealAction = BrandGoldLight,
+    onMealAction = BrandNavy,
     exerciseFill = BrandRed,
     onExerciseFill = Color.White,
     mealFab = FabMealLight,

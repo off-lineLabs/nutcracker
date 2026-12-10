@@ -392,7 +392,7 @@ private fun MealCheckInContent(
     val isValid = dateTimeValid && amountError == null
 
     FormDialog(
-        title = stringResource(R.string.check_in_meal_title, meal.name),
+        title = if (isEditMode) stringResource(R.string.edit_check_in_title) else stringResource(R.string.check_in_meal_title, meal.name),
         onDismissRequest = onDismiss,
         actions = {
             FormDialogActions(
@@ -427,6 +427,7 @@ private fun MealCheckInContent(
     ) {
         MealCheckInBody(
             meal = meal,
+            showName = isEditMode,
             selectedDateTime = selectedDateTime,
             onDateTimeChanged = { selectedDateTime = it },
             onDateTimeValidityChanged = { dateTimeValid = it },
@@ -450,6 +451,7 @@ private fun MealCheckInContent(
 @Composable
 private fun MealCheckInBody(
     meal: Meal,
+    showName: Boolean = false,
     selectedDateTime: Date,
     onDateTimeChanged: (Date) -> Unit,
     onDateTimeValidityChanged: (Boolean) -> Unit,
@@ -464,6 +466,14 @@ private fun MealCheckInBody(
 ) {
     val colors = FormDefaults.colors()
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The edit title is generic, so the food is named here
+        if (showName) {
+            Text(
+                text = meal.name,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.content
+            )
+        }
         // Show meal info
         Text(
             text = stringResource(

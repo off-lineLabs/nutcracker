@@ -1020,4 +1020,20 @@
     <string name="recipes_empty_title">No recipes yet</string>
     <string name="recipes_empty_message">Combine foods you\'ve saved into a recipe, then log it in one tap.</string>
     <string name="recipe_not_found">This recipe no longer exists.</string>
+    <string name="add_food">Add food</string>
+    <string name="add_food_type_it_in">Type it in</string>
+    <string name="add_food_from_recipe">From a recipe</string>
+    <string name="manage_recipes">Manage recipes</string>
+    <string name="food_list_empty_title">No foods yet</string>
+    <string name="food_list_empty_message">Scan a barcode, search the database or type a food in, and it will show up here.</string>
+    <string name="check_in_deleted">Check-in deleted</string>
+    <string name="edit_check_in_title">Edit check-in</string>
+    <string name="meal_form_hint_name_and_calories">Enter a name and calories to continue</string>
+    <string name="meal_form_hint_name">Enter a name to continue</string>
+    <string name="meal_form_hint_calories">Enter calories to continue</string>
+    <string name="meal_form_hint_quantity">Enter a serving size to continue</string>
+    <string name="meal_form_hint_fix_errors">Fix the highlighted fields to continue</string>
+    <string name="camera_permission_denied_message">Scanning needs camera access. You can allow it in the app settings, or search the food database instead.</string>
+    <string name="open_app_settings">Open settings</string>
+    <string name="search_instead">Search instead</string>
 </resources>

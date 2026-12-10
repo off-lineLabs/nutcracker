@@ -88,6 +88,11 @@ class ContrastTest {
     }
 
     @Test
+    fun labelOnMealAction_isAtLeast4_5to1() = check(4.5) { t ->
+        listOf(Triple("onMealAction", t.extended.onMealAction, "mealAction" to t.extended.mealAction))
+    }
+
+    @Test
     fun brandFills_keepTheirValues() {
         assertTrue(BrandNavy == Color(0xFF0B1426))
         assertTrue(BrandNavyLight == Color(0xFF283D59))

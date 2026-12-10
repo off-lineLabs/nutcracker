@@ -299,4 +299,26 @@ class MealFormStateTest {
         state.toggleLink()
         assertFalse(state.isLinked)
     }
+
+    // ----- hint (E-011) -----
+
+    @Test
+    fun hint_namesWhatIsMissing() {
+        val empty = MealFormState(null, en)
+        assertEquals(MealFormHint.NameAndCalories, empty.hint)
+        empty.onValueChange(MealField.Name, "Soup")
+        assertEquals(MealFormHint.Calories, empty.hint)
+        empty.onValueChange(MealField.Calories, "120")
+        assertNull(empty.hint)
+    }
+
+    @Test
+    fun hint_nameOnlyAndQuantityAndErrors() {
+        val noName = newForm().apply { onValueChange(MealField.Name, " ") }
+        assertEquals(MealFormHint.Name, noName.hint)
+        val noQuantity = newForm().apply { onValueChange(MealField.Quantity, "") }
+        assertEquals(MealFormHint.Quantity, noQuantity.hint)
+        val bad = newForm().apply { onValueChange(MealField.Carbs, "abc") }
+        assertEquals(MealFormHint.FixErrors, bad.hint)
+    }
 }

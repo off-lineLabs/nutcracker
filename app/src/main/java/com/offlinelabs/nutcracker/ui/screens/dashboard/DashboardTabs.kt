@@ -68,6 +68,7 @@ internal fun DashboardState.FoodTab() {
         onSearchMeal = { navigator.navigate(Screen.FoodSearch) },
         onScanBarcode = { showBarcodeScanDialog = true },
         onSelectRecipe = { navigator.navigate(Screen.Recipes) },
+        onManageRecipes = { navigator.navigate(Screen.Recipes) },
         registerElementCoordinates = registerElementCoordinates,
         groups = mealGroups,
         canReorder = { mealSort == ListSort.CUSTOM },
@@ -310,7 +311,7 @@ private fun DashboardState.updateMealCheckIn(checkIn: MealCheckIn, servingMultip
             val result = snackbarHostState.showSnackbar(
                 message = context.getString(R.string.food_log_updated),
                 actionLabel = context.getString(R.string.undo),
-                duration = SnackbarDuration.Short
+                duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(before)
         } catch (e: Exception) {
@@ -337,7 +338,7 @@ private fun DashboardState.removeMealCheckIns(checkIns: List<MealCheckIn>) {
         val result = snackbarHostState.showSnackbar(
             message = context.getString(if (checkIns.size > 1) R.string.food_logs_removed else R.string.food_log_removed),
             actionLabel = context.getString(R.string.undo),
-            duration = SnackbarDuration.Short
+            duration = SnackbarDuration.Long
         )
         if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(checkIns)
     }
@@ -366,7 +367,7 @@ internal fun DashboardState.hideMeal(meal: Meal, onHidden: () -> Unit = {}) {
         val result = snackbarHostState.showSnackbar(
             message = context.getString(R.string.food_hidden),
             actionLabel = context.getString(R.string.undo),
-            duration = SnackbarDuration.Short
+            duration = SnackbarDuration.Long
         )
         if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMeal(meal.id)
     }

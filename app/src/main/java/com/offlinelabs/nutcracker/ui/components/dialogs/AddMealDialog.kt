@@ -1,6 +1,11 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,12 +40,23 @@ fun AddMealDialog(
         title = stringResource(R.string.add_new_meal),
         onDismissRequest = onDismiss,
         actions = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+            // Say what is missing instead of leaving the button silently disabled
+            state.hint?.let { hint ->
+                Text(
+                    text = stringResource(hint.messageRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FormDefaults.colors().contentSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
+            }
             FormDialogActions(
                 confirmText = stringResource(R.string.add_meal),
                 onConfirm = { state.toResult()?.let { onAddMeal(it.toNewMeal(), categoryIds.toList()) } },
                 onDismiss = onDismiss,
                 confirmEnabled = state.isValid
             )
+            }
         }
     ) {
         MealForm(state)

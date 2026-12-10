@@ -48,6 +48,11 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
+import com.offlinelabs.nutcracker.ui.components.AddAction
+import com.offlinelabs.nutcracker.ui.components.AddActionButton
+import com.offlinelabs.nutcracker.ui.components.AddActionSheet
+import com.offlinelabs.nutcracker.ui.components.EmptyState
+import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
@@ -85,6 +90,7 @@ fun MealPickerContent(
     onSearchMeal: () -> Unit = {},
     onScanBarcode: () -> Unit = {},
     onSelectRecipe: () -> Unit = {},
+    onManageRecipes: () -> Unit = {},
     modifier: Modifier = Modifier,
     registerElementCoordinates: ((String, Offset, androidx.compose.ui.geometry.Size) -> Unit)? = null,
     /** [meals] sorted and grouped for display; defaults to one ungrouped group in the given order. */
@@ -127,6 +133,22 @@ fun MealPickerContent(
     var selectedMealId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedMeal = selectedMealId?.let { id -> meals.find { it.id == id } }
     val density = LocalDensity.current
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+
+    if (showAddSheet) {
+        AddActionSheet(
+            actions = listOf(
+                AddAction(Icons.Filled.QrCodeScanner, stringResource(R.string.scan_barcode), onScanBarcode),
+                AddAction(Icons.Filled.Search, stringResource(R.string.search_meal_database), onSearchMeal),
+                AddAction(Icons.Filled.Edit, stringResource(R.string.add_food_type_it_in), onAddMeal),
+                AddAction(Icons.Filled.Restaurant, stringResource(R.string.add_food_from_recipe), onSelectRecipe)
+            ),
+            secondaryActions = listOf(
+                AddAction(Icons.Filled.Restaurant, stringResource(R.string.manage_recipes), onManageRecipes)
+            ),
+            onDismiss = { showAddSheet = false }
+        )
+    }
 
     selectedMeal?.let { meal ->
         UnifiedMealDetailsDialog(
@@ -225,11 +247,15 @@ fun MealPickerContent(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 20.dp)
     ) {
-        item(key = "scan_barcode") {
-            Button(
-                onClick = onScanBarcode,
+        // An empty list offers the same action in its empty state instead
+        if (meals.isNotEmpty() || hiddenMeals.isNotEmpty()) item(key = "add_food") {
+            AddActionButton(
+                label = stringResource(R.string.add_food),
+                containerColor = AppTheme.extendedColors.mealAction,
+                contentColor = AppTheme.extendedColors.onMealAction,
+                onClick = { showAddSheet = true },
+                icon = Icons.Filled.Add,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .listSidePadding()
                     .onGloballyPositioned { coordinates: LayoutCoordinates ->
                         val bounds = coordinates.boundsInWindow()
@@ -238,60 +264,21 @@ fun MealPickerContent(
                             width = bounds.width + padding * 2,
                             height = bounds.height + padding * 2
                         )
-                        registerElementCoordinates?.invoke("barcode_button", bounds.center, size)
-                    },
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(0))
-            ) {
-                Icon(imageVector = Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.scan_barcode))
-            }
-        }
-
-        item(key = "search_database") {
-            Button(
-                onClick = onSearchMeal,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(1))
-            ) {
-                Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.search_meal_database))
-            }
-        }
-
-        item(key = "type_information") {
-            Button(
-                onClick = onAddMeal,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(2))
-            ) {
-                Icon(painter = painterResource(R.drawable.ic_ballot), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.type_information))
-            }
-        }
-
-        item(key = "recipes") {
-            Button(
-                onClick = onSelectRecipe,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(3))
-            ) {
-                Icon(imageVector = Icons.Filled.Restaurant, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.my_recipes))
-            }
+                        registerElementCoordinates?.invoke("add_food_button", bounds.center, size)
+                    }
+            )
         }
 
         // With hidden foods around, the bar (and its eye toggle) stays even when no food is visible
         if (meals.isEmpty() && hiddenMeals.isEmpty()) {
             item(key = "no_meals") {
-                Text(
-                    text = stringResource(R.string.no_meals_added),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.listSidePadding().padding(top = 16.dp)
+                EmptyState(
+                    icon = Icons.Filled.Restaurant,
+                    title = stringResource(R.string.food_list_empty_title),
+                    message = stringResource(R.string.food_list_empty_message),
+                    actionLabel = stringResource(R.string.add_food),
+                    onAction = { showAddSheet = true },
+                    modifier = Modifier.listSidePadding()
                 )
             }
         } else {

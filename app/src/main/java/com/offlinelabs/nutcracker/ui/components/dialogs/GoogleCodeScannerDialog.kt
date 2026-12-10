@@ -30,7 +30,9 @@ import com.offlinelabs.nutcracker.util.logger.AppLogger
 @Composable
 fun GoogleCodeScannerDialog(
     onDismiss: () -> Unit,
-    onBarcodeScanned: (String) -> Unit
+    onBarcodeScanned: (String) -> Unit,
+    /** Offered next to "Open settings" when the camera permission is denied (E-013). */
+    onSearchInstead: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     
@@ -43,6 +45,8 @@ fun GoogleCodeScannerDialog(
         )
     }
     
+    // Set once the system prompt was answered with "no" (also after "don't ask again")
+    var permissionDenied by remember { mutableStateOf(false) }
     var barcodeResult by remember { mutableStateOf<String?>(null) }
     var isScanning by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -51,6 +55,7 @@ fun GoogleCodeScannerDialog(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         hasCameraPermission = isGranted
+        permissionDenied = !isGranted
         if (isGranted) {
             startScanning(context, onBarcodeScanned) { result, error ->
                 barcodeResult = result
@@ -92,12 +97,24 @@ fun GoogleCodeScannerDialog(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (!hasCameraPermission) {
+                if (permissionDenied) {
                     Text(
-                        text = stringResource(R.string.camera_permission_required),
+                        text = stringResource(R.string.camera_permission_denied_message),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center
                     )
+                    if (onSearchInstead != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(onClick = {
+                            onDismiss()
+                            onSearchInstead()
+                        }) {
+                            Text(stringResource(R.string.search_instead))
+                        }
+                    }
+                } else if (!hasCameraPermission) {
+                    // The system prompt is showing
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 } else if (barcodeResult != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -158,7 +175,23 @@ fun GoogleCodeScannerDialog(
             }
         },
         confirmButton = {
-            // No confirm button needed - barcode is processed automatically
+            // Otherwise no confirm button: the barcode is processed automatically
+            if (permissionDenied) {
+                TextButton(onClick = {
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null)
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        context.startActivity(intent)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        AppLogger.e("GoogleCodeScanner", "No settings screen to open", e)
+                    }
+                    onDismiss()
+                }) {
+                    Text(stringResource(R.string.open_app_settings))
+                }
+            }
         },
         dismissButton = {
             AppDialogDismissButton(onClick = onDismiss)

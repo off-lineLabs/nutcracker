@@ -25,6 +25,8 @@ import com.offlinelabs.nutcracker.ui.components.dialogs.ServingSizeDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.UnifiedMealDetailsDialog
 import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoriesDialog
 import com.offlinelabs.nutcracker.util.logger.AppLogger
+import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
+import com.offlinelabs.nutcracker.ui.navigation.Screen
 import com.offlinelabs.nutcracker.ui.screens.food.FoodFlowEvent
 import com.offlinelabs.nutcracker.ui.screens.food.LocalFoodFlow
 import kotlinx.coroutines.launch
@@ -126,8 +128,10 @@ private fun DashboardState.MealCategoriesDialogHost() {
 
 @Composable
 private fun DashboardState.BarcodeScanDialogHost() {
+    val navigator = LocalNavigator.current
     GoogleCodeScannerDialog(
         onDismiss = { showBarcodeScanDialog = false },
+        onSearchInstead = { navigator.navigate(Screen.FoodSearch) },
         onBarcodeScanned = { barcode ->
             // Kept for the meal that the serving size dialog saves
             currentBarcode = barcode
