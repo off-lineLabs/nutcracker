@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -246,9 +247,8 @@ fun FormSection(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (header != null) {
-            Text(
+            SectionHeader(
                 text = header,
-                style = MaterialTheme.typography.labelLarge,
                 color = colors.contentSecondary,
                 modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
             )

@@ -1,8 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 import java.util.TimeZone
@@ -10,14 +8,23 @@ import java.util.TimeZone
 class DateTimePickerLogicTest {
 
     @Test
-    fun timePartRanges() {
-        assertTrue(isValidTimePart("00", 23))
-        assertTrue(isValidTimePart("23", 23))
-        assertFalse(isValidTimePart("24", 23))
-        assertTrue(isValidTimePart("59", 59))
-        assertFalse(isValidTimePart("60", 59))
-        assertFalse(isValidTimePart("", 59))
-        assertFalse(isValidTimePart("-1", 59))
+    fun pickedTimeKeepsDayAndZeroesSeconds() {
+        val current = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 19, 21, 45, 30) }.time
+        val result = Calendar.getInstance().apply { time = applyPickedTime(current, 7, 5) }
+        assertEquals(19, result.get(Calendar.DAY_OF_MONTH))
+        assertEquals(7, result.get(Calendar.HOUR_OF_DAY))
+        assertEquals(5, result.get(Calendar.MINUTE))
+        assertEquals(0, result.get(Calendar.SECOND))
+    }
+
+    @Test
+    fun localDatePickerMillisRoundTripsInAnyZone() {
+        for (zone in listOf("America/Sao_Paulo", "Europe/Madrid", "Pacific/Auckland")) {
+            withZone(zone) {
+                val day = java.time.LocalDate.of(2026, 11, 19)
+                assertEquals(day, pickerMillisToLocalDate(localDateToPickerMillis(day)))
+            }
+        }
     }
 
     private fun withZone(id: String, block: () -> Unit) {

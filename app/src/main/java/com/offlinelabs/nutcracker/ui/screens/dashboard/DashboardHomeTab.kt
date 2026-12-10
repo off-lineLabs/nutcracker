@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import com.offlinelabs.nutcracker.data.dao.DailyTotals
 import com.offlinelabs.nutcracker.data.model.UserGoal
 import com.offlinelabs.nutcracker.ui.components.ExerciseToggle
@@ -111,28 +112,23 @@ internal fun DashboardState.HomeTab() {
 
         item(key = "nutrients") {
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(id = R.string.nutrient_details_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = appTextPrimaryColor(),
-                        textAlign = TextAlign.Center
-                    )
-                    IconButton(
-                        onClick = { showSetGoalDialog = true },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .align(Alignment.CenterEnd)
-                            .tutorialTarget("edit_goals_icon", 8.dp, registerElementCoordinates)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = stringResource(R.string.set_goal),
-                            tint = appTextSecondaryColor(),
-                            modifier = Modifier.size(20.dp)
-                        )
+                SectionHeader(
+                    text = stringResource(id = R.string.nutrient_details_title),
+                    modifier = Modifier.padding(start = 4.dp),
+                    action = {
+                        IconButton(
+                            onClick = { showSetGoalDialog = true },
+                            modifier = Modifier.tutorialTarget("edit_goals_icon", 8.dp, registerElementCoordinates)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.set_goal),
+                                tint = appTextSecondaryColor(),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                }
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 NutrientBox(totals = dailyTotalsConsumed, goals = userGoal)
                 Spacer(modifier = Modifier.height(16.dp))

@@ -29,6 +29,8 @@ import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import androidx.compose.foundation.lazy.items
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
 import com.offlinelabs.nutcracker.ui.theme.appTextPrimaryColor
@@ -237,28 +239,7 @@ fun HelpScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.help_faq_title),
-                        color = getContrastingTextColor(appBackgroundColor()),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = getContrastingTextColor(appBackgroundColor())
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appBackgroundColor()
-                )
-            )
+            AppTopBar(title = stringResource(R.string.help_faq_title), onBack = onNavigateBack)
         }
     ) { paddingValues ->
         LazyColumn(
@@ -314,11 +295,8 @@ fun HelpScreen(
 
             sectionOrder.forEach { section ->
             item(key = "faq_header_$section") {
-                Text(
-                    text = sectionTitles.getValue(section).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = appTextSecondaryColor(),
+                SectionHeader(
+                    text = sectionTitles.getValue(section),
                     modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
                 )
             }

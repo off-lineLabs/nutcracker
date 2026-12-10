@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.EmptyState
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
@@ -127,12 +129,7 @@ fun AnalyticsCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         if (title != null) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.content
-                            )
+                            SectionHeader(text = title, color = colors.content)
                         }
                         if (subtitle != null) {
                             Text(
@@ -825,48 +822,6 @@ fun ShareBar(
 // Empty state
 // ---------------------------------------------------------------------------------------------
 
-/** Friendly empty state: tinted icon, [title] and [message], centred. */
-@Composable
-fun EmptyState(
-    title: String,
-    message: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Filled.BarChart,
-    colors: FormColors = FormDefaults.colors()
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(colors.accent.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(32.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.content,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.contentSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Previews (fake data)
 // ---------------------------------------------------------------------------------------------
@@ -950,7 +905,7 @@ private fun ComponentsPreviewContent() {
         MacroProgressRow("Fat", nutrientFatColor(), "—", null, enabled = false)
     }
     AnalyticsCard {
-        EmptyState(title = "No meals logged yet", message = "Log meals and your trends for this period will appear here.")
+        EmptyState(icon = Icons.Filled.BarChart, title = "No meals logged yet", message = "Log meals and your trends for this period will appear here.")
     }
 }
 

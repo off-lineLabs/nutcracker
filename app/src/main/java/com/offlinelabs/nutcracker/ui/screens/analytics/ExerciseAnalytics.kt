@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.FoodLogApplication
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.EmptyState
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
@@ -204,10 +205,9 @@ fun ExerciseAnalyticsContent(
             state.isEmpty -> item(key = "empty") {
                 AnalyticsCard(modifier = itemModifier, colors = colors) {
                     EmptyState(
-                        title = stringResource(R.string.analytics_exercise_empty_title),
-                        message = stringResource(R.string.analytics_exercise_empty_message),
                         icon = Icons.AutoMirrored.Filled.DirectionsRun,
-                        colors = colors
+                        title = stringResource(R.string.analytics_exercise_empty_title),
+                        message = stringResource(R.string.analytics_exercise_empty_message)
                     )
                 }
             }

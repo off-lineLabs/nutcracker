@@ -45,9 +45,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTimePickerDialog
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.ui.components.form.ConfirmDeleteDialog
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
@@ -307,52 +305,17 @@ private fun ReminderRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderTimePickerDialog(
     initialMinutes: Int,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
-    val colors = FormDefaults.colors()
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val state = rememberTimePickerState(
+    AppTimePickerDialog(
+        title = stringResource(R.string.supplement_reminder_time),
         initialHour = SupplementLogic.hourOf(initialMinutes),
         initialMinute = SupplementLogic.minuteOf(initialMinutes),
-        is24Hour = is24Hour
-    )
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.supplement_reminder_time)) },
-        text = {
-            // Scrolls in landscape, where the dial doesn't fit
-            Box(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
-            ) {
-                TimePicker(
-                    state = state,
-                    colors = TimePickerDefaults.colors(
-                        clockDialSelectedContentColor = colors.onAccent,
-                        clockDialUnselectedContentColor = colors.content,
-                        selectorColor = colors.accent,
-                        timeSelectorSelectedContainerColor = colors.accent,
-                        timeSelectorSelectedContentColor = colors.onAccent,
-                        timeSelectorUnselectedContentColor = colors.content,
-                        periodSelectorSelectedContainerColor = colors.accent,
-                        periodSelectorSelectedContentColor = colors.onAccent,
-                        periodSelectorUnselectedContentColor = colors.content,
-                        periodSelectorBorderColor = colors.fieldBorder
-                    )
-                )
-            }
-        },
-        confirmButton = {
-            AppDialogConfirmButton(
-                text = stringResource(R.string.save),
-                onClick = { onConfirm(SupplementLogic.toMinutes(state.hour, state.minute)) }
-            )
-        },
-        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
+        onDismiss = onDismiss,
+        onConfirm = { hour, minute -> onConfirm(SupplementLogic.toMinutes(hour, minute)) }
     )
 }

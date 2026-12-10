@@ -59,6 +59,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -91,60 +93,9 @@ fun SettingsScreen(
     val gradientEndColor = appSurfaceVariantColor()
     val innerContainerBackgroundColor = appSurfaceColor()
 
-    val view = LocalView.current
-    val density = LocalDensity.current
-    
-    // Calculate status bar height
-    val statusBarHeight = with(density) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsCompat.Type.statusBars().let { insets ->
-                view.rootWindowInsets?.getInsets(insets)?.top ?: 0
-            }.toDp()
-        } else {
-            0.dp
-        }
-    }
-
     Scaffold(
         topBar = {
-            // Custom header with back button
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = statusBarHeight + 8.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Back button on the left
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    
-                    // Settings title in center
-                    Text(
-                        text = stringResource(R.string.settings),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    // Empty space for balance
-                    Spacer(modifier = Modifier.size(48.dp))
-                }
-            }
+            AppTopBar(title = stringResource(R.string.settings), onBack = onNavigateBack)
         },
         containerColor = Color.Transparent
     ) { scaffoldPaddingValues ->
@@ -177,8 +128,7 @@ fun SettingsScreen(
                     // Theme Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.theme),
-                            icon = Icons.Filled.Palette
+                            title = stringResource(R.string.theme)
                         ) {
                             ThemeSelector(
                                 selectedTheme = currentTheme,
@@ -190,8 +140,7 @@ fun SettingsScreen(
                     // Scrolling hand: which side of the Food/Exercise rows the wheels and check-in box go
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.settings_scroll_hand_title),
-                            icon = Icons.Filled.TouchApp
+                            title = stringResource(R.string.settings_scroll_hand_title)
                         ) {
                             Column {
                                 Text(
@@ -217,8 +166,7 @@ fun SettingsScreen(
                     // Language Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.language),
-                            icon = Icons.Filled.Language
+                            title = stringResource(R.string.language)
                         ) {
                             val context = LocalContext.current
                             val supported = remember { LocaleUtils.getSupportedLocales(context) }
@@ -249,8 +197,7 @@ fun SettingsScreen(
                     // Database Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.database),
-                            icon = Icons.Filled.Settings
+                            title = stringResource(R.string.database)
                         ) {
                             DatabaseSettings(exportHandler, database)
                         }
@@ -259,8 +206,7 @@ fun SettingsScreen(
                     // App Version Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.app_version),
-                            icon = Icons.Filled.Info
+                            title = stringResource(R.string.app_version)
                         ) {
                             AppVersionInfo()
                         }
@@ -269,8 +215,7 @@ fun SettingsScreen(
                     // Legal Information Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.legal_information),
-                            icon = Icons.Filled.Gavel
+                            title = stringResource(R.string.legal_information)
                         ) {
                             LegalInformation(
                                 onTermsClick = { showTermsDialog = true }
@@ -399,7 +344,6 @@ fun SettingsScreen(
 @Composable
 private fun SettingsSection(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -411,24 +355,7 @@ private fun SettingsSection(
             )
             .padding(16.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = appTextPrimaryColor(),
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = appTextPrimaryColor(),
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        SectionHeader(text = title, modifier = Modifier.padding(bottom = 12.dp))
         content()
     }
 }

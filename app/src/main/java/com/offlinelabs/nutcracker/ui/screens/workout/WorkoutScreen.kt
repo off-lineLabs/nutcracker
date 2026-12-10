@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -138,6 +139,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.offlinelabs.nutcracker.FoodLogApplication
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.data.service.ExerciseImageService
 import com.offlinelabs.nutcracker.ui.components.exercise.ExerciseImageSlideshow
@@ -568,61 +570,50 @@ private fun WorkoutTopBar(
     onSettings: () -> Unit,
     extraActions: @Composable RowScope.() -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
+    AppTopBar(
+        title = title,
+        onBack = onBack,
+        // The screen already pads for the system bars (safeDrawingPadding)
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        titleMaxLines = 2,
+        actions = {
+            extraActions()
+            val accent = FormDefaults.colors().accent
+            val iconSize = Modifier.size(48.dp)
+            IconToggleButton(checked = caffeineOn, onCheckedChange = onCaffeine, modifier = iconSize) {
+                Icon(
+                    imageVector = if (caffeineOn) Icons.Filled.Coffee else Icons.Outlined.Coffee,
+                    contentDescription = stringResource(R.string.workout_caffeine_cd),
+                    tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onBackground
+                )
+            }
+            IconButton(onClick = onJumpList, modifier = iconSize) {
+                Icon(
+                    Icons.AutoMirrored.Filled.FormatListBulleted,
+                    contentDescription = stringResource(R.string.workout_jump_cd),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            IconButton(onClick = onSettings, modifier = iconSize) {
+                Icon(
+                    Icons.Filled.Tune,
+                    contentDescription = stringResource(R.string.workout_settings_cd),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            TextButton(
+                onClick = onFinish,
+                colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
+            ) {
+                Text(
+                    stringResource(R.string.workout_finish_short),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            modifier = Modifier.weight(1f)
-        )
-        extraActions()
-        val accent = FormDefaults.colors().accent
-        val iconSize = Modifier.size(40.dp)
-        IconToggleButton(checked = caffeineOn, onCheckedChange = onCaffeine, modifier = iconSize) {
-            Icon(
-                imageVector = if (caffeineOn) Icons.Filled.Coffee else Icons.Outlined.Coffee,
-                contentDescription = stringResource(R.string.workout_caffeine_cd),
-                tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onBackground
-            )
-        }
-        IconButton(onClick = onJumpList, modifier = iconSize) {
-            Icon(
-                Icons.AutoMirrored.Filled.FormatListBulleted,
-                contentDescription = stringResource(R.string.workout_jump_cd),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
-        }
-        IconButton(onClick = onSettings, modifier = iconSize) {
-            Icon(
-                Icons.Filled.Tune,
-                contentDescription = stringResource(R.string.workout_settings_cd),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
-        }
-        TextButton(
-            onClick = onFinish,
-            colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
-        ) {
-            Text(
-                stringResource(R.string.workout_finish_short),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
+    )
 }
 
 @Composable

@@ -196,6 +196,9 @@
     <string name="search_food">Buscar Comida</string>
     <string name="search_meal_database">Buscar na Base de Dados de Refeições</string>
     <string name="select_date">Selecionar Data</string>
+    <string name="select_time">Selecionar hora</string>
+    <string name="time_picker_use_keyboard">Usar teclado</string>
+    <string name="time_picker_use_dial">Usar relógio</string>
     <string name="select_unit">Selecionar Unidade</string>
     <string name="serving_size">Tamanho da Porção</string>
     <string name="serving_size_display">%1$.1fx</string>

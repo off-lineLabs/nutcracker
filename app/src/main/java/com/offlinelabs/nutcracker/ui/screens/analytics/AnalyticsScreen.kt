@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.FoodLogApplication
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.UserGoal
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
+import com.offlinelabs.nutcracker.ui.components.EmptyState
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.form.formatSaltMg
@@ -159,27 +161,9 @@ fun AnalyticsScreen(
         Scaffold(
             topBar = {
                 Column {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(R.string.analytics_title),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                color = appTextPrimaryColor()
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { handleBack() }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.back),
-                                    tint = appTextPrimaryColor()
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent
-                        )
+                    AppTopBar(
+                        title = stringResource(R.string.analytics_title),
+                        onBack = { handleBack() }
                     )
 
                     AnalyticsHeaderColumn {
@@ -338,10 +322,9 @@ fun NutritionAnalyticsContent(
             state.isEmpty || summary == null -> item(key = "empty") {
                 AnalyticsCard(modifier = itemModifier, colors = colors) {
                     EmptyState(
-                        title = stringResource(R.string.analytics_empty_title),
-                        message = stringResource(R.string.analytics_empty_message),
                         icon = Icons.Filled.Restaurant,
-                        colors = colors
+                        title = stringResource(R.string.analytics_empty_title),
+                        message = stringResource(R.string.analytics_empty_message)
                     )
                 }
             }

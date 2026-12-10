@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,24 +9,15 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
-import com.offlinelabs.nutcracker.ui.components.form.CompactNumberField
-import com.offlinelabs.nutcracker.ui.components.form.FieldErrorText
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import java.util.*
-
-/** True if [text] is a whole number from 0 to [max] (used for the hour and minute fields). */
-fun isValidTimePart(text: String, max: Int): Boolean {
-    val value = text.toIntOrNull() ?: return false
-    return value in 0..max
-}
 
 /**
  * Material's DatePicker works in UTC midnight. Converts the local calendar day of [date] to that
@@ -54,206 +46,125 @@ fun applyPickedDate(current: Date, pickedUtcMillis: Long): Date {
 }
 
 /**
- * Date and time picker styled with the form kit: a date button and compact HH : MM fields with
- * inline errors for out-of-range values.
- *
- * Invalid hour/minute text never changes the selected date; use [onValidityChanged] to disable the
- * confirm action while the typed time is invalid.
+ * Date and time entry: two field-styled buttons that open the app's [AppDatePickerDialog] and
+ * [AppTimePickerDialog] (the time shown in the device's 12/24 h format). The value kept is the same
+ * `Date`: picking a date keeps the time, picking a time keeps the date (seconds and millis zeroed).
  *
  * @param selectedDateTime The currently selected date and time
  * @param onDateTimeChanged Callback when date or time is changed
  * @param modifier Modifier for the component
- * @param onValidityChanged Called when the typed time becomes valid/invalid (initially true)
+ * @param onValidityChanged Unused: the pickers can't produce an invalid time. Kept so callers
+ *   needn't change.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateTimePicker(
     selectedDateTime: Date,
     onDateTimeChanged: (Date) -> Unit,
     modifier: Modifier = Modifier,
-    onValidityChanged: (Boolean) -> Unit = {}
+    @Suppress("UNUSED_PARAMETER") onValidityChanged: (Boolean) -> Unit = {}
 ) {
     val colors = FormDefaults.colors()
-    var showDatePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
 
-    // Extract date and time components
-    val calendar = Calendar.getInstance().apply {
-        time = selectedDateTime
-    }
-    val currentHour = calendar.get(Calendar.HOUR_OF_DAY)
-    val currentMinute = calendar.get(Calendar.MINUTE)
+    val calendar = Calendar.getInstance().apply { time = selectedDateTime }
 
-    var selectedHour by remember { mutableStateOf(currentHour.toString().padStart(2, '0')) }
-    var selectedMinute by remember { mutableStateOf(currentMinute.toString().padStart(2, '0')) }
-
-    // Re-sync the text when the date/time is changed from outside (e.g. the date picker), but
-    // leave what the user is typing alone when it already matches.
-    LaunchedEffect(selectedDateTime) {
-        if (selectedHour.toIntOrNull() != currentHour) {
-            selectedHour = currentHour.toString().padStart(2, '0')
-        }
-        if (selectedMinute.toIntOrNull() != currentMinute) {
-            selectedMinute = currentMinute.toString().padStart(2, '0')
-        }
-    }
-
-    val hourValid = isValidTimePart(selectedHour, 23)
-    val minuteValid = isValidTimePart(selectedMinute, 59)
-    val timeValid = hourValid && minuteValid
-    LaunchedEffect(timeValid) { onValidityChanged(timeValid) }
-
-    // Format date for display
     val dateFormat = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, Locale.getDefault())
     val today = Calendar.getInstance()
     val isToday = calendar.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
                   calendar.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
-
-    val dateDisplayText = if (isToday) {
-        stringResource(R.string.today)
-    } else {
-        dateFormat.format(selectedDateTime)
-    }
-
-    // Update date and time helper function
-    fun updateDateTime(hour: Int?, minute: Int?) {
-        val newCalendar = Calendar.getInstance().apply {
-            time = selectedDateTime
-            hour?.let { set(Calendar.HOUR_OF_DAY, it) }
-            minute?.let { set(Calendar.MINUTE, it) }
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        onDateTimeChanged(newCalendar.time)
-    }
+    val dateDisplayText = if (isToday) stringResource(R.string.today) else dateFormat.format(selectedDateTime)
+    // Follows the device's 12/24 h setting
+    val timeDisplayText = DateFormat.getTimeFormat(context).format(selectedDateTime)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Date button - full width, styled like the kit's fields
-        Surface(
-            onClick = { showDatePicker = true },
-            shape = RoundedCornerShape(10.dp),
-            color = colors.field,
-            contentColor = colors.content,
-            border = BorderStroke(1.dp, colors.fieldBorder),
-            modifier = Modifier.fillMaxWidth().heightIn(min = FormDefaults.FieldMinHeight)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = stringResource(R.string.select_date),
-                    modifier = Modifier.size(18.dp),
-                    tint = colors.accent
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = dateDisplayText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.content,
-                    maxLines = 1
-                )
-            }
-        }
+        PickerButton(
+            icon = Icons.Filled.CalendarToday,
+            iconDescription = stringResource(R.string.select_date),
+            text = dateDisplayText,
+            onClick = { showDatePicker = true }
+        )
+        PickerButton(
+            icon = Icons.Filled.Schedule,
+            iconDescription = stringResource(R.string.select_time),
+            text = timeDisplayText,
+            onClick = { showTimePicker = true }
+        )
+    }
 
-        // Time inputs on a separate row: [clock] ........ [HH] : [MM]
+    if (showDatePicker) {
+        AppDatePickerDialog(
+            initialUtcMillis = dateToPickerMillis(selectedDateTime),
+            onDismiss = { showDatePicker = false },
+            onConfirm = { millis ->
+                // Preserves the time from the current selection
+                onDateTimeChanged(applyPickedDate(selectedDateTime, millis))
+                showDatePicker = false
+            }
+        )
+    }
+    if (showTimePicker) {
+        AppTimePickerDialog(
+            title = stringResource(R.string.select_time),
+            initialHour = calendar.get(Calendar.HOUR_OF_DAY),
+            initialMinute = calendar.get(Calendar.MINUTE),
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                onDateTimeChanged(applyPickedTime(selectedDateTime, hour, minute))
+                showTimePicker = false
+            }
+        )
+    }
+}
+
+/** Applies [hour] and [minute] to [current], keeping its day (seconds and millis are zeroed). */
+fun applyPickedTime(current: Date, hour: Int, minute: Int): Date =
+    Calendar.getInstance().apply {
+        time = current
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.time
+
+/** Full-width field-styled button (icon + value) that opens a picker dialog. */
+@Composable
+private fun PickerButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconDescription: String,
+    text: String,
+    onClick: () -> Unit
+) {
+    val colors = FormDefaults.colors()
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = colors.field,
+        contentColor = colors.content,
+        border = BorderStroke(1.dp, colors.fieldBorder),
+        modifier = Modifier.fillMaxWidth().heightIn(min = FormDefaults.FieldMinHeight)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Schedule,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp).padding(start = 0.dp),
+                imageVector = icon,
+                contentDescription = iconDescription,
+                modifier = Modifier.size(18.dp),
                 tint = colors.accent
             )
-            Spacer(modifier = Modifier.weight(1f))
-            CompactNumberField(
-                value = selectedHour,
-                onValueChange = { newValue ->
-                    // Only allow 2 digits
-                    if (newValue.length <= 2 && newValue.all { it.isDigit() }) {
-                        selectedHour = newValue
-                        val hour = newValue.toIntOrNull()
-                        if (hour != null && hour in 0..23) {
-                            updateDateTime(hour = hour, minute = null)
-                        }
-                    }
-                },
-                modifier = Modifier.width(64.dp),
-                accessibilityLabel = stringResource(R.string.hour),
-                isError = !hourValid,
-                errorText = if (!hourValid) stringResource(R.string.datetime_error_hour) else null,
-                placeholder = stringResource(R.string.hour),
-                keyboardType = KeyboardType.Number,
-                textAlign = TextAlign.Center,
-                imeAction = ImeAction.Next,
-                colors = colors
-            )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.time_separator),
-                style = MaterialTheme.typography.titleLarge,
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
                 color = colors.content,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                maxLines = 1
             )
-            CompactNumberField(
-                value = selectedMinute,
-                onValueChange = { newValue ->
-                    // Only allow 2 digits
-                    if (newValue.length <= 2 && newValue.all { it.isDigit() }) {
-                        selectedMinute = newValue
-                        val minute = newValue.toIntOrNull()
-                        if (minute != null && minute in 0..59) {
-                            updateDateTime(hour = null, minute = minute)
-                        }
-                    }
-                },
-                modifier = Modifier.width(64.dp),
-                accessibilityLabel = stringResource(R.string.minute),
-                isError = !minuteValid,
-                errorText = if (!minuteValid) stringResource(R.string.datetime_error_minute) else null,
-                placeholder = stringResource(R.string.minute),
-                keyboardType = KeyboardType.Number,
-                textAlign = TextAlign.Center,
-                imeAction = ImeAction.Next,
-                colors = colors
-            )
-        }
-        if (!hourValid) FieldErrorText(stringResource(R.string.datetime_error_hour), colors = colors)
-        if (!minuteValid) FieldErrorText(stringResource(R.string.datetime_error_minute), colors = colors)
-    }
-
-    // Date picker dialog
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = dateToPickerMillis(selectedDateTime)
-        )
-
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            // Preserves the time from the current selection
-                            onDateTimeChanged(applyPickedDate(selectedDateTime, millis))
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
         }
     }
 }

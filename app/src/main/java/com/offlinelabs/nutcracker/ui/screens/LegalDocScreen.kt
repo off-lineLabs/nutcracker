@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,24 +33,12 @@ fun LegalDocScreen(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Top App Bar
-        TopAppBar(
-            title = { 
-                Text(
-                    text = when (documentType) {
-                        LegalDocumentType.TERMS -> stringResource(R.string.terms_of_use)
-                        LegalDocumentType.PRIVACY -> stringResource(R.string.privacy_policy)
-                    }
-                )
+        AppTopBar(
+            title = when (documentType) {
+                LegalDocumentType.TERMS -> stringResource(R.string.terms_of_use)
+                LegalDocumentType.PRIVACY -> stringResource(R.string.privacy_policy)
             },
-            navigationIcon = {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back)
-                    )
-                }
-            }
+            onBack = onBackClick
         )
 
         // Content

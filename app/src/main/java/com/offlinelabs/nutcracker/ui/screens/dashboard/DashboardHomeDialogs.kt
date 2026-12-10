@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppDatePickerDialog
+import com.offlinelabs.nutcracker.ui.components.localDateToPickerMillis
+import com.offlinelabs.nutcracker.ui.components.pickerMillisToLocalDate
 import com.offlinelabs.nutcracker.data.dao.DailyExerciseEntry
 import com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry
 import com.offlinelabs.nutcracker.data.model.CheckInData
@@ -110,50 +113,16 @@ private fun DashboardState.SetGoalDialogHost() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DashboardState.CalendarDialogHost() {
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    AppDatePickerDialog(
+        initialUtcMillis = localDateToPickerMillis(selectedDate),
+        onDismiss = { showCalendarDialog = false },
+        onConfirm = { millis ->
+            selectedDate = pickerMillisToLocalDate(millis)
+            showCalendarDialog = false
+        }
     )
-    DatePickerDialog(
-        onDismissRequest = { showCalendarDialog = false },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        selectedDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    }
-                    showCalendarDialog = false
-                }
-            ) {
-                Text(stringResource(R.string.ok), color = brandPrimaryColor())
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { showCalendarDialog = false }) {
-                Text(stringResource(R.string.cancel), color = appTextSecondaryColor())
-            }
-        },
-        colors = DatePickerDefaults.colors(
-            containerColor = appSurfaceColor(),
-            titleContentColor = appTextPrimaryColor(),
-            headlineContentColor = appTextPrimaryColor(),
-            weekdayContentColor = appTextSecondaryColor(),
-            subheadContentColor = appTextPrimaryColor(),
-            yearContentColor = appTextPrimaryColor(),
-            currentYearContentColor = brandPrimaryColor(),
-            selectedYearContentColor = appTextInverseColor(),
-            selectedYearContainerColor = brandPrimaryColor(),
-            dayContentColor = appTextPrimaryColor(),
-            selectedDayContentColor = appTextInverseColor(),
-            selectedDayContainerColor = brandPrimaryColor(),
-            todayContentColor = brandPrimaryColor(),
-            todayDateBorderColor = brandPrimaryColor()
-        )
-    ) {
-        DatePicker(state = datePickerState, modifier = Modifier.fillMaxWidth())
-    }
 }
 
 @Composable
