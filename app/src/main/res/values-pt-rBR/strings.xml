@@ -451,7 +451,7 @@
     <string name="tutorial_analytics_description">Veja análises detalhadas e gráficos do seu progresso nutricional e de exercícios ao longo do tempo.</string>
     
     <string name="tutorial_settings_title">Configurações do app</string>
-    <string name="tutorial_settings_description">Personalize sua experiência, defina metas, altere temas e gerencie seus dados.</string>
+    <string name="tutorial_settings_description">Personalize sua experiência, altere o tema e o idioma e gerencie seus dados.</string>
     
     <string name="tutorial_edit_goals_title">Editar metas diárias</string>
     <string name="tutorial_edit_goals_description">Você pode (e deve) editar suas metas diárias de acordo com suas necessidades. Toque neste ícone para personalizar seus objetivos de calorias e nutrientes.</string>

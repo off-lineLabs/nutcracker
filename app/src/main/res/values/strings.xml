@@ -530,7 +530,7 @@
     <string name="tutorial_analytics_description">See detailed analytics and charts of your nutrition and exercise progress over time.</string>
     
     <string name="tutorial_settings_title">App settings</string>
-    <string name="tutorial_settings_description">Customize your experience, set goals, change themes, and manage your data.</string>
+    <string name="tutorial_settings_description">Customize your experience, change the theme and language, and manage your data.</string>
     
     <string name="tutorial_edit_goals_title">Edit daily goals</string>
     <string name="tutorial_edit_goals_description">You can (and should) edit your daily goals according to your needs. Tap this icon to customize your calorie and nutrient targets.</string>

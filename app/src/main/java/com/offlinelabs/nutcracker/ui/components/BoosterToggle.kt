@@ -5,12 +5,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -54,7 +56,7 @@ internal fun BoosterToggle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(MaterialTheme.shapes.extraLarge)
+            .clip(RoundedCornerShape(16.dp))
             .toggleable(value = isEnabled, role = Role.Switch, onValueChange = { onToggle() })
             .semantics {
                 contentDescription = label
@@ -87,9 +89,12 @@ internal fun BoosterToggle(
 
         // Always reserve space for the kcal so nothing shifts when it appears
         Box(
+            // Wide enough for "+1250 kcal" with room for the clip's corners; at most 76 dp so it
+            // never reaches the ring on a 360 dp screen (longer text wraps to a second line)
             modifier = Modifier
-                .height(24.dp)
-                .defaultMinSize(minWidth = 48.dp),
+                .heightIn(min = 24.dp)
+                .widthIn(min = 48.dp, max = 76.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             if (calories != 0.0) {
@@ -99,6 +104,7 @@ internal fun BoosterToggle(
                         "${if (calories >= 0) "+" else ""}${calories.toInt()}"
                     ),
                     fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isEnabled) textColor else appTextSecondaryColor()
                 )
