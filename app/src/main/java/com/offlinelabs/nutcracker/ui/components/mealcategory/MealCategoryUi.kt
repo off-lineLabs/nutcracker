@@ -48,6 +48,7 @@ import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListCard
 import com.offlinelabs.nutcracker.ui.components.lists.ListDialogFrame
 import com.offlinelabs.nutcracker.ui.components.lists.ListHint
+import com.offlinelabs.nutcracker.ui.components.lists.movedBy
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Translated name of a built-in category ([defaultKey]), otherwise [name] as typed. */
@@ -176,7 +177,13 @@ fun MealCategoriesDialog(
                 key = "cat_${category.id}",
                 enabled = renamingId == null,
                 handleDescription = stringResource(R.string.reorder_handle_description, label),
-                onDragStopped = { onReorder(order.map { it.id }) }
+                onDragStopped = { onReorder(order.map { it.id }) },
+                onMoveUp = order.movedBy(order.indexOf(category), -1)?.let { moved ->
+                    { order = moved; onReorder(moved.map { it.id }) }
+                },
+                onMoveDown = order.movedBy(order.indexOf(category), 1)?.let { moved ->
+                    { order = moved; onReorder(moved.map { it.id }) }
+                }
             ) {
                 if (renamingId == category.id) {
                     OutlinedTextField(

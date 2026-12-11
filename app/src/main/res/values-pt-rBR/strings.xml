@@ -1,24 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add">Adicionar</string>
-    <string name="add_exercise">Adicionar Exercício</string>
-    <string name="add_meal">Adicionar Refeição</string>
-    <string name="add_new_meal">Adicionar Nova Refeição</string>
-    <string name="add_to_my_meals">Adicionar às Minhas Refeições</string>
-    <string name="additional_nutrition">Nutrição Adicional</string>
+    <string name="add_exercise">Adicionar exercício</string>
+    <string name="add_meal">Adicionar alimento</string>
+    <string name="add_new_meal">Adicionar novo alimento</string>
+    <string name="add_to_my_meals">Adicionar aos meus alimentos</string>
+    <string name="additional_nutrition">Nutrição adicional</string>
     <string name="all">Todos</string>
     <string name="just_check_in">Apenas registrar</string>
     <string name="amount">Quantidade</string>
     <string name="app_name">NutCracker</string>
-    <string name="app_version">Versão do App</string>
-    <string name="bodyweight">Peso Corporal</string>
+    <string name="app_version">Versão do app</string>
+    <string name="bodyweight">Peso corporal</string>
     <string name="calories">Kcal</string>
-    <string name="calories_burned">Calorias Queimadas</string>
+    <string name="calories_burned">Calorias queimadas</string>
     <string name="calories_kcal">Calorias (kcal)</string>
     <string name="calories_placeholder">Digite as calorias</string>
     <string name="calories_remaining_label">Restante</string>
     <string name="calories_value">%1$d kcal</string>
-    <string name="camera_permission_required">Permissão de câmera é necessária para escanear códigos de barras</string>
     <string name="cancel">Cancelar</string>
     <string name="carbohydrates_g">Carboidratos (g)</string>
     <string name="carbohydrates_label">Carboidratos</string>
@@ -27,24 +26,22 @@
     <string name="cardio">Cardio</string>
     <string name="category">Categoria</string>
     <string name="check_in">Registrar</string>
-    <string name="check_in_completed_error">Erro ao completar registro. Tente novamente.</string>
-    <string name="check_in_completed_success">Registro completado com sucesso</string>
+    <string name="check_in_completed_error">Não foi possível registrar. Tente novamente.</string>
+    <string name="check_in_completed_success">Registro completado</string>
     <string name="check_in_exercise_title">Registrar %1$s</string>
     <string name="check_in_meal_title">Registrar %1$s</string>
     <string name="close">Fechar</string>
     
     <!-- Legal Document Screen -->
-    <string name="privacy_policy">Política de Privacidade</string>
+    <string name="privacy_policy">Política de privacidade</string>
     <string name="analytics_title">Análise</string>
     <string name="back">Voltar</string>
     <string name="error_loading_document">Erro ao carregar documento</string>
     <string name="retry">Tentar novamente</string>
-    <string name="common_units">Unidades Comuns</string>
-    <string name="daily_supplement_removed">Suplemento diário removido</string>
-    <string name="daily_supplement_taken">Suplemento diário tomado</string>
-    <string name="dark_theme">Tema Escuro</string>
-    <string name="database">Banco de Dados</string>
-    <string name="database_export">Exportar Banco de Dados</string>
+    <string name="common_units">Unidades comuns</string>
+    <string name="dark_theme">Tema escuro</string>
+    <string name="database">Banco de dados</string>
+    <string name="database_export">Exportar banco de dados</string>
     <string name="default_pill_name">Suplemento</string>
     <string name="supplement_tracker">Rastreador de suplementos</string>
     <string name="edit_pill">Editar suplemento</string>
@@ -78,7 +75,7 @@
     <string name="supplement_icon_drink">Bebida ou pó</string>
     <string name="supplement_icon_science">Frasco</string>
     <string name="supplement_icon_leaf">Folha</string>
-    <string name="confirm_delete_pill_message">Tem certeza de que deseja excluir este suplemento? Todos os registros de registro serão removidos.</string>
+    <string name="confirm_delete_pill_message">Excluir este suplemento? Todos os registros dele serão removidos.</string>
     <string name="confirm_delete_pill_title">Excluir suplemento?</string>
     <string name="confirm_delete_meal_title">Excluir alimento?</string>
     <string name="confirm_delete_meal_message">Excluir \"%1$s\" da sua biblioteca de alimentos? Seus registros anteriores são mantidos.</string>
@@ -90,39 +87,36 @@
     <string name="confirm_delete_ingredient_message">Remover \"%1$s\" desta receita?</string>
     <string name="confirm_delete_check_in_title">Excluir registro?</string>
     <string name="confirm_delete_check_in_message">Excluir este registro de \"%1$s\"?</string>
-    <string name="confirm_delete_exercise_log_title">Excluir registro de exercício?</string>
-    <string name="confirm_delete_exercise_log_message">Excluir este registro de \"%1$s\"?</string>
     <string name="undo">Desfazer</string>
     <string name="save">Salvar</string>
-    <string name="default_reps">Repetições Padrão</string>
-    <string name="default_sets">Séries Padrão</string>
-    <string name="default_weight_kg">Peso Padrão (kg)</string>
+    <string name="default_reps">Repetições padrão</string>
+    <string name="default_sets">Séries padrão</string>
+    <string name="default_weight_kg">Peso padrão (kg)</string>
     <string name="delete">Excluir</string>
     <string name="edit">Editar</string>
     <string name="edit_exercise">Editar exercício</string>
-    <string name="edit_meal">Editar Refeição</string>
+    <string name="edit_meal">Editar alimento</string>
     <string name="english">Inglês</string>
     <string name="equipment">Equipamento</string>
-    <string name="exercise_add_error">Erro ao adicionar exercício. Tente novamente.</string>
-    <string name="exercise_added_success">Exercício adicionado com sucesso</string>
+    <string name="exercise_add_error">Não foi possível adicionar o exercício. Tente novamente.</string>
+    <string name="exercise_added_success">Exercício adicionado</string>
     <string name="exercise_bonus_calories_off">Calorias de exercício desativadas</string>
     <string name="exercise_bonus_calories_on">Calorias de exercício ativadas</string>
-    <string name="exercise_check_in_completed_success">Registro de exercício completado com sucesso</string>
-    <string name="exercise_deleted_success">Exercício excluído com sucesso</string>
-    <string name="exercise_details">Detalhes do Exercício</string>
-    <string name="exercise_name">Nome do Exercício</string>
-    <string name="exercise_type">Tipo de Exercício</string>
-    <string name="exercise_updated_success">Exercício atualizado com sucesso</string>
+    <string name="exercise_check_in_completed_success">Registro de exercício completado</string>
+    <string name="exercise_deleted_success">Exercício excluído</string>
+    <string name="exercise_details">Detalhes do exercício</string>
+    <string name="exercise_name">Nome do exercício</string>
+    <string name="exercise_type">Tipo de exercício</string>
+    <string name="exercise_updated_success">Exercício atualizado</string>
     <string name="exercises">Exercícios</string>
-    <string name="export_database">Exportar Banco de Dados</string>
-    <string name="failed_to_complete_exercise_check_in">Erro ao completar registro de exercício. Tente novamente.</string>
-    <string name="failed_to_create_default_pill">Erro ao criar suplemento padrão. Tente novamente.</string>
-    <string name="failed_to_delete_exercise">Erro ao excluir exercício. Tente novamente.</string>
-    <string name="failed_to_delete_meal">Erro ao excluir refeição. Tente novamente.</string>
-    <string name="failed_to_save_goal">Erro ao salvar objetivo. Tente novamente.</string>
-    <string name="failed_to_update_exercise">Erro ao atualizar exercício. Tente novamente.</string>
-    <string name="failed_to_update_meal">Erro ao atualizar refeição. Tente novamente.</string>
-    <string name="failed_to_update_pill_status">Erro ao atualizar status do suplemento. Tente novamente.</string>
+    <string name="export_database">Exportar banco de dados</string>
+    <string name="failed_to_complete_exercise_check_in">Não foi possível registrar o exercício. Tente novamente.</string>
+    <string name="failed_to_create_default_pill">Não foi possível criar o suplemento. Tente novamente.</string>
+    <string name="failed_to_delete_exercise">Não foi possível excluir o exercício. Tente novamente.</string>
+    <string name="failed_to_save_goal">Não foi possível salvar a meta. Tente novamente.</string>
+    <string name="failed_to_update_exercise">Não foi possível atualizar o exercício. Tente novamente.</string>
+    <string name="failed_to_update_meal">Não foi possível atualizar o alimento. Tente novamente.</string>
+    <string name="failed_to_update_pill_status">Não foi possível atualizar o suplemento. Tente novamente.</string>
     <string name="fat_g">Gordura</string>
     <string name="fat_g_goal">Gordura (g)</string>
     <string name="fat_label">Gordura</string>
@@ -132,80 +126,77 @@
     <string name="fiber_label">Fibra</string>
     <string name="fiber_placeholder">Digite a fibra</string>
     <string name="github_repo">Repositório do GitHub</string>
-    <string name="goal_save_error">Erro ao salvar meta. Tente novamente.</string>
-    <string name="goal_saved_success">Meta salva com sucesso</string>
-    <string name="import_completed">Importação Concluída</string>
-    <string name="import_database">Importar Banco de Dados</string>
-    <string name="import_failed">Importação Falhou</string>
-    <string name="import_summary">Resumo da Importação</string>
-    <string name="importing_database">Importando Banco de Dados</string>
+    <string name="goal_save_error">Não foi possível salvar a meta. Tente novamente.</string>
+    <string name="goal_saved_success">Meta salva</string>
+    <string name="import_completed">Importação concluída</string>
+    <string name="import_database">Importar banco de dados</string>
+    <string name="import_failed">Importação falhou</string>
+    <string name="import_summary">Resumo da importação</string>
+    <string name="importing_database">Importando banco de dados</string>
     <string name="ingredients">Ingredientes</string>
     <string name="instructions">Instruções</string>
-    <string name="kcal_per_minute">Kcal por Minuto</string>
-    <string name="kcal_per_rep">Kcal por Repetição</string>
-    <string name="kcal_per_set">Kcal por Série</string>
+    <string name="kcal_per_minute">Kcal por minuto</string>
+    <string name="kcal_per_rep">Kcal por repetição</string>
+    <string name="kcal_per_set">Kcal por série</string>
     <string name="kg_unit">kg</string>
     <string name="language">Idioma</string>
-    <string name="legal_information">Informações Legais</string>
+    <string name="legal_information">Informações legais</string>
     <string name="license_info">GNU GPL v3</string>
-    <string name="light_theme">Tema Claro</string>
-    <string name="max_weight_recorded">Peso Máximo: %1$.1f kg</string>
-    <string name="meal_add_error">Erro ao adicionar refeição. Tente novamente.</string>
-    <string name="meal_added_success">Refeição adicionada com sucesso</string>
+    <string name="light_theme">Tema claro</string>
+    <string name="max_weight_recorded">Peso máximo: %1$.1f kg</string>
+    <string name="meal_add_error">Não foi possível adicionar o alimento. Tente novamente.</string>
+    <string name="meal_added_success">Alimento adicionado</string>
     <string name="meal_calories_info">%1$d kcal por %2$d %3$s</string>
-    <string name="meal_deleted_success">Refeição excluída com sucesso</string>
     <string name="meal_name">Nome</string>
-    <string name="meal_name_placeholder">Digite o nome da refeição</string>
-    <string name="meal_updated_success">Refeição atualizada com sucesso</string>
-    <string name="meals">Refeições</string>
+    <string name="meal_name_placeholder">Digite o nome do alimento</string>
+    <string name="meal_updated_success">Alimento atualizado</string>
+    <string name="meals">Alimentos</string>
     <string name="min_unit">min</string>
     <string name="minutes">Minutos</string>
-    <string name="my_exercises">Meus exercícios</string>
-    <string name="next_day">Próximo Dia</string>
+    <string name="next_day">Próximo dia</string>
     <string name="no_activities_today">Nenhuma atividade hoje</string>
     <string name="no_exercises_found">Nenhum exercício encontrado</string>
-    <string name="no_exercises_today">Nenhum exercício hoje</string>
-    <string name="no_exercises_yet">Ainda não há exercícios adicionados</string>
     <string name="no_instructions_available">Nenhuma instrução disponível</string>
-    <string name="no_meals_added">Ainda não há refeições adicionadas</string>
-    <string name="no_meals_today">Nenhuma refeição hoje</string>
+    <string name="no_meals_added">Nenhum alimento adicionado ainda</string>
     <string name="notes_optional">Notas (opcional)</string>
-    <string name="nutrient_details_title">Detalhes dos Nutrientes</string>
-    <string name="nutrition_preview">Visualização de Nutrição</string>
+    <string name="nutrient_details_title">Detalhes dos nutrientes</string>
+    <string name="nutrition_preview">Visualização de nutrição</string>
     <string name="ok">OK</string>
     <string name="open_system_language_settings">Abrir configurações de idioma do sistema</string>
-    <string name="personal_data">Dados Pessoais</string>
+    <string name="personal_data">Dados pessoais</string>
     <string name="portuguese">Português (Brasil)</string>
-    <string name="previous_day">Dia Anterior</string>
-    <string name="primary_muscle">Músculo Principal</string>
-    <string name="progress_details">Detalhes do Progresso</string>
+    <string name="previous_day">Dia anterior</string>
+    <string name="primary_muscle">Músculo principal</string>
+    <string name="progress_details">Detalhes do progresso</string>
     <string name="protein_g">Proteínas</string>
     <string name="protein_g_goal">Proteína (g)</string>
     <string name="protein_label">Proteína</string>
     <string name="protein_placeholder">Digite a proteína</string>
     <string name="provided_by">Fornecido por</string>
     <string name="publisher_brand">OFFLINE LABS</string>
-    <string name="recent_check_ins">Registros Recentes</string>
-    <string name="registrar_comida">Registrar comida</string>
+    <string name="recent_check_ins">Registros recentes</string>
+    <string name="registrar_comida">Registrar alimento</string>
     <string name="reps">Repetições</string>
     <string name="reps_unit">reps</string>
-    <string name="restart_app">Reiniciar App</string>
-    <string name="scan_again">Escanear Novamente</string>
+    <string name="restart_app">Reiniciar app</string>
     <string name="scan_barcode">Escanear código de barras</string>
-    <string name="search_exercise_database">Buscar na Base de Dados de Exercícios (em inglês)</string>
-    <string name="search_food">Buscar Comida</string>
-    <string name="search_meal_database">Buscar na Base de Dados de Refeições</string>
-    <string name="select_date">Selecionar Data</string>
-    <string name="select_unit">Selecionar Unidade</string>
-    <string name="serving_size">Tamanho da Porção</string>
+    <string name="search_exercise_database">Buscar na base de dados de exercícios (em inglês)</string>
+    <string name="search_food">Buscar alimento</string>
+    <string name="search_meal_database">Buscar na base de dados de alimentos</string>
+    <string name="select_date">Selecionar data</string>
+    <string name="select_time">Selecionar hora</string>
+    <string name="time_picker_use_keyboard">Usar teclado</string>
+    <string name="time_picker_use_dial">Usar relógio</string>
+    <string name="select_unit">Selecionar unidade</string>
+    <string name="serving_size">Tamanho da porção</string>
     <string name="serving_size_display">%1$.1fx</string>
-    <string name="serving_size_label">Tamanho da Porção</string>
+    <string name="serving_size_label">Tamanho da porção</string>
     <string name="serving_size_placeholder">Digite a quantidade</string>
     <string name="serving_size_unit_label">Unidade</string>
     <string name="serving_size_value_label">Quantidade</string>
-    <string name="set_goal">Definir Meta</string>
-    <string name="set_goals">Definir Objetivos</string>
-    <string name="set_your_daily_goals">Defina Seus Objetivos Diários</string>
+    <string name="set_goal">Definir meta</string>
+    <string name="set_goals">Definir objetivos</string>
+    <string name="set_your_daily_goals">Defina seus objetivos diários</string>
     <string name="sets">Séries</string>
     <string name="sets_unit">séries</string>
     <string name="settings">Configurações</string>
@@ -216,17 +207,15 @@
     <string name="sodium_placeholder">Digite o sal</string>
     <string name="spanish">Espanhol</string>
     <string name="strength">Força</string>
-    <string name="system_theme">Tema do Sistema</string>
+    <string name="system_theme">Tema do sistema</string>
     <string name="tef_bonus_calories_off">Calorias TEF desativadas</string>
     <string name="tef_bonus_calories_on">Calorias TEF ativadas</string>
-    <string name="terms_of_use">Termos de Uso</string>
-    <string name="terms_of_use_dialog_title">Termos de Uso</string>
+    <string name="terms_of_use">Termos de uso</string>
     <string name="theme">Tema</string>
     <string name="today">Hoje</string>
-    <string name="total_calories">Total de Calorias</string>
-    <string name="type_information">Digitar informações</string>
+    <string name="total_calories">Total de calorias</string>
     <string name="unit_cups">Xícaras (xícara)</string>
-    <string name="unit_fluid_ounces">Onças Fluidas (fl oz)</string>
+    <string name="unit_fluid_ounces">Onças fluidas (fl oz)</string>
     <string name="unit_grams">Gramas (g)</string>
     <string name="unit_kilograms">Quilogramas (kg)</string>
     <string name="unit_liters">Litros (L)</string>
@@ -237,12 +226,11 @@
     <string name="unit_pounds">Libras (lb)</string>
     <string name="unit_servings">Porções (porção)</string>
     <string name="unit_slices">Fatias (fatia)</string>
-    <string name="unit_tablespoons">Colheres de Sopa (c. sopa)</string>
-    <string name="unit_teaspoons">Colheres de Chá (c. chá)</string>
+    <string name="unit_tablespoons">Colheres de sopa (c. sopa)</string>
+    <string name="unit_teaspoons">Colheres de chá (c. chá)</string>
     <string name="unit_units">Unidades (un.)</string>
     <string name="update">Atualizar</string>
-    <string name="update_meal">Atualizar Refeição</string>
-    <string name="use_this_barcode">Usar Este Código de Barras</string>
+    <string name="update_meal">Atualizar alimento</string>
     <string name="validation_calories_positive">As calorias devem ser um número positivo.</string>
     <string name="validation_carbs_non_negative">Os carboidratos devem ser um número não negativo.</string>
     <string name="validation_fat_non_negative">A gordura deve ser um número não negativo.</string>
@@ -250,13 +238,12 @@
     <string name="validation_protein_non_negative">A proteína deve ser um número não negativo.</string>
     <string name="validation_sodium_non_negative">O sal deve ser um número não negativo.</string>
     <string name="version_info">Versão %1$s (%2$d)</string>
-    <string name="volume_units">Unidades de Volume</string>
+    <string name="volume_units">Unidades de volume</string>
     <string name="weight_kg">Peso (kg)</string>
-    <string name="weight_units">Unidades de Peso</string>
+    <string name="weight_units">Unidades de peso</string>
     <string name="wrkout">Wrkout</string>
     
     <!-- Date and Time Picker -->
-    <string name="terms_of_use_required">Você precisa concordar com os termos para continuar</string>
     <string name="hour">HH</string>
     <string name="minute">MM</string>
     
@@ -309,8 +296,8 @@
     <string name="analytics_energy_split">Energia por macronutriente</string>
     <string name="analytics_amount_of_goal">%1$s / %2$s</string>
     <string name="analytics_grams_format">%1$s g</string>
-    <string name="analytics_empty_title">Nenhuma refeição registrada ainda</string>
-    <string name="analytics_empty_message">Registre refeições e suas tendências deste período aparecerão aqui.</string>
+    <string name="analytics_empty_title">Nenhum alimento registrado ainda</string>
+    <string name="analytics_empty_message">Registre alimentos e as tendências deste período aparecerão aqui.</string>
     <string name="analytics_loading">Carregando estatísticas</string>
     <string name="analytics_calories_burned">Calorias queimadas</string>
     <string name="analytics_exercise_days">Dias ativos</string>
@@ -330,11 +317,11 @@
     
     <!-- Additional hardcoded strings found in UI components -->
     <string name="serving_multiplier_format">%1$.1fx</string>
-    <string name="slide_to_change">&lt; deslize para mudar &gt;</string>
+    <string name="slide_to_change">Deslize para mudar</string>
     <string name="time_separator">:</string>
     <string name="language_change_message">Idioma alterado. O app será reiniciado para aplicar o novo idioma.</string>
     <string name="processing_format">Processando: %1$s</string>
-    <string name="progress_percentage_format">%1$d%% Completo</string>
+    <string name="progress_percentage_format">%1$d%% completo</string>
     <string name="records_processed_format">Registros processados: %1$d</string>
     <string name="records_imported_format">Registros importados: %1$d</string>
     <string name="errors_count_format">Erros (%1$d)</string>
@@ -343,18 +330,18 @@
     <string name="warnings_count_format">Avisos (%1$d)</string>
     <string name="warning_item_format">• %1$s (Linha %2$d): %3$s</string>
     <string name="more_warnings_format">... e mais %1$d avisos</string>
-    <string name="nutrition_facts">Informações Nutricionais</string>
+    <string name="nutrition_facts">Informações nutricionais</string>
     <string name="per_100g_100ml">por 100g/100ml</string>
     
     <!-- Help Screen Strings -->
     <string name="help_faq_title">Ajuda e FAQ</string>
-    <string name="help_faq_subtitle">Perguntas Frequentes</string>
+    <string name="help_faq_subtitle">Perguntas frequentes</string>
     <string name="help_faq_description">Encontre respostas para perguntas comuns sobre o uso do aplicativo</string>
     <string name="help_still_need_help">Ainda precisa de ajuda?</string>
     <string name="help_still_need_help_description">Se não conseguir encontrar a resposta que procura, tente explorar os recursos do aplicativo ou verifique as configurações para mais opções.</string>
     
     <!-- FAQ Questions -->
-    <string name="faq_how_add_meal">Como adicionar uma refeição?</string>
+    <string name="faq_how_add_meal">Como adicionar um alimento?</string>
     <string name="faq_how_track_calories">Como rastrear minhas calorias?</string>
     <string name="faq_how_set_goals">Como definir minhas metas nutricionais?</string>
     <string name="faq_how_add_exercise">Como adicionar um exercício?</string>
@@ -364,7 +351,7 @@
     <string name="faq_how_edit_entries">Como editar ou excluir entradas?</string>
     <string name="faq_how_change_theme">Como alterar o tema do aplicativo?</string>
     <string name="faq_how_change_language">Como alterar o idioma?</string>
-    <string name="faq_what_tef_bonus">O que é o Bônus TEF?</string>
+    <string name="faq_what_tef_bonus">O que é o bônus TEF?</string>
     <string name="faq_what_food_source">Qual é a fonte dos alimentos que escaneio / pesquiso?</string>
     <string name="faq_what_exercise_source">Qual é a fonte dos exercícios e por que está disponível apenas em inglês?</string>
     <string name="faq_what_data_collected">Que dados são coletados pelo NutCracker?</string>
@@ -372,16 +359,16 @@
     <string name="faq_what_logo_means">O que o logo deveria significar?</string>
     
     <!-- FAQ Answers -->
-    <string name="faq_answer_add_meal">Para adicionar uma refeição, abra a aba Comida na parte inferior da tela (toque nela ou deslize). Você pode pesquisar alimentos, escanear um código de barras ou inserir manualmente as informações nutricionais.</string>
-    <string name="faq_answer_track_calories">Suas calorias são rastreadas automaticamente quando você adiciona refeições. O painel mostra sua ingestão calórica diária e progresso em direção às suas metas.</string>
-    <string name="faq_answer_set_goals">Na tela inicial, toque no ícone de lápis no cartão de metas. Você pode definir metas diárias para calorias, carboidratos, proteína, gordura, fibra e sal (em mg).</string>
-    <string name="faq_answer_add_exercise">Abra a aba Exercício na parte inferior da tela (toque nela ou deslize) e escolha um exercício da lista. Você pode escolher entre cardio, treinamento de força ou exercícios com peso corporal.</string>
+    <string name="faq_answer_add_meal">Para adicionar um alimento, abra a aba Comida (toque nela na parte inferior ou deslize) e toque em Adicionar alimento. Uma folha permite escanear um código de barras, pesquisar no banco de dados de alimentos, digitar o alimento, adicioná-lo de uma receita ou gerenciar suas receitas. A pesquisa e as receitas abrem em tela cheia, e o que você registra vai para o dia mostrado no topo.</string>
+    <string name="faq_answer_track_calories">Suas calorias são rastreadas automaticamente quando você registra alimentos. O painel mostra sua ingestão calórica diária e progresso em direção às suas metas.</string>
+    <string name="faq_answer_set_goals">Na tela inicial, toque no ícone de lápis no cartão de metas. Defina metas diárias de calorias, carboidratos, proteína, gordura, fibra e sal (em mg). Nos macros, arraste a barra ou digite os gramas ao lado; bloqueie um macro para mantê-lo enquanto altera os outros.</string>
+    <string name="faq_answer_add_exercise">Abra a aba Exercício e toque em Adicionar exercício. Uma folha permite pesquisar no banco de dados de exercícios ou criar o seu. Escolha um e ele abre já preenchido, para você ajustá-lo e registrá-lo no dia mostrado no topo. Os exercícios podem ser de cardio, de força ou com peso corporal.</string>
     <string name="faq_how_gyms">O que são academias e como usá-las?</string>
     <string name="faq_answer_gyms">A mesma máquina pode pesar diferente em cada academia, então você pode manter exercícios separados por academia. Na aba Exercício, abra o menu de academias no topo e escolha \'Adicionar academia…\' para criar uma com nome e unidade ou local opcional. Escolha uma academia para ver seus exercícios seguidos dos compartilhados, ou escolha \'Todas as academias\' para ver os exercícios compartilhados. Você pode atribuir um exercício a uma academia, movê-lo para outra ou copiá-lo (a cópia começa sem histórico). Use \'Gerenciar academias…\' para editar ou excluir uma academia; ao excluir, você escolhe se mantém seus exercícios como compartilhados ou os remove também. As academias são incluídas nos backups.</string>
     <string name="faq_answer_view_progress">Toque no ícone de análise (gráfico de barras) no painel para visualizar seu progresso semanal e mensal, incluindo histórico de exercícios e tendências nutricionais.</string>
     <string name="faq_answer_change_date">Use o ícone de calendário no painel para selecionar uma data diferente, ou use os botões de seta para navegar dia a dia.</string>
-    <string name="faq_answer_scan_barcode">Na aba Comida, toque no ícone do scanner de código de barras. Aponte sua câmera para o código de barras do produto para encontrar automaticamente as informações nutricionais.</string>
-    <string name="faq_answer_edit_entries">Toque em qualquer entrada de refeição ou exercício em seu registro diário para visualizar detalhes. A partir daí, você pode editar ou excluir a entrada.</string>
+    <string name="faq_answer_scan_barcode">Na aba Comida, toque em Adicionar alimento e depois em Escanear código de barras. Aponte a câmera para o código de barras do produto para encontrar as informações nutricionais automaticamente. Se o acesso à câmera for negado, você pode abrir as configurações do app ou pesquisar no banco de dados.</string>
+    <string name="faq_answer_edit_entries">Toque em um alimento ou exercício do seu registro diário para ver os detalhes. A partir daí, você pode editá-lo ou excluí-lo. Excluir não pede confirmação: toque em Desfazer na mensagem na parte inferior da tela para trazê-lo de volta.</string>
     <string name="faq_answer_change_theme">Vá para Configurações e selecione seu tema preferido: Claro, Escuro ou Padrão do Sistema.</string>
     <string name="faq_answer_change_language">Vá para Configurações e selecione seu idioma preferido na opção Idioma.</string>
     <string name="faq_answer_tef_bonus" formatted="false">O Bônus TEF reflete as calorias extras que seu corpo queima ao digerir e processar alimentos, especialmente proteínas. Diferentes macronutrientes aumentam o metabolismo em quantidades variáveis: gorduras cerca de 0-5%, carboidratos 5-15%, e proteína 20-30%. Embora você não deva depender muito deste bônus para um orçamento calórico preciso, é uma ajuda útil para comer mais refeições ricas em proteínas, o que pode aumentar ligeiramente sua queima calórica diária e ajudar com a saciedade. Para uma visão científica detalhada, você pode verificar esta revisão abrangente sobre o efeito térmico dos alimentos.</string>
@@ -404,12 +391,12 @@
     <string name="terms_agreement_link">termos de uso</string>
     
     <!-- Food Info Dialog -->
-    <string name="food_classification_scores">Classificação e Pontuações</string>
-    <string name="food_open_facts_contributors">© Colaboradores do Open Food Facts</string>
+    <string name="food_classification_scores">Classificação e pontuações</string>
+    <string name="food_open_facts_contributors">© colaboradores do Open Food Facts</string>
     
     <!-- Additional Nutrition Labels -->
     <string name="calories_label">Calorias</string>
-    <string name="saturated_fat_label">Gordura Saturada</string>
+    <string name="saturated_fat_label">Gordura saturada</string>
     <string name="sugars_label">Açúcares</string>
     <string name="cholesterol_label">Colesterol</string>
     <string name="vitamin_c_label">Vitamina C</string>
@@ -423,7 +410,7 @@
     
     <!-- Other Labels -->
     <string name="brand_label">Marca: %1$s</string>
-    <string name="check_in_meal">Registrar Refeição</string>
+    <string name="check_in_meal">Registrar alimento</string>
     <string name="per_serving_size">por %1$d %2$s</string>
     <string name="food_product_image">Imagem do produto alimentício</string>
     
@@ -431,9 +418,7 @@
     <string name="search_food_by_name">Busque alimentos por nome</string>
     <string name="search_food_tip">Dica: itens que vêm em uma embalagem com código de barras têm mais chances de serem encontrados, mas você também pode tentar alguns alimentos naturais!</string>
     <string name="search_food_placeholder">Buscar alimentos…</string>
-    <string name="search_loading">Por favor aguarde enquanto coletamos os resultados</string>
-    <string name="search_error_title">Houve alguns erros técnicos durante sua busca. Por favor, tente novamente e verifique sua conexão com a internet</string>
-    <string name="search_error_message">Mensagem de erro: %1$s</string>
+    <string name="search_loading">Aguarde enquanto coletamos os resultados</string>
     <string name="search_no_results">Sentimos muito, mas não houve resultados para sua busca. Se você quiser contribuir com um banco de dados de alimentos pública, você pode ser o primeiro a adicioná-lo ao Open Food Facts.</string>
     <string name="open_food_facts">Open Food Facts</string>
     <string name="whole_foods_only">Apenas alimentos naturais</string>
@@ -443,71 +428,70 @@
     <string name="select">Selecionar</string>
     <string name="save_and_check_in">Salvar e registrar</string>
     <string name="just_save">Apenas salvar</string>
-    <string name="terms_of_use_title">Termos de uso</string>
     <string name="terms_of_use_agree">Eu concordo</string>
-    <string name="terms_of_use_scroll_to_continue">Por favor leia até o final</string>
+    <string name="terms_of_use_scroll_to_continue">Leia até o final</string>
 
     <!-- Tutorial Strings -->
     <string name="tutorial_welcome_title">Bem-vindo ao Nutcracker!</string>
-    <string name="tutorial_welcome_description">Vamos fazer um tour rápido do seu app de rastreamento de calorias. Vou mostrar as principais funcionalidades para você começar.</string>
+    <string name="tutorial_welcome_description">Veja um tour rápido pelas principais funcionalidades para você começar.</string>
     
-    <string name="tutorial_calorie_ring_title">Rastreamento Diário de Calorias</string>
+    <string name="tutorial_calorie_ring_title">Rastreamento diário de calorias</string>
     <string name="tutorial_calorie_ring_description">Este anel mostra seu progresso diário de calorias. Você pode ver quantas calorias disponíveis ainda tem, quantas consumiu e seu objetivo diário.</string>
     
-    <string name="tutorial_add_meal_title">Aba Comida</string>
-    <string name="tutorial_add_meal_description">Toque em Comida ou deslize para registrar refeições. Pesquise, escaneie um código de barras para obter automaticamente os dados nutricionais de um produto, explore a base de alimentos ou use suas receitas.</string>
+    <string name="tutorial_add_meal_title">Aba comida</string>
+    <string name="tutorial_add_meal_description">Toque em Comida ou deslize para registrar alimentos. Pesquise, escaneie um código de barras para obter automaticamente os dados nutricionais de um produto, explore a base de alimentos ou use suas receitas.</string>
     
-    <string name="tutorial_add_exercise_title">Aba Exercício</string>
+    <string name="tutorial_add_exercise_title">Aba exercício</string>
     <string name="tutorial_add_exercise_description">Toque em Exercício ou deslize para registrar treinos. Use o menu de academias no topo para manter exercícios e cargas separados por academia.</string>
     
-    <string name="tutorial_calendar_title">Alterar Data</string>
-    <string name="tutorial_calendar_description">Visualize ou edite entradas de diferentes dias. Perfeito para registrar refeições que você esqueceu de rastrear.</string>
+    <string name="tutorial_calendar_title">Alterar data</string>
+    <string name="tutorial_calendar_description">Visualize ou edite entradas de diferentes dias. Perfeito para registrar alimentos que você esqueceu de rastrear.</string>
     
-    <string name="tutorial_analytics_title">Ver Progresso</string>
+    <string name="tutorial_analytics_title">Ver progresso</string>
     <string name="tutorial_analytics_description">Veja análises detalhadas e gráficos do seu progresso nutricional e de exercícios ao longo do tempo.</string>
     
-    <string name="tutorial_settings_title">Configurações do App</string>
-    <string name="tutorial_settings_description">Personalize sua experiência, defina metas, altere temas e gerencie seus dados.</string>
+    <string name="tutorial_settings_title">Configurações do app</string>
+    <string name="tutorial_settings_description">Personalize sua experiência, altere o tema e o idioma e gerencie seus dados.</string>
     
-    <string name="tutorial_edit_goals_title">Editar Metas Diárias</string>
+    <string name="tutorial_edit_goals_title">Editar metas diárias</string>
     <string name="tutorial_edit_goals_description">Você pode (e deve) editar suas metas diárias de acordo com suas necessidades. Toque neste ícone para personalizar seus objetivos de calorias e nutrientes.</string>
     
-    <string name="tutorial_supplement_pill_title">Rastrear Suplementos</string>
+    <string name="tutorial_supplement_pill_title">Rastrear suplementos</string>
     <string name="tutorial_supplement_pill_description">Acompanhe sua ingestão diária de suplementos. Toque para marcar como tomado, ou pressione e segure para editar o nome, o ícone e o lembrete diário.</string>
 
     <string name="tutorial_check_in_history_title">Histórico de registros recentes</string>
-    <string name="tutorial_check_in_history_description">Aqui você pode ver as refeições e exercícios que registrou hoje. Role para ver todas as entradas e toque em qualquer item para editá-lo.</string>
-    <string name="tutorial_completion_title">Tudo Pronto!</string>
-    <string name="tutorial_completion_description">Pronto! Agora você sabe como usar o Nutcracker. Comece a rastrear suas refeições e exercícios para alcançar seus objetivos de saúde.</string>
+    <string name="tutorial_check_in_history_description">Aqui você pode ver os alimentos e exercícios que registrou hoje. Role para ver todas as entradas e toque em qualquer item para editá-lo.</string>
+    <string name="tutorial_completion_title">Tudo pronto!</string>
+    <string name="tutorial_completion_description">Pronto! Agora você sabe como usar o Nutcracker. Comece a rastrear seus alimentos e exercícios para alcançar seus objetivos de saúde.</string>
     
     <string name="tutorial_next">Próximo</string>
     <string name="tutorial_previous">Anterior</string>
     <string name="tutorial_skip">Pular</string>
     <string name="tutorial_done">Ok</string>
-    <string name="tutorial_replay">Repetir Tutorial</string>
+    <string name="tutorial_replay">Repetir tutorial</string>
     <string name="current_language_format">Idioma atual: %1$s</string>
     <string name="loading_more_results">Carregando mais resultados...</string>
-    <string name="my_recipes">Minhas Receitas</string>
-    <string name="create_recipe">Criar Receita</string>
-    <string name="edit_recipe">Editar Receita</string>
-    <string name="recipe_name">Nome da Receita</string>
+    <string name="my_recipes">Minhas receitas</string>
+    <string name="create_recipe">Criar receita</string>
+    <string name="edit_recipe">Editar receita</string>
+    <string name="recipe_name">Nome da receita</string>
     <string name="description_optional">Descrição (opcional)</string>
-    <string name="add_ingredient">Adicionar Ingrediente</string>
+    <string name="add_ingredient">Adicionar ingrediente</string>
     <string name="no_ingredients_added">Nenhum ingrediente adicionado</string>
-    <string name="total_nutrition">Nutrição Total</string>
-    <string name="edit_ingredient">Editar Ingrediente</string>
+    <string name="total_nutrition">Nutrição total</string>
+    <string name="edit_ingredient">Editar ingrediente</string>
     <string name="quantity">Quantidade</string>
-    <string name="create_new_recipe">Criar Nova Receita</string>
+    <string name="create_new_recipe">Criar nova receita</string>
     <string name="no_recipes_created">Nenhuma receita criada ainda</string>
-    <string name="log_recipe">Registrar Receita</string>
-    <string name="select_ingredient">Selecionar Ingrediente</string>
+    <string name="log_recipe">Registrar receita</string>
+    <string name="select_ingredient">Selecionar ingrediente</string>
     
     <!-- Recipe operation messages -->
     <string name="recipe_deleted">Receita excluída</string>
     <string name="recipe_updated">Receita atualizada</string>
     <string name="recipe_created">Receita criada</string>
-    <string name="failed_save_recipe">Falha ao salvar receita</string>
-    <string name="failed_delete_recipe">Falha ao excluir receita</string>
+    <string name="failed_save_recipe">Não foi possível salvar a receita. Tente novamente.</string>
+    <string name="failed_delete_recipe">Não foi possível excluir a receita. Tente novamente.</string>
     
     <!-- Exercise strings -->
     <string name="max_weight_display">Máx.: %1$s kg</string>
@@ -518,7 +502,7 @@
     <string name="macro_fat">Gordura</string>
     
     <!-- TEF (Thermic Effect of Food) strings -->
-    <string name="thermic_effect_tef">Efeito Térmico (TEF)</string>
+    <string name="thermic_effect_tef">Efeito térmico (TEF)</string>
     <string name="higher_macros_same_kcal">Mais macros, mesmas kcal</string>
     <string name="actual_calories">Real: %1$d kcal (%2$s)</string>
     <string name="goal_link_kcal_to_macros_desc">As calorias definem os macros. Toque para alterar.</string>
@@ -540,9 +524,8 @@
     <string name="unlink">Desvincular</string>
     <string name="none">Nenhum</string>
     <string name="unknown_error">Erro desconhecido</string>
-    <string name="error_with_reason">Erro: %1$s</string>
-    <string name="exercise_bonus_toggle">Ativar/desativar calorias de exercício</string>
-    <string name="tef_bonus_toggle">Ativar/desativar calorias TEF</string>
+    <string name="exercise_bonus_toggle">Calorias extras de exercício</string>
+    <string name="tef_bonus_toggle">Calorias extras do efeito térmico dos alimentos (TEF)</string>
     <string name="pill_content_description">Suplemento</string>
 
     <!-- Generic units and value formats -->
@@ -586,27 +569,27 @@
     <string name="unit_abbr_portion">parte</string>
 
     <!-- Dashboard feedback messages -->
-    <string name="exercise_saved_success">Exercício salvo com sucesso</string>
+    <string name="exercise_saved_success">Exercício salvo</string>
     <string name="exercise_saved_and_checked_in">Exercício salvo e registro concluído</string>
-    <string name="failed_to_save_exercise_with_reason">Erro ao salvar exercício: %1$s</string>
-    <string name="failed_to_delete_exercise_with_reason">Erro ao excluir exercício: %1$s</string>
-    <string name="failed_to_complete_action_with_reason">Não foi possível concluir a ação: %1$s</string>
-    <string name="failed_to_check_in_with_reason">Erro ao registrar: %1$s</string>
-    <string name="failed_to_load_exercise_data">Erro ao carregar os dados do exercício</string>
-    <string name="pill_added_success">Suplemento adicionado com sucesso</string>
-    <string name="pill_updated_success">Suplemento atualizado com sucesso</string>
-    <string name="pill_deleted_success">Suplemento excluído com sucesso</string>
-    <string name="failed_to_add_pill_with_reason">Erro ao adicionar suplemento: %1$s</string>
-    <string name="failed_to_update_pill_with_reason">Erro ao atualizar suplemento: %1$s</string>
-    <string name="failed_to_delete_pill_with_reason">Erro ao excluir suplemento: %1$s</string>
-    <string name="unable_to_process_food_info">Não foi possível processar as informações do alimento</string>
-    <string name="food_info_not_found_for_barcode">Nenhuma informação do alimento encontrada para este código de barras</string>
-    <string name="failed_to_fetch_food_info_with_reason">Erro ao obter as informações do alimento: %1$s</string>
-    <string name="error_fetching_food_info">Ocorreu um erro ao obter as informações do alimento</string>
-    <string name="meal_saved_success">Refeição salva com sucesso</string>
-    <string name="meal_saved_and_checked_in">Refeição salva e registro concluído com sucesso</string>
-    <string name="failed_to_update_meal_with_reason">Erro ao atualizar refeição: %1$s</string>
-    <string name="failed_to_delete_meal_with_reason">Erro ao excluir refeição: %1$s</string>
+    <string name="failed_to_save_exercise_with_reason">Não foi possível salvar o exercício. Tente novamente.</string>
+    <string name="failed_to_delete_exercise_with_reason">Não foi possível excluir o exercício. Tente novamente.</string>
+    <string name="failed_to_complete_action_with_reason">Não foi possível concluir a ação. Tente novamente.</string>
+    <string name="failed_to_check_in_with_reason">Não foi possível registrar. Tente novamente.</string>
+    <string name="failed_to_load_exercise_data">Não foi possível carregar o exercício. Tente novamente.</string>
+    <string name="pill_added_success">Suplemento adicionado</string>
+    <string name="pill_updated_success">Suplemento atualizado</string>
+    <string name="pill_deleted_success">Suplemento excluído</string>
+    <string name="failed_to_add_pill_with_reason">Não foi possível adicionar o suplemento. Tente novamente.</string>
+    <string name="failed_to_update_pill_with_reason">Não foi possível atualizar o suplemento. Tente novamente.</string>
+    <string name="failed_to_delete_pill_with_reason">Não foi possível excluir o suplemento. Tente novamente.</string>
+    <string name="unable_to_process_food_info">Não foi possível ler as informações deste alimento</string>
+    <string name="food_info_not_found_for_barcode">Nenhum alimento encontrado para este código de barras</string>
+    <string name="failed_to_fetch_food_info_with_reason">Não foi possível obter as informações do alimento. Verifique sua conexão e tente novamente.</string>
+    <string name="error_fetching_food_info">Não foi possível obter as informações do alimento. Tente novamente.</string>
+    <string name="meal_saved_success">Alimento salvo</string>
+    <string name="meal_saved_and_checked_in">Alimento salvo e registrado</string>
+    <string name="failed_to_update_meal_with_reason">Não foi possível atualizar o alimento. Tente novamente.</string>
+    <string name="failed_to_delete_meal_with_reason">Não foi possível ocultar o alimento. Tente novamente.</string>
 
     <!-- Import / export results -->
     <string name="import_total_processed_label">Total processado:</string>
@@ -615,7 +598,12 @@
     <string name="import_failed_label">Com falha:</string>
     <string name="import_success_rate_label">Taxa de sucesso:</string>
     <string name="import_duration_label">Duração:</string>
-    <string name="import_failed_with_reason">Falha na importação: %1$s</string>
+    <string name="import_failed_with_reason">Não foi possível importar o backup. Verifique o arquivo e tente novamente.</string>
+    <string name="import_row_failed">Não foi possível importar este item. Ele foi ignorado.</string>
+    <string name="discard_changes_title">Descartar alterações?</string>
+    <string name="discard_changes_message">As alterações feitas serão perdidas.</string>
+    <string name="discard_changes_confirm">Descartar</string>
+    <string name="discard_changes_keep_editing">Continuar editando</string>
     <string name="import_mode_dialog_title">Importar backup</string>
     <string name="import_mode_merge_title">Mesclar (recomendado)</string>
     <string name="import_mode_merge_desc">Adiciona os itens do backup que ainda não estão no app. Nada é apagado.</string>
@@ -623,30 +611,30 @@
     <string name="import_mode_replace_desc">Apaga todos os dados atuais e restaura o backup exatamente. Antes, uma cópia de segurança dos seus dados atuais é salva.</string>
     <string name="import_mode_merge_action">Mesclar</string>
     <string name="import_mode_replace_action">Substituir</string>
-    <string name="export_failed_with_reason">Falha na exportação: %1$s</string>
+    <string name="export_failed_with_reason">Não foi possível exportar o backup. Tente novamente.</string>
 
     <!-- Exercise details -->
-    <string name="check_in_exercise">Registrar Exercício</string>
+    <string name="check_in_exercise">Registrar exercício</string>
     <string name="exercise_image">Imagem do exercício</string>
     <string name="exercise_image_numbered">Imagem do exercício %1$d</string>
     <string name="exercise_image_for">Imagem do exercício %1$s</string>
     <string name="exercise_force">Força</string>
     <string name="exercise_level">Nível</string>
     <string name="exercise_mechanic">Mecânica</string>
-    <string name="primary_muscles">Músculos Principais</string>
-    <string name="secondary_muscles">Músculos Secundários</string>
-    <string name="default_weight">Peso Padrão</string>
-    <string name="maximum_weight">Peso Máximo</string>
-    <string name="default_minutes">Minutos Padrão</string>
+    <string name="primary_muscles">Músculos principais</string>
+    <string name="secondary_muscles">Músculos secundários</string>
+    <string name="default_weight">Peso padrão</string>
+    <string name="maximum_weight">Peso máximo</string>
+    <string name="default_minutes">Minutos padrão</string>
     <string name="notes_label">Notas:</string>
     <string name="search_exercises_placeholder">Buscar exercícios…</string>
 
     <!-- Barcode scanner -->
-    <string name="barcode_scanned_success">Código de barras escaneado com sucesso!</string>
+    <string name="barcode_scanned_success">Código de barras escaneado!</string>
     <string name="opening_camera_scanner">Abrindo o leitor da câmera…</string>
-    <string name="failed_to_install_scanner_modules_with_reason">Não foi possível instalar os módulos necessários: %1$s</string>
+    <string name="failed_to_install_scanner_modules_with_reason">Não foi possível preparar o leitor. Verifique sua conexão e tente novamente.</string>
     <string name="no_barcode_value_found">Nenhum código de barras encontrado</string>
-    <string name="scan_failed_with_reason">Falha ao escanear: %1$s</string>
+    <string name="scan_failed_with_reason">Não foi possível escanear o código de barras. Tente novamente.</string>
     <string name="scan_canceled">Leitura cancelada</string>
 
     <!-- Meal list items -->
@@ -655,7 +643,7 @@
     <string name="source_searched">Pesquisado</string>
     <string name="source_manual">Manual</string>
     <string name="nova_group_format">NOVA %1$d</string>
-    <string name="unknown_meal">Refeição desconhecida</string>
+    <string name="unknown_meal">Alimento desconhecido</string>
     <string name="exercise_weight_label">Peso</string>
     <string name="datetime_error_hour">A hora deve estar entre 0 e 23</string>
     <string name="datetime_error_minute">Os minutos devem estar entre 0 e 59</string>
@@ -690,7 +678,7 @@
     <string name="gym_copy_action">Copiar para outra academia</string>
     <string name="gym_copy_title">Copiar para…</string>
     <string name="gym_copied_format">Copiado para %1$s</string>
-    <string name="gym_copy_failed">Não foi possível copiar o exercício</string>
+    <string name="gym_copy_failed">Não foi possível copiar o exercício. Tente novamente.</string>
     <string name="gym_shared_option_hint">Aparece em todas as academias</string>
     <string name="gym_copy_subtitle">Cria uma cópia separada com os mesmos valores, sem o histórico.</string>
     <string name="muscle_groups_label">Grupos musculares</string>
@@ -726,24 +714,24 @@
     <string name="group_nova">NOVA</string>
     <string name="group_gym">Academia</string>
     <string name="group_routine">Rotina</string>
-    <string name="group_muscle">Grupo muscular</string>
-    <string name="group_exercise_type">Tipo de exercício</string>
+    <string name="group_muscle">Músculo</string>
+    <string name="group_exercise_type">Tipo</string>
     <string name="group_nova_number">NOVA %1$d</string>
     <string name="group_no_nova">Sem NOVA</string>
     <string name="group_no_routine">Sem rotina</string>
     <string name="group_no_muscle">Sem grupo muscular</string>
     <string name="reorder_handle_description">Reordenar %1$s</string>
     <string name="group_meal_type">Refeição</string>
-    <string name="group_no_meal_type">Sem refeição</string>
-    <string name="meal_categories_label">Refeições</string>
-    <string name="meal_categories_manage">Editar refeições</string>
+    <string name="group_no_meal_type">Sem tipo de refeição</string>
+    <string name="meal_categories_label">Tipos de refeição</string>
+    <string name="meal_categories_manage">Editar tipos de refeição</string>
     <string name="meal_category_breakfast">Café da manhã</string>
     <string name="meal_category_lunch">Almoço</string>
     <string name="meal_category_dinner">Jantar</string>
     <string name="meal_category_snack">Lanche</string>
-    <string name="meal_category_new_hint">Nova refeição</string>
+    <string name="meal_category_new_hint">Novo tipo de refeição</string>
     <string name="meal_category_rename">Renomear %1$s</string>
-    <string name="meal_category_delete_title">Excluir refeição?</string>
+    <string name="meal_category_delete_title">Excluir tipo de refeição?</string>
     <string name="meal_category_delete_message">%1$s será removida dos seus alimentos. Os alimentos são mantidos.</string>
     <string name="sync_dialog_title">Manter as cópias sincronizadas?</string>
     <string name="sync_dialog_message">Cópias sincronizadas compartilham todas as configurações: se você mudar o peso, as repetições, as séries, as kcal, os músculos ou as notas em uma academia, a cópia em %1$s muda também. Os registros continuam separados. Você pode parar de sincronizar a qualquer momento na tela de edição.</string>
@@ -755,7 +743,7 @@
     <string name="sync_stop_message">A partir de agora, as mudanças neste exercício não vão atualizar %1$s, nem o contrário.</string>
     <string name="sync_stop">Parar de sincronizar</string>
     <string name="routines_button">Rotinas</string>
-    <string name="quick_wheel_description">%1$s: %2$s %3$s. Deslize para cima ou para baixo para mudar</string>
+    <string name="quick_wheel_description">%1$s: %2$s %3$s. Toque para mudar</string>
     <string name="quick_check_in">Registrar %1$s</string>
     <string name="quick_remove_check_in">Remover os registros de %1$s deste dia</string>
     <string name="quick_check_ins_removed">Registro removido</string>
@@ -798,6 +786,11 @@
         <item quantity="one">%1$d exercício</item>
         <item quantity="many">%1$d exercícios</item>
         <item quantity="other">%1$d exercícios</item>
+    </plurals>
+    <plurals name="exercise_sets_count">
+        <item quantity="one">%1$d série</item>
+        <item quantity="many">%1$d séries</item>
+        <item quantity="other">%1$d séries</item>
     </plurals>
     <string name="settings_scroll_hand_title">Mão para rolar</string>
     <string name="settings_scroll_hand_explanation">Com qual polegar você rola as listas de comida e exercício? As rodas de números e as caixas de check-in ficam do outro lado, para não mudarem sem querer ao rolar.</string>
@@ -859,7 +852,22 @@
     <string name="workout_settings_cd">Configurações do treino</string>
     <string name="workout_settings_title">Configurações do treino</string>
     <string name="workout_jump_cd">Lista de exercícios</string>
-    <string name="workout_caffeine_cd">Cafeína: manter a tela ligada</string>
+    <string name="workout_more_cd">Mais opções do treino</string>
+    <string name="workout_state_on">Ativado</string>
+    <string name="workout_state_off">Desativado</string>
+    <string name="workout_summary_title">Treino concluído</string>
+    <string name="workout_summary_duration">Duração</string>
+    <string name="workout_summary_exercises">Exercícios feitos</string>
+    <string name="workout_summary_sets">Séries concluídas</string>
+    <string name="workout_summary_volume">Volume total</string>
+    <string name="workout_summary_volume_value">%1$s kg</string>
+    <string name="workout_summary_kcal">Calorias queimadas</string>
+    <string name="workout_summary_stats_header">Este treino</string>
+    <string name="workout_summary_pb_header">Recordes pessoais</string>
+    <string name="workout_summary_pb_max_weight">%1$s: novo peso máximo, %2$s kg</string>
+    <string name="workout_summary_pb_volume">%1$s: novo melhor volume, %2$s kg</string>
+    <string name="workout_summary_no_pb">Nenhum recorde pessoal desta vez.</string>
+    <string name="workout_summary_missing">O resumo deste treino não está disponível.</string>
     <string name="workout_setting_rest">Tempo de descanso</string>
     <string name="workout_setting_tempo">Ritmo da repetição</string>
     <string name="workout_tempo_up">Subida</string>
@@ -903,7 +911,7 @@
     <string name="faq_routines_q">O que são rotinas?</string>
     <string name="faq_routines_a">Uma rotina é um treino como “Dia de perna” em uma academia, com os exercícios na sua ordem. Crie com o botão Rotinas na aba Exercício, ou adicione um exercício a rotinas pelo formulário de edição dele. Agrupe a lista por rotina para seguir o treino. Marcar um exercício dentro de uma rotina conta só para essa rotina.</string>
     <string name="faq_workout_q">Como funciona o modo treino?</string>
-    <string name="faq_workout_a">Toque no botão Play da aba Exercício e escolha uma rotina. A academia vem pré-selecionada e você pode trocá-la. Cada rotina mostra há quanto tempo você a fez com um anel colorido, e no topo aparece seu último treino em qualquer academia. A tela do treino tem um cronômetro da sessão e a série atual com repetições e peso grandes, preenchidos com sua última sessão. Toque em Feito para registrar a série e iniciar o descanso. Você pode mudar o tempo de descanso a qualquer momento. Quando o descanso termina, a próxima série começa sozinha se o Início automático estiver ligado; senão, um cronômetro de Descanso extra corre até você tocar em Iniciar. A barra lateral marca o ritmo de cada repetição com seu tempo de subida e descida, e o botão do café mantém a tela ligada. Uma notificação mostra o cronômetro na tela de bloqueio, com botões, e funciona junto com apps de música. Se você sair da tela, o treino continua rodando e o botão Play vira “Retomar treino”.</string>
+    <string name="faq_workout_a">Toque no botão Play da aba Exercício e escolha uma rotina. A academia vem pré-selecionada e você pode trocá-la. Cada rotina mostra há quanto tempo você a fez com um anel colorido, e no topo aparece seu último treino em qualquer academia. A tela do treino tem um cronômetro da sessão e a série atual com repetições e peso grandes, preenchidos com sua última sessão. Toque em Feito para registrar a série e iniciar o descanso. Você pode mudar o tempo de descanso a qualquer momento. Quando o descanso termina, a próxima série começa sozinha se o Início automático estiver ligado; senão, um cronômetro de Descanso extra corre até você tocar em Iniciar. A barra lateral marca o ritmo de cada repetição com seu tempo de subida e descida, e «Manter tela ligada» no menu ⋮ mantém a tela ligada. Ao terminar, um resumo mostra a duração, as séries, o volume, as calorias queimadas e os novos recordes pessoais. Uma notificação mostra o cronômetro na tela de bloqueio, com botões, e funciona junto com apps de música. Se você sair da tela, o treino continua rodando e o botão Play vira “Retomar treino”.</string>
     <string name="faq_synced_copies_q">O que são cópias sincronizadas?</string>
     <string name="faq_synced_copies_a">Ao copiar um exercício para outra academia, você pode manter as cópias sincronizadas: mudar os valores padrão, os músculos ou as notas de uma atualiza a outra. Cada uma mantém seu próprio histórico. Para parar de sincronizar, toque em “Sincronizado com…” no formulário de edição do exercício.</string>
     <string name="faq_exercise_swipe_q">Como edito ou excluo um exercício da lista?</string>
@@ -913,5 +921,83 @@
     <string name="faq_sort_group_q">Como ordeno e agrupo as listas?</string>
     <string name="faq_sort_group_a">Acima das listas de Comida e Exercício, escolha como ordenar (sua ordem, nome, data de inclusão ou último registro) e como agrupar. Toque na seta da caixa Ordenar para inverter o sentido. Na sua ordem personalizada, deslize um item e segure a alça para movê-lo.</string>
     <string name="faq_scroll_hand_q">Por que as caixas de números ficam à esquerda?</string>
-    <string name="faq_scroll_hand_a">Para que o polegar com que você rola a tela não as altere sem querer. Se você rola com a mão esquerda, vá em Configurações, Mão para rolar, e escolha Mão esquerda para movê-las para a direita.</string>
+    <string name="faq_scroll_hand_a">Para que o polegar com que você rola a tela não as altere sem querer. Se você rola com a mão esquerda, vá em Configurações, Mão para rolar, e escolha Mão esquerda para movê-las para a direita. O tutorial também pergunta isso uma vez.</string>
+    <string name="move_up">Mover para cima</string>
+    <string name="move_down">Mover para baixo</string>
+    <string name="increase">Aumentar</string>
+    <string name="decrease">Diminuir</string>
+    <string name="value_picker_open_action">Abrir a roda de números</string>
+    <string name="faq_state_expanded">Expandido</string>
+    <string name="faq_state_collapsed">Recolhido</string>
+    <string name="thumbwheel_description">Multiplicador da porção</string>
+    <string name="reorder_options">Opções de ordem</string>
+
+    <!-- Home: calorie ring and nutrient bars (S-039) -->
+    <string name="over_by_label">Excedeu em</string>
+    <string name="over_by_format">Excedeu em %1$s</string>
+    <string name="ring_cd_remaining">%1$s de %2$s kcal, restam %3$s</string>
+    <string name="ring_cd_over">%1$s de %2$s kcal, excedeu em %3$s</string>
+    <string name="nutrient_cd_format">%1$s: %2$s de %3$s %4$s</string>
+    <string name="nutrient_cd_over_format">%1$s: %2$s de %3$s %4$s, excedeu em %5$s</string>
+
+    <!-- History empty states and cap (S-050, S-077) -->
+    <string name="history_empty_title_today">Nada registrado hoje</string>
+    <string name="history_empty_title_day">Nada registrado neste dia</string>
+    <string name="history_empty_all">Os alimentos e exercícios que você registrar aparecerão aqui.</string>
+    <string name="history_empty_meals">Os alimentos que você registrar aparecerão aqui.</string>
+    <string name="history_empty_exercises">Os exercícios que você registrar aparecerão aqui.</string>
+    <string name="history_show_all">Mostrar todos (%1$d)</string>
+    <string name="toggle_state_on">Ativado</string>
+    <string name="toggle_state_off">Desativado</string>
+    <string name="supplement_marked_taken">%1$s marcado como tomado</string>
+    <string name="supplement_marked_not_taken">%1$s marcado como não tomado</string>
+    <string name="supplement_edit_named">Editar %1$s</string>
+    <string name="macro_lock_named">Bloquear %1$s</string>
+    <string name="search_error_friendly">Não foi possível pesquisar agora. Verifique sua conexão e tente novamente.</string>
+    <string name="recipe_view_details">Ver detalhes</string>
+    <string name="recipes_empty_title">Ainda não há receitas</string>
+    <string name="recipes_empty_message">Combine alimentos que você já salvou em uma receita e registre com um toque.</string>
+    <string name="recipe_not_found">Esta receita não existe mais.</string>
+    <string name="add_food">Adicionar alimento</string>
+    <string name="add_food_type_it_in">Digitar</string>
+    <string name="add_food_from_recipe">De uma receita</string>
+    <string name="manage_recipes">Gerenciar receitas</string>
+    <string name="food_list_empty_title">Nenhum alimento ainda</string>
+    <string name="food_list_empty_message">Escaneie um código de barras, busque na base de dados ou digite um alimento, e ele aparecerá aqui.</string>
+    <string name="check_in_deleted">Registro excluído</string>
+    <string name="add_exercise_action">Adicionar exercício</string>
+    <string name="create_new_exercise">Criar novo exercício</string>
+    <string name="exercise_list_empty_title">Nenhum exercício ainda</string>
+    <string name="exercise_list_empty_message">Busque na base de dados de exercícios ou crie o seu, e ele aparecerá aqui.</string>
+    <string name="set_removed">Série %1$d removida</string>
+    <string name="edit_check_in_title">Editar registro</string>
+    <string name="meal_form_hint_name_and_calories">Informe um nome e as calorias para continuar</string>
+    <string name="meal_form_hint_name">Informe um nome para continuar</string>
+    <string name="meal_form_hint_calories">Informe as calorias para continuar</string>
+    <string name="meal_form_hint_quantity">Informe o tamanho da porção para continuar</string>
+    <string name="meal_form_hint_fix_errors">Corrija os campos destacados para continuar</string>
+    <string name="camera_permission_denied_message">Escanear precisa de acesso à câmera. Você pode permitir nas configurações do app ou buscar o alimento na base de dados.</string>
+    <string name="open_app_settings">Abrir configurações</string>
+    <string name="search_instead">Buscar em vez disso</string>
+    <string name="exporting_database">Exportando o banco de dados</string>
+    <string name="export_progress_message">Salvando seus dados em um arquivo de backup. Isso pode levar um momento.</string>
+    <string name="export_completed">Exportação concluída</string>
+    <string name="export_failed">Falha na exportação</string>
+    <string name="export_saved_as">Salvo como %1$s</string>
+    <string name="export_contents">O que há no backup</string>
+    <string name="export_count_check_ins">Registros de comida</string>
+    <string name="export_count_exercise_logs">Registros de exercício</string>
+    <string name="export_count_recipes">Receitas</string>
+    <string name="export_count_supplements">Suplementos</string>
+    <string name="export_share">Compartilhar</string>
+    <string name="export_done">Concluir</string>
+    <string name="tutorial_pane_title">Tour do app</string>
+    <string name="tutorial_step_counter">%1$d de %2$d</string>
+    <string name="tutorial_scroll_hand_title">Mão para rolar</string>
+    <string name="tutorial_scroll_hand_description">Com qual polegar você rola as listas de comida e exercício? As rodas de números e as caixas de registro ficam do outro lado. Você pode mudar isso depois em Configurações.</string>
+    <string name="failed_to_delete_check_in">Não foi possível excluir o registro. Tente novamente.</string>
+    <string name="pair_dot_format">%1$s · %2$s</string>
+    <string name="value_unit_format">%1$s %2$s</string>
+    <string name="label_value_format">%1$s: %2$s</string>
+    <string name="set_weight_reps_format">%1$s %2$s × %3$d</string>
 </resources>

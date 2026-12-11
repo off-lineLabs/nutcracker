@@ -23,14 +23,34 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Thumbwheel sensitivity: pixels of horizontal drag per 0.1x change. Higher = less sensitive. */
-private const val THUMBWHEEL_PIXELS_PER_STEP = 45f
+/** Thumbwheel sensitivity: dp of horizontal drag per 0.1x change (same feel on every screen density). Higher = less sensitive. */
+private const val THUMBWHEEL_DP_PER_STEP = 16f
+
+/** Smallest multiplier, the step between values, and the top of the range announced to assistive tech. */
+private const val THUMBWHEEL_MIN = 0.1
+private const val THUMBWHEEL_STEP = 0.1
+private const val THUMBWHEEL_A11Y_MAX = 10.0
+
+/** [target] snapped to the wheel's 0.1 steps and kept at or above the minimum. */
+internal fun snapThumbwheelValue(target: Double): Double =
+    maxOf(THUMBWHEEL_MIN, (target * 10).roundToInt() / 10.0)
 
 /**
  * Horizontal tick wheel for the serving multiplier (0.1x steps, minimum 0.1x). Drag mechanics are
@@ -52,7 +72,10 @@ internal fun HorizontalThumbwheel(
     var currentDragValue by remember { mutableStateOf(value) }
     var isDragging by remember { mutableStateOf(false) }
 
-    val pixelsPerStep = THUMBWHEEL_PIXELS_PER_STEP
+    val pixelsPerStep = with(LocalDensity.current) { THUMBWHEEL_DP_PER_STEP.dp.toPx() }
+    val description = stringResource(R.string.thumbwheel_description)
+    val stateText = stringResource(R.string.serving_multiplier_format, value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
 
     // Update currentDragValue when external value changes (e.g., from manual input)
     // BUT only when we're not actively dragging
@@ -73,7 +96,23 @@ internal fun HorizontalThumbwheel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
-                .pointerInput(Unit) {
+                // Slider semantics for assistive tech, which can't drag (S-047)
+                .semantics {
+                    contentDescription = description
+                    stateDescription = stateText
+                    val top = maxOf(THUMBWHEEL_A11Y_MAX, value)
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = value.toFloat(),
+                        range = THUMBWHEEL_MIN.toFloat()..top.toFloat(),
+                        steps = ((top - THUMBWHEEL_MIN) / THUMBWHEEL_STEP).roundToInt() - 1
+                    )
+                    setProgress { target ->
+                        val snapped = snapThumbwheelValue(target.toDouble())
+                        if (snapped != value) currentOnValueChange(snapped)
+                        true
+                    }
+                }
+                .pointerInput(pixelsPerStep) {
                     detectHorizontalDragGestures(
                         onDragStart = {
                             // Mark that we're dragging - prevents external value from overwriting
@@ -139,7 +178,7 @@ internal fun HorizontalThumbwheel(
                 // Create paint for text labels
                 val textPaint = Paint().apply {
                     color = thumbwheelColor.copy(alpha = 0.7f).toArgb()
-                    textSize = 10.dp.toPx()
+                    textSize = 12.sp.toPx()
                     textAlign = Paint.Align.CENTER
                     isAntiAlias = true
                 }

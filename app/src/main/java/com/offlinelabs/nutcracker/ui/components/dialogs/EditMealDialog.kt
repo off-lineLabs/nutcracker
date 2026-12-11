@@ -45,6 +45,7 @@ fun EditMealDialog(
     FormDialog(
         title = stringResource(R.string.edit_meal),
         onDismissRequest = onDismiss,
+        isDirty = state.isChanged || categoryIds.toList() != initialCategoryIds,
         actions = {
             FormDialogActions(
                 confirmText = stringResource(R.string.save),

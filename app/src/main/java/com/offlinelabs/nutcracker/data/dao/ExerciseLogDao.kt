@@ -11,6 +11,7 @@ import androidx.room.Update
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.UncheckedSet
 import com.offlinelabs.nutcracker.data.model.summarizeStrengthSets
 import com.offlinelabs.nutcracker.data.model.uniformSets
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +60,17 @@ interface ExerciseLogDao {
         ) ORDER BY s.setIndex
     """)
     suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String): List<ExerciseSet>
+
+    /**
+     * Every set of [exerciseIds] outside the logs [excludeLogIds], with its log's date: the history a
+     * workout summary compares a session against (personal bests). Read-only.
+     */
+    @Query("""
+        SELECT l.exerciseId AS exerciseId, l.logDate AS logDate, s.weight AS weight, s.reps AS reps
+        FROM exercise_sets s INNER JOIN exercise_logs l ON s.logId = l.id
+        WHERE l.exerciseId IN (:exerciseIds) AND l.id NOT IN (:excludeLogIds)
+    """)
+    suspend fun getHistorySets(exerciseIds: List<Long>, excludeLogIds: List<Long>): List<ExerciseHistorySet>
 
     @Query("SELECT * FROM exercise_sets ORDER BY id ASC")
     suspend fun getAllSetsSync(): List<ExerciseSet>
@@ -123,6 +135,21 @@ interface ExerciseLogDao {
     suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double) {
         deleteSet(logId, setIndex)
         if (getSetsForLog(logId).isEmpty()) deleteLogById(logId) else refreshSummary(logId, kcalPerSet)
+    }
+
+    /** Like [uncheckSet], but returns what was removed (the set and its log as they were) for undo; null if there was none. */
+    @Transaction
+    suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet? {
+        val log = getLogById(logId) ?: return null
+        val set = getSetsForLog(logId).firstOrNull { it.setIndex == setIndex } ?: return null
+        uncheckSet(logId, setIndex, kcalPerSet)
+        return UncheckedSet(log, set)
+    }
+
+    /** Puts back a set removed by [uncheckSetForUndo]: into its check-in, or into the check-in again if it went with it. */
+    @Transaction
+    suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double) {
+        checkInSets(unchecked.log.id, unchecked.log, listOf(unchecked.set), kcalPerSet)
     }
 
     /** Recomputes log [logId]'s summary (count, heaviest weight, last reps, kcal) from its sets. */
@@ -302,6 +329,14 @@ interface ExerciseLogDao {
 }
 
 /** One row of [ExerciseLogDao.getDailyExerciseCaloriesInRange]. */
+/** One past set of an exercise with the date of its log (see [ExerciseLogDao.getHistorySets]). */
+data class ExerciseHistorySet(
+    val exerciseId: Long,
+    val logDate: String,
+    val weight: Double,
+    val reps: Int
+)
+
 data class DailyExerciseCaloriesRow(
     val logDate: String,
     val caloriesBurned: Double

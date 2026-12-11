@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.components.supplements
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -42,9 +45,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,11 +55,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTimePickerDialog
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.ui.components.form.ConfirmDeleteDialog
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
@@ -115,6 +117,9 @@ fun SupplementDialog(
     FormDialog(
         title = title,
         onDismissRequest = onDismiss,
+        isDirty = SupplementLogic.isChanged(
+            initial?.name.orEmpty(), initial?.iconKey, initial?.reminderMinutes, name, iconKey, reminder
+        ),
         actions = {
             FormDialogActions(
                 confirmText = stringResource(R.string.save),
@@ -235,8 +240,20 @@ private fun ReminderRow(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val onToggle = { on: Boolean ->
+        onEnabledChange(on)
+        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = FormDefaults.FieldMinHeight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = FormDefaults.FieldMinHeight)
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -248,15 +265,7 @@ private fun ReminderRow(
         )
         Switch(
             checked = enabled,
-            onCheckedChange = { on ->
-                onEnabledChange(on)
-                if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            },
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = colors.accent,
                 checkedThumbColor = colors.onAccent
@@ -304,56 +313,17 @@ private fun ReminderRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderTimePickerDialog(
     initialMinutes: Int,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
-    val colors = FormDefaults.colors()
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val state = rememberTimePickerState(
+    AppTimePickerDialog(
+        title = stringResource(R.string.supplement_reminder_time),
         initialHour = SupplementLogic.hourOf(initialMinutes),
         initialMinute = SupplementLogic.minuteOf(initialMinutes),
-        is24Hour = is24Hour
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.container,
-        title = { Text(stringResource(R.string.supplement_reminder_time), color = colors.content) },
-        text = {
-            // Scrolls in landscape, where the dial doesn't fit
-            Box(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
-            ) {
-                TimePicker(
-                    state = state,
-                    colors = TimePickerDefaults.colors(
-                        clockDialSelectedContentColor = colors.onAccent,
-                        clockDialUnselectedContentColor = colors.content,
-                        selectorColor = colors.accent,
-                        timeSelectorSelectedContainerColor = colors.accent,
-                        timeSelectorSelectedContentColor = colors.onAccent,
-                        timeSelectorUnselectedContentColor = colors.content,
-                        periodSelectorSelectedContainerColor = colors.accent,
-                        periodSelectorSelectedContentColor = colors.onAccent,
-                        periodSelectorUnselectedContentColor = colors.content,
-                        periodSelectorBorderColor = colors.fieldBorder
-                    )
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(SupplementLogic.toMinutes(state.hour, state.minute)) }) {
-                Text(stringResource(R.string.ok), color = colors.accent)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), color = colors.accent)
-            }
-        }
+        onDismiss = onDismiss,
+        onConfirm = { hour, minute -> onConfirm(SupplementLogic.toMinutes(hour, minute)) }
     )
 }

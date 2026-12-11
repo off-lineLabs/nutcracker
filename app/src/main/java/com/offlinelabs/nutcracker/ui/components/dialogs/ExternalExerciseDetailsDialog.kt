@@ -1,5 +1,8 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,7 +52,7 @@ fun ExternalExerciseDetailsDialog(
         }
     }
     
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onBack,
         title = {
             Row(
@@ -61,7 +64,6 @@ fun ExternalExerciseDetailsDialog(
                 }
                 Text(
                     text = exercise.name,
-                    style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -98,30 +100,14 @@ fun ExternalExerciseDetailsDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                    )
-                }
-                Button(
-                    onClick = onImport,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.select))
-                }
-            }
+            AppDialogConfirmButton(
+                text = stringResource(R.string.select),
+                onClick = onImport,
+                leadingIcon = Icons.Filled.Check
+            )
+        },
+        dismissButton = {
+            AppDialogDismissButton(onClick = onBack)
         }
     )
 }

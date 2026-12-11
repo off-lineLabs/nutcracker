@@ -1,6 +1,9 @@
 package com.offlinelabs.nutcracker.ui.components.tutorial
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,9 +35,31 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.offlinelabs.nutcracker.R
-import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
-import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
-import com.offlinelabs.nutcracker.ui.theme.getDiscreteTextColor
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+
+/** The spotlight slides for 500 ms; the card waits for it (and for a target still registering) before showing. */
+private const val SPOTLIGHT_SETTLE_MILLIS = 450L
+
+/** True when animations are turned off in system settings (animator duration scale 0). */
+@Composable
+private fun rememberTutorialReducedMotion(): Boolean {
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return remember(resolver) {
+        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
 
 @Composable
 fun SpotlightOverlay(
@@ -42,12 +67,26 @@ fun SpotlightOverlay(
     onNext: () -> Unit,
     onSkip: () -> Unit,
     onPrevious: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Zero-based index and total, for the "2 of 7" counter and Back handling; the counter is hidden if [stepCount] <= 0. */
+    stepIndex: Int = 0,
+    stepCount: Int = 0,
+    /** True while the screen moves to the next step's target: the card hides right away. */
+    moving: Boolean = false
 ) {
     if (step == null) return
+
+    // System Back steps back; on the first step it closes the tutorial like Skip (never leaves the app)
+    BackHandler {
+        when (tutorialBackAction(stepIndex)) {
+            TutorialBack.PREVIOUS_STEP -> onPrevious()
+            TutorialBack.CLOSE -> onSkip()
+        }
+    }
     
     val density = LocalDensity.current
-    val isDarkTheme = true // Will be passed from parent
+    val tutorialPaneTitle = stringResource(R.string.tutorial_pane_title)
+    val scrim = MaterialTheme.colorScheme.scrim
     
     // Animate spotlight position
     val animatedOffset by animateOffsetAsState(
@@ -74,6 +113,11 @@ fun SpotlightOverlay(
         modifier = modifier
             .fillMaxSize()
             .zIndex(1000f) // Ensure it's above all content
+            // A modal pane for TalkBack: the screen behind is hidden from accessibility while it shows
+            .semantics {
+                paneTitle = tutorialPaneTitle
+                isTraversalGroup = true
+            }
     ) {
         // Full-screen pointer blocking layer (blocks ALL interactions except tooltip)
         Box(
@@ -97,7 +141,7 @@ fun SpotlightOverlay(
             ) {
                 val widthPx = with(density) { animatedWidth.toPx() }
                 val heightPx = with(density) { animatedHeight.toPx() }
-                val overlayColor = Color.Black.copy(alpha = 0.7f)
+                val overlayColor = scrim.copy(alpha = 0.7f)
                 
                 // Draw the full overlay first
                 drawRect(
@@ -129,7 +173,7 @@ fun SpotlightOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.7f))
+                    .background(scrim.copy(alpha = 0.7f))
             )
         }
         
@@ -139,20 +183,41 @@ fun SpotlightOverlay(
                 .fillMaxSize()
                 .zIndex(1f) // Higher than the blocking layer
         ) {
+            // The card is placed from the step's final target and shown once the spotlight has arrived,
+            // so it never jumps or flips sides while the cutout slides (or while a tab target settles)
+            val finalOffset = step.targetOffset
+            val finalSize = step.targetSize
+            val cardKey = Triple(stepIndex, finalOffset, finalSize)
+            var settledKey by remember { mutableStateOf<Triple<Int, Offset?, androidx.compose.ui.geometry.Size?>?>(null) }
+            val reducedMotion = rememberTutorialReducedMotion()
+            LaunchedEffect(cardKey) {
+                val wait = if (reducedMotion) 0L else if (finalOffset != null) SPOTLIGHT_SETTLE_MILLIS else 120L
+                if (wait > 0L) delay(wait)
+                settledKey = cardKey
+            }
+            val cardSettled = settledKey == cardKey && !moving
+            val cardAlpha by animateFloatAsState(
+                targetValue = if (cardSettled) 1f else 0f,
+                animationSpec = if (cardSettled && !reducedMotion) tween(200) else snap(),
+                label = "tutorial_card_alpha"
+            )
             TooltipContent(
                 step = step,
                 onNext = onNext,
                 onSkip = onSkip,
                 onPrevious = onPrevious,
-                targetOffset = animatedOffset,
-                targetWidth = animatedWidth,
-                targetHeight = animatedHeight,
-                isDarkTheme = isDarkTheme,
+                targetOffset = finalOffset ?: Offset.Zero,
+                targetHeightPx = finalSize?.height ?: 0f,
+                cardVisible = cardSettled,
+                cardAlpha = cardAlpha,
+                stepIndex = stepIndex,
+                stepCount = stepCount,
                 modifier = Modifier.fillMaxSize()
             )
         }
     }
 }
+
 
 @Composable
 private fun TooltipContent(
@@ -161,132 +226,178 @@ private fun TooltipContent(
     onSkip: () -> Unit,
     onPrevious: () -> Unit,
     targetOffset: Offset,
-    targetWidth: Dp,
-    targetHeight: Dp,
-    isDarkTheme: Boolean,
+    targetHeightPx: Float,
+    cardVisible: Boolean,
+    cardAlpha: Float,
+    stepIndex: Int,
+    stepCount: Int,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    
-    // Get actual screen dimensions in pixels
-    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * density.density
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * density.density
-    
-    // Calculate tooltip position (center for first step, above/below target for others)
-    val tooltipOffset = if (step.targetOffset != null) {
-        calculateTooltipPosition(
-            targetOffset = targetOffset,
-            targetWidth = targetWidth,
-            targetHeight = targetHeight,
-            screenSize = androidx.compose.ui.unit.IntSize(screenWidth.toInt(), screenHeight.toInt()),
-            density = density
+    val insets = WindowInsets.safeDrawing
+    val insetTop = insets.getTop(density).toFloat()
+    val insetBottom = insets.getBottom(density).toFloat()
+    val hasTarget = step.targetOffset != null
+    val marginPx = with(density) { 16.dp.toPx() }
+    val spacingPx = with(density) { 24.dp.toPx() }
+    val minUsablePx = with(density) { 160.dp.toPx() }
+    val maxWidthPx = with(density) { 360.dp.toPx() }
+    val minWidthPx = with(density) { 280.dp.toPx() }
+
+    // The card is measured, not guessed: it takes the larger free side of the spotlight, scrolls
+    // its content when that is not enough (large fonts, long translations) and sits above or below.
+    Layout(
+        modifier = modifier,
+        content = {
+            // Not composed while hidden: no stray clicks, and TalkBack meets the card when it appears
+            if (cardVisible || cardAlpha > 0f) {
+                Box(modifier = Modifier.graphicsLayer { alpha = cardAlpha }) {
+                    TooltipCard(
+                        step = step,
+                        onNext = onNext,
+                        onSkip = onSkip,
+                        onPrevious = onPrevious,
+                        stepIndex = stepIndex,
+                        stepCount = stepCount
+                    )
+                    if (!cardVisible) {
+                        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
+                    }
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(constraints.maxWidth, constraints.maxHeight) {}
+        val screenW = constraints.maxWidth.toFloat()
+        val screenH = constraints.maxHeight.toFloat()
+        val bandTop = insetTop + marginPx
+        val bandBottom = screenH - insetBottom - marginPx
+        val tTop = if (hasTarget) targetOffset.y - targetHeightPx / 2f else null
+        val tBottom = if (hasTarget) targetOffset.y + targetHeightPx / 2f else null
+
+        val maxW = minOf(maxWidthPx, screenW - 2 * marginPx).coerceAtLeast(0f)
+        val minW = minOf(minWidthPx, maxW)
+        val maxH = TooltipPlacement.maxHeight(tTop, tBottom, bandTop, bandBottom, spacingPx, minUsablePx)
+        val placeable = measurables.first().measure(
+            Constraints(minWidth = minW.toInt(), maxWidth = maxW.toInt(), maxHeight = maxH.toInt().coerceAtLeast(0))
         )
-    } else {
-        // Center the tooltip for steps without target (like welcome step)
-        val tooltipWidthPx = with(density) { 320.dp.toPx() }
-        Offset(
-            x = (screenWidth - tooltipWidthPx) / 2f, // Center horizontally
-            y = screenHeight / 3f // Position in upper third
+        val top = TooltipPlacement.top(placeable.height.toFloat(), tTop, tBottom, bandTop, bandBottom, spacingPx)
+        val left = TooltipPlacement.left(
+            placeable.width.toFloat(), if (hasTarget) targetOffset.x else null, marginPx, screenW - marginPx
         )
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place(left.toInt(), top.toInt())
+        }
     }
-    
-    Box(
-        modifier = modifier
+}
+
+@Composable
+private fun TooltipCard(
+    step: TutorialStep,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+    onPrevious: () -> Unit,
+    stepIndex: Int,
+    stepCount: Int
+) {
+    val colors = MaterialTheme.colorScheme
+    val isLast = stepCount > 0 && stepIndex == stepCount - 1
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = colors.surface, contentColor = colors.onSurface),
+        // A shadow alone vanishes on the dark scrim: the outline keeps the card apart from the
+        // (dimmed) cards behind it in both themes
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
     ) {
-        // Tooltip card
-        Card(
-            modifier = Modifier
-                .offset(
-                    x = with(density) { tooltipOffset.x.toDp() },
-                    y = with(density) { tooltipOffset.y.toDp() }
-                )
-                .padding(16.dp)
-                .widthIn(min = 280.dp, max = 320.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = appBackgroundColor()
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            // Title, description and extra content scroll together; the buttons stay in view
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Title
+                if (stepCount > 0) {
+                    Text(
+                        text = stringResource(R.string.tutorial_step_counter, stepIndex + 1, stepCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
                 Text(
                     text = step.title,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = getContrastingTextColor(appBackgroundColor()),
+                    color = colors.onSurface,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                 )
-                
                 Spacer(modifier = Modifier.height(8.dp))
-                
-                // Description
                 Text(
                     text = step.description,
-                    fontSize = 14.sp,
-                    color = getContrastingTextColor(appBackgroundColor()).copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    lineHeight = 20.sp,
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                Spacer(modifier = Modifier.height(20.dp))
-                
-                // Action buttons
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Previous button (only show if not first step)
-                    if (!step.id.contains("overview")) {
-                        OutlinedButton(
-                            onClick = onPrevious,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.tutorial_previous),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                    
-                    // Skip button
-                    TextButton(
-                        onClick = onSkip,
+                step.content?.let {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    it()
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (stepIndex > 0) {
+                    OutlinedButton(
+                        onClick = onPrevious,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.tutorial_skip),
-                            fontSize = 14.sp,
-                            color = getDiscreteTextColor(appBackgroundColor())
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.tutorial_previous),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    
-                    // Next/Done button
-                    Button(
-                        onClick = onNext,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        if (step.id.contains("completion")) {
-                            Text(stringResource(R.string.tutorial_done))
-                        } else {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = stringResource(R.string.tutorial_next),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
+                }
+                TextButton(
+                    onClick = onSkip,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface)
+                ) {
+                    Text(
+                        text = stringResource(R.string.tutorial_skip),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Button(
+                    onClick = onNext,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    if (isLast || step.id.contains("completion")) {
+                        Text(stringResource(R.string.tutorial_done), textAlign = TextAlign.Center)
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.tutorial_next),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
             }
@@ -294,75 +405,35 @@ private fun TooltipContent(
     }
 }
 
-private fun calculateTooltipPosition(
-    targetOffset: Offset,
-    targetWidth: Dp,
-    targetHeight: Dp,
-    screenSize: androidx.compose.ui.unit.IntSize,
-    density: androidx.compose.ui.unit.Density
-): Offset {
-    val targetHeightPx = with(density) { targetHeight.toPx() }
-    val screenWidth = screenSize.width.toFloat()
-    val screenHeight = screenSize.height.toFloat()
-    
-    // Safety check for invalid screen dimensions
-    if (screenWidth <= 0 || screenHeight <= 0) {
-        return Offset(0f, 0f)
-    }
-    
-    // Convert dp to pixels for consistent spacing
-    val marginDp = 16.dp
-    val tooltipSpacingDp = 40.dp // Increased spacing between highlight and tooltip
-    val tooltipWidthDp = 320.dp
-    val tooltipHeightDp = 280.dp // More realistic tooltip height estimate (accounts for longer text)
-    
-    val marginPx = with(density) { marginDp.toPx() }
-    val tooltipSpacingPx = with(density) { tooltipSpacingDp.toPx() }
-    val tooltipWidthPx = with(density) { tooltipWidthDp.toPx() }
-    val tooltipHeightPx = with(density) { tooltipHeightDp.toPx() }
-    
-    // Safety check for invalid tooltip dimensions
-    if (tooltipWidthPx <= 0 || tooltipHeightPx <= 0) {
-        return Offset(screenWidth / 2f, screenHeight / 2f)
-    }
-    
-    // Try to position above the target first (using height instead of radius)
-    val tooltipYAbove = targetOffset.y - targetHeightPx / 2 - tooltipSpacingPx - tooltipHeightPx
-    val tooltipYBelow = targetOffset.y + targetHeightPx / 2 + tooltipSpacingPx
-    
-    // Center horizontally on target
-    val tooltipX = targetOffset.x - (tooltipWidthPx / 2f)
-    
-    // Determine if we should position above or below
-    val shouldPositionAbove = tooltipYAbove >= marginPx
-    val shouldPositionBelow = tooltipYBelow + tooltipHeightPx <= screenHeight - marginPx
-    
-    val finalY = when {
-        shouldPositionAbove -> tooltipYAbove
-        shouldPositionBelow -> tooltipYBelow
-        else -> {
-            // If neither works, position in the middle of the screen
-            (screenHeight - tooltipHeightPx) / 2f
+/** Two radio choices for the scrolling hand, saved to [settingsManager] as soon as one is tapped. */
+@Composable
+fun ScrollHandChoice(settingsManager: com.offlinelabs.nutcracker.data.SettingsManager) {
+    val current = settingsManager.scrollHand
+    Column(modifier = Modifier.selectableGroup()) {
+        listOf(
+            com.offlinelabs.nutcracker.data.ScrollHand.RIGHT to R.string.settings_scroll_hand_right,
+            com.offlinelabs.nutcracker.data.ScrollHand.LEFT to R.string.settings_scroll_hand_left
+        ).forEach { (hand, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = current == hand,
+                        role = Role.RadioButton,
+                        onClick = { settingsManager.updateScrollHand(hand) }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = current == hand, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
-    
-    // Ensure tooltip stays within screen bounds
-    val maxX = screenWidth - tooltipWidthPx - marginPx
-    val maxY = screenHeight - tooltipHeightPx - marginPx
-    
-    val clampedX = if (maxX > marginPx) {
-        tooltipX.coerceIn(marginPx, maxX)
-    } else {
-        // If tooltip is wider than screen, center it
-        (screenWidth - tooltipWidthPx) / 2f
-    }
-    
-    val clampedY = if (maxY > marginPx) {
-        finalY.coerceIn(marginPx, maxY)
-    } else {
-        // If tooltip is taller than screen, center it vertically
-        (screenHeight - tooltipHeightPx) / 2f
-    }
-    
-    return Offset(clampedX, clampedY)
 }

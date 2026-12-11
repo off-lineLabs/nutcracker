@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.tutorial
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
@@ -18,7 +19,9 @@ data class TutorialStep(
     val targetOffset: Offset? = null,
     val targetSize: Size? = null, // Changed from radius to size for proper rectangular highlights
     val showDialog: (() -> Unit)? = null,
-    val hideDialog: (() -> Unit)? = null
+    val hideDialog: (() -> Unit)? = null,
+    /** Extra interactive content shown under the description (e.g. a choice to make on this step). */
+    val content: (@Composable () -> Unit)? = null
 )
 
 /**

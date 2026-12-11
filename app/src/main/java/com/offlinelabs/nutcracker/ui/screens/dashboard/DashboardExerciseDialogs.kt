@@ -26,6 +26,8 @@ import com.offlinelabs.nutcracker.ui.components.gym.gymsIncludingCurrent
 import com.offlinelabs.nutcracker.ui.components.routine.RoutineEditorDialog
 import com.offlinelabs.nutcracker.ui.components.routine.RoutinesDialog
 import com.offlinelabs.nutcracker.ui.components.routine.routinesForGym
+import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseFlowEvent
+import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -162,7 +164,7 @@ private fun DashboardState.AddExerciseDialogHost() {
                 }
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to save imported exercise", e)
-                snackbarHostState.showSnackbar(message = context.getString(errorMessageRes, e.message.orEmpty()))
+                snackbarHostState.showSnackbar(message = context.getString(errorMessageRes))
             }
         }
         showAddExerciseDialog = false
@@ -331,4 +333,24 @@ private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) 
             }
         }
     )
+}
+
+/**
+ * Picks up what the exercise database search screen handed back: the chosen exercise opens the
+ * "Add exercise" form pre-filled, so saving and checking in land on the day the dashboard shows.
+ */
+@Composable
+internal fun DashboardState.ShowExerciseFlowEvents() {
+    val exerciseFlow = LocalExerciseFlow.current ?: return
+    androidx.compose.runtime.LaunchedEffect(exerciseFlow.events.size) {
+        while (true) {
+            when (val event = exerciseFlow.events.poll() ?: break) {
+                is ExerciseFlowEvent.Import -> {
+                    selectedExerciseForEdit = null
+                    selectedExternalExercise = event.exercise
+                    showAddExerciseDialog = true
+                }
+            }
+        }
+    }
 }

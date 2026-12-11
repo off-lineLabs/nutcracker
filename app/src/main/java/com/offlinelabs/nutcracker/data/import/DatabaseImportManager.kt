@@ -84,6 +84,12 @@ class DatabaseImportManager(
         private val DATETIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     }
     
+    /** Plain, localized row message for the import report; technical detail goes to the log. */
+    private fun insertFailure(item: String, e: Exception): String {
+        com.offlinelabs.nutcracker.util.logger.AppLogger.e("DatabaseImportManager", "Failed to insert $item: ${e.message}", e)
+        return context.getString(com.offlinelabs.nutcracker.R.string.import_row_failed)
+    }
+
     private val _importProgress = MutableStateFlow<ImportProgress?>(null)
     val importProgress: StateFlow<ImportProgress?> = _importProgress.asStateFlow()
     
@@ -567,7 +573,7 @@ class DatabaseImportManager(
                             tableName = "meals",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert meal: ${e.message}",
+                            errorMessage = insertFailure("meal", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -634,7 +640,7 @@ class DatabaseImportManager(
                             tableName = "user_goals",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert user goal: ${e.message}",
+                            errorMessage = insertFailure("user goal", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -718,7 +724,7 @@ class DatabaseImportManager(
                             tableName = "recipes",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert recipe: ${e.message}",
+                            errorMessage = insertFailure("recipe", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -801,7 +807,7 @@ class DatabaseImportManager(
                             tableName = "recipe_ingredients",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert recipe ingredient: ${e.message}",
+                            errorMessage = insertFailure("recipe ingredient", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -925,7 +931,7 @@ class DatabaseImportManager(
                             tableName = "meal_check_ins",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert meal check-in: ${e.message}",
+                            errorMessage = insertFailure("meal check-in", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -1040,7 +1046,7 @@ class DatabaseImportManager(
                         tableName = "gyms",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert gym: ${e.message}",
+                        errorMessage = insertFailure("gym", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1140,7 +1146,7 @@ class DatabaseImportManager(
                             tableName = "exercises",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert exercise: ${e.message}",
+                            errorMessage = insertFailure("exercise", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -1212,7 +1218,7 @@ class DatabaseImportManager(
                         tableName = "routines",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert routine: ${e.message}",
+                        errorMessage = insertFailure("routine", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1257,7 +1263,7 @@ class DatabaseImportManager(
                         tableName = "routine_exercises",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert routine exercise: ${e.message}",
+                        errorMessage = insertFailure("routine exercise", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1320,7 +1326,7 @@ class DatabaseImportManager(
                         tableName = "meal_categories",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert meal category: ${e.message}",
+                        errorMessage = insertFailure("meal category", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1362,7 +1368,7 @@ class DatabaseImportManager(
                         tableName = "meal_category_meals",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert meal category link: ${e.message}",
+                        errorMessage = insertFailure("meal category link", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1449,7 +1455,7 @@ class DatabaseImportManager(
                             tableName = "exercise_logs",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert exercise log: ${e.message}",
+                            errorMessage = insertFailure("exercise log", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -1507,7 +1513,7 @@ class DatabaseImportManager(
                     tableName = "exercise_sets",
                     rowNumber = 0,
                     fieldName = null,
-                    errorMessage = "Failed to insert exercise sets: ${e.message}",
+                    errorMessage = insertFailure("exercise sets", e),
                     severity = ErrorSeverity.ERROR
                 ))
                 failed = sets.size
@@ -1585,7 +1591,7 @@ class DatabaseImportManager(
                             tableName = "pills",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert pill: ${e.message}",
+                            errorMessage = insertFailure("pill", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -1673,7 +1679,7 @@ class DatabaseImportManager(
                             tableName = "pill_check_ins",
                             rowNumber = row.rowNumber,
                             fieldName = null,
-                            errorMessage = "Failed to insert pill check-in: ${e.message}",
+                            errorMessage = insertFailure("pill check-in", e),
                             severity = ErrorSeverity.ERROR
                         ))
                         failed++
@@ -1749,7 +1755,7 @@ class DatabaseImportManager(
                         tableName = "tags",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert tag: ${e.message}",
+                        errorMessage = insertFailure("tag", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1828,7 +1834,7 @@ class DatabaseImportManager(
                         tableName = "meal_tags",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert meal tag: ${e.message}",
+                        errorMessage = insertFailure("meal tag", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++
@@ -1906,7 +1912,7 @@ class DatabaseImportManager(
                         tableName = "exercise_tags",
                         rowNumber = row.rowNumber,
                         fieldName = null,
-                        errorMessage = "Failed to insert exercise tag: ${e.message}",
+                        errorMessage = insertFailure("exercise tag", e),
                         severity = ErrorSeverity.ERROR
                     ))
                     failed++

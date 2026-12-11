@@ -35,6 +35,7 @@ import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.UncheckedSet
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
 import com.offlinelabs.nutcracker.data.model.Gym
@@ -157,6 +158,10 @@ interface FoodLogRepository {
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
     /** Unticks one set; a check-in left without sets is removed. */
     suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double)
+    /** Unticks one set like [uncheckSet] and returns what was removed (null if nothing), for [restoreUncheckedSet]. */
+    suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet?
+    /** Puts back a set removed by [uncheckSetForUndo] (and its check-in, if it went with it). */
+    suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double)
     /**
      * Removes the logs of [exerciseId] on [date] (yyyy-MM-dd) with their sets and returns them, so
      * they can be restored: with [routineId] those of that routine and those without one,
@@ -175,6 +180,8 @@ interface FoodLogRepository {
     suspend fun startWorkoutSession(routineId: Long, gymId: Long?, startedAt: Long, zoneOffsetMinutes: Int, currentExerciseId: Long? = null): WorkoutSession
     suspend fun updateWorkoutSession(session: WorkoutSession)
     suspend fun getWorkoutSession(id: Long): WorkoutSession?
+    /** Past sets of [exerciseIds] outside the logs [excludeLogIds] (workout summary personal bests). */
+    suspend fun getExerciseHistorySets(exerciseIds: List<Long>, excludeLogIds: List<Long>): List<com.offlinelabs.nutcracker.data.dao.ExerciseHistorySet>
     suspend fun getActiveWorkoutSession(): WorkoutSession?
     fun observeActiveWorkoutSession(): Flow<WorkoutSession?>
     suspend fun insertWorkoutPhase(phase: WorkoutPhase): Long
@@ -457,6 +464,10 @@ class OfflineFoodLogRepository(
         exerciseLogDao.checkInSets(sessionLogId, newLog, sets, kcalPerSet)
     override suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double) =
         exerciseLogDao.uncheckSet(logId, setIndex, kcalPerSet)
+    override suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet? =
+        exerciseLogDao.uncheckSetForUndo(logId, setIndex, kcalPerSet)
+    override suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double) =
+        exerciseLogDao.restoreUncheckedSet(unchecked, kcalPerSet)
     override suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long?): List<LoggedSession> =
         exerciseLogDao.removeLogsForExerciseOnDate(exerciseId, date, routineId)
     override suspend fun restoreExerciseLogs(sessions: List<LoggedSession>) {
@@ -476,6 +487,8 @@ class OfflineFoodLogRepository(
     }
     override suspend fun updateWorkoutSession(session: WorkoutSession) = workoutDao.updateSession(session)
     override suspend fun getWorkoutSession(id: Long): WorkoutSession? = workoutDao.getSession(id)
+    override suspend fun getExerciseHistorySets(exerciseIds: List<Long>, excludeLogIds: List<Long>) =
+        if (exerciseIds.isEmpty()) emptyList() else exerciseLogDao.getHistorySets(exerciseIds, excludeLogIds)
     override suspend fun getActiveWorkoutSession(): WorkoutSession? = workoutDao.getActiveSession()
     override fun observeActiveWorkoutSession(): Flow<WorkoutSession?> = workoutDao.observeActiveSession()
     override suspend fun insertWorkoutPhase(phase: WorkoutPhase): Long = workoutDao.insertPhase(phase)

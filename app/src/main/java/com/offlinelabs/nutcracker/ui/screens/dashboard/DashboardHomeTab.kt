@@ -2,6 +2,12 @@ package com.offlinelabs.nutcracker.ui.screens.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +25,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import com.offlinelabs.nutcracker.data.dao.DailyTotals
 import com.offlinelabs.nutcracker.data.model.UserGoal
 import com.offlinelabs.nutcracker.ui.components.ExerciseToggle
@@ -48,9 +56,13 @@ import com.offlinelabs.nutcracker.ui.components.FilterableHistoryView
 import com.offlinelabs.nutcracker.ui.components.MultiPillTracker
 import com.offlinelabs.nutcracker.ui.components.TEFToggle
 import com.offlinelabs.nutcracker.ui.components.form.formatSaltMg
-import com.offlinelabs.nutcracker.ui.theme.ExceededColor
-import com.offlinelabs.nutcracker.ui.theme.ProteinFiberColor
+import com.offlinelabs.nutcracker.ui.theme.TabularFigures
 import com.offlinelabs.nutcracker.ui.theme.appContainerBackgroundColor
+import com.offlinelabs.nutcracker.ui.theme.calorieRingProgressColor
+import com.offlinelabs.nutcracker.ui.theme.calorieRingTrackColor
+import com.offlinelabs.nutcracker.ui.theme.exceededColor
+import com.offlinelabs.nutcracker.ui.theme.exceededPositiveColor
+import com.offlinelabs.nutcracker.ui.theme.tabular
 import com.offlinelabs.nutcracker.ui.theme.appTextPrimaryColor
 import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
 import com.offlinelabs.nutcracker.ui.theme.nutrientCarbsColor
@@ -66,7 +78,7 @@ internal fun DashboardState.HomeTab() {
         state = lazyListState,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item(key = "calorie_ring") {
@@ -106,28 +118,23 @@ internal fun DashboardState.HomeTab() {
 
         item(key = "nutrients") {
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(id = R.string.nutrient_details_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = appTextPrimaryColor(),
-                        textAlign = TextAlign.Center
-                    )
-                    IconButton(
-                        onClick = { showSetGoalDialog = true },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .align(Alignment.CenterEnd)
-                            .tutorialTarget("edit_goals_icon", 8.dp, registerElementCoordinates)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = stringResource(R.string.set_goal),
-                            tint = appTextSecondaryColor(),
-                            modifier = Modifier.size(20.dp)
-                        )
+                SectionHeader(
+                    text = stringResource(id = R.string.nutrient_details_title),
+                    modifier = Modifier.padding(start = 4.dp),
+                    action = {
+                        IconButton(
+                            onClick = { showSetGoalDialog = true },
+                            modifier = Modifier.tutorialTarget("edit_goals_icon", 8.dp, registerElementCoordinates)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.set_goal),
+                                tint = appTextSecondaryColor(),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                }
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 NutrientBox(totals = dailyTotalsConsumed, goals = userGoal)
                 Spacer(modifier = Modifier.height(16.dp))
@@ -159,10 +166,9 @@ internal fun DashboardState.HomeTab() {
                     .tutorialTarget("check_in_history", 16.dp, registerElementCoordinates),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    stringResource(R.string.recent_check_ins),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = appTextPrimaryColor()
+                SectionHeader(
+                    text = stringResource(R.string.recent_check_ins),
+                    modifier = Modifier.padding(start = 4.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 // Deleting is only offered in the edit dialogs
@@ -173,7 +179,8 @@ internal fun DashboardState.HomeTab() {
                     onDeleteExercise = { },
                     onEditMeal = { checkIn -> showEditMealDialog = checkIn },
                     onEditExercise = { exerciseEntry -> showEditExerciseDialog = exerciseEntry },
-                    exerciseSets = dailyExerciseSets
+                    exerciseSets = dailyExerciseSets,
+                    isToday = selectedDate == java.time.LocalDate.now()
                 )
             }
         }
@@ -195,38 +202,76 @@ fun NutrientProgressDisplay(
     val fiberLabel = stringResource(R.string.fiber_label)
     val isFiber = nutrientName == fiberLabel
     val finalValueColor = when {
-        consumed > goal && isFiber -> ProteinFiberColor
-        consumed > goal -> ExceededColor
+        consumed > goal && isFiber -> exceededPositiveColor()
+        consumed > goal -> exceededColor()
         else -> valueColor
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    fun amount(value: Double) = if (wholeNumbers) formatSaltMg(value, locale) else String.format(locale, "%.1f", value)
+    val over = overBy(consumed, goal)
+    val description = if (over != null) {
+        stringResource(R.string.nutrient_cd_over_format, nutrientName, amount(consumed), amount(goal), unit, amount(over))
+    } else {
+        stringResource(R.string.nutrient_cd_format, nutrientName, amount(consumed), amount(goal), unit)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(progressFraction(consumed, goal), 0f..1f)
+            }
     ) {
-        Text(
-            text = nutrientName.uppercase(Locale.getDefault()),
-            color = labelColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = buildAnnotatedString {
-                withStyle(style = SpanStyle(color = finalValueColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
-                    append(if (wholeNumbers) formatSaltMg(consumed, locale) else String.format(locale, "%.1f", consumed))
-                }
-                withStyle(style = SpanStyle(color = goalColor, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
-                    append(" / ")
-                    append(if (wholeNumbers) formatSaltMg(goal, locale) else String.format(locale, "%.1f", goal))
-                    append(" $unit")
-                }
-            },
-            textAlign = TextAlign.End
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Same label style as the Carbs / Protein / Fat rows (sentence case, no ALL CAPS)
+            Text(
+                text = nutrientName,
+                color = labelColor,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(style = SpanStyle(color = finalValueColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
+                        append(amount(consumed))
+                    }
+                    withStyle(style = SpanStyle(color = goalColor, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
+                        append(" / ")
+                        append(amount(goal))
+                        append(" $unit")
+                    }
+                },
+                textAlign = TextAlign.End
+            )
+        }
+        if (over != null) OverByLabel(text = stringResource(R.string.over_by_format, "${amount(over)} $unit"), color = finalValueColor)
     }
     Spacer(modifier = Modifier.height(4.dp))
+}
+
+/** How much [consumed] is above [goal], or null when it isn't (the "Over by N" cue). */
+internal fun overBy(consumed: Double, goal: Double): Double? = if (consumed > goal) consumed - goal else null
+
+/** [consumed] as a fraction of [goal], clamped to 0..1 (0 without a goal). */
+internal fun progressFraction(consumed: Double, goal: Double): Float =
+    if (goal > 0) (consumed / goal).toFloat().coerceIn(0f, 1f) else 0f
+
+/** A small arrow-up icon with "Over by N": the non-colour cue for going over a goal (S-039). */
+@Composable
+private fun OverByLabel(text: String, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(Icons.Rounded.ArrowUpward, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
+        Text(text = text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
@@ -241,8 +286,8 @@ private fun CaloriesRing(
     valueColor: Color,
     consumedColor: Color,
     goalColor: Color,
-    ringTrackColor: Color = Color(0xFF374151),
-    ringProgressColor: Color = Color(0xFFFFA94D),
+    ringTrackColor: Color = calorieRingTrackColor(),
+    ringProgressColor: Color = calorieRingProgressColor(),
     sizeDp: Dp = 160.dp,
     strokeWidthDp: Dp = 12.dp
 ) {
@@ -251,10 +296,29 @@ private fun CaloriesRing(
     val tefBonus = if (includeTEF) tefCalories else 0.0
     val remaining = goalCalories - foodCalories + exerciseBonus + tefBonus
     val progress = if (goalCalories > 0) (foodCalories / goalCalories).toFloat().coerceIn(0f, 1f) else 0f
-    val finalValueColor = if (remaining < 0) ExceededColor else valueColor
+    val over = remaining.toInt() < 0
+    val finalValueColor = if (over) exceededColor() else valueColor
     val kcalUnit = stringResource(R.string.unit_kcal)
+    val locale = Locale.getDefault()
+    val description = if (over) {
+        stringResource(
+            R.string.ring_cd_over,
+            String.format(locale, "%.0f", foodCalories), goalCalories.toInt().toString(), (-remaining).toInt().toString()
+        )
+    } else {
+        stringResource(
+            R.string.ring_cd_remaining,
+            String.format(locale, "%.0f", foodCalories), goalCalories.toInt().toString(), remaining.toInt().toString()
+        )
+    }
 
-    Box(contentAlignment = Alignment.Center) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = description
+            progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+        }
+    ) {
         Canvas(modifier = Modifier.size(sizeDp)) {
             val stroke = Stroke(width = strokeWidthDp.toPx(), cap = StrokeCap.Round)
             val diameter = size.minDimension - strokeWidthDp.toPx()
@@ -265,11 +329,16 @@ private fun CaloriesRing(
             drawArc(ringProgressColor, startAngle = -90f, sweepAngle = 360f * progress, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = stringResource(id = R.string.calories_remaining_label), color = labelColor, fontSize = 12.sp)
-            Text(text = remaining.toInt().toString(), color = finalValueColor, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            if (over) {
+                // Over the goal: not just red; an arrow and "Over by", with the amount below
+                OverByLabel(text = stringResource(R.string.over_by_label), color = finalValueColor)
+            } else {
+                Text(text = stringResource(id = R.string.calories_remaining_label), color = labelColor, fontSize = 12.sp)
+            }
+            Text(text = (if (over) -remaining else remaining).toInt().toString(), color = finalValueColor, fontSize = 36.sp, fontWeight = FontWeight.Bold, style = LocalTextStyle.current.tabular())
             Text(
                 text = buildAnnotatedString {
-                    withStyle(style = SpanStyle(color = consumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
+                    withStyle(style = SpanStyle(color = consumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
                         append(String.format(Locale.getDefault(), "%.0f", foodCalories))
                     }
                     withStyle(style = SpanStyle(color = goalColor, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
@@ -298,23 +367,38 @@ private fun NutrientBarRow(
     val fiberLabel = stringResource(R.string.fiber_label)
     val isProteinOrFiber = title == proteinLabel || title == fiberLabel
     val finalConsumedColor = when {
-        consumed > goal && isProteinOrFiber -> ProteinFiberColor
-        consumed > goal -> ExceededColor
+        consumed > goal && isProteinOrFiber -> exceededPositiveColor()
+        consumed > goal -> exceededColor()
         else -> appTextPrimaryColor()
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val goalText = String.format(Locale.getDefault(), "%.0f", goal)
+    val consumedText = String.format(Locale.getDefault(), "%.0f", consumed)
+    val over = overBy(consumed, goal)
+    val overText = over?.let { String.format(Locale.getDefault(), "%.0f", it) }
+    val description = if (overText != null) {
+        stringResource(R.string.nutrient_cd_over_format, title, consumedText, goalText, unit, overText)
+    } else {
+        stringResource(R.string.nutrient_cd_format, title, consumedText, goalText, unit)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(progressFraction(consumed, goal), 0f..1f)
+            }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = title, fontWeight = FontWeight.SemiBold, color = appTextPrimaryColor())
-            val goalText = String.format(Locale.getDefault(), "%.0f", goal)
-            val consumedText = String.format(Locale.getDefault(), "%.0f", consumed)
             Text(
                 text = buildAnnotatedString {
-                    withStyle(style = SpanStyle(color = finalConsumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) {
+                    withStyle(style = SpanStyle(color = finalConsumedColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TabularFigures)) {
                         append(consumedText)
                     }
                     withStyle(style = SpanStyle(color = appTextSecondaryColor(), fontSize = 12.sp)) {
@@ -331,7 +415,7 @@ private fun NutrientBarRow(
                 .clip(RoundedCornerShape(999.dp))
                 .background(trackColor)
         ) {
-            val pct = if (goal > 0) (consumed / goal).toFloat().coerceIn(0f, 1f) else 0f
+            val pct = progressFraction(consumed, goal)
             Box(
                 modifier = Modifier
                     .fillMaxWidth(pct)
@@ -339,6 +423,10 @@ private fun NutrientBarRow(
                     .clip(RoundedCornerShape(999.dp))
                     .background(Brush.horizontalGradient(listOf(barStartColor, barEndColor)))
             )
+        }
+        if (overText != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            OverByLabel(text = stringResource(R.string.over_by_format, "$overText $unit"), color = finalConsumedColor)
         }
     }
 }
@@ -350,7 +438,9 @@ private fun NutrientBox(totals: DailyTotals?, goals: UserGoal) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(color = appContainerBackgroundColor(), shape = RoundedCornerShape(16.dp))
+            .background(color = appContainerBackgroundColor(), shape = MaterialTheme.shapes.medium)
+            // White on ivory in light: a hairline edge keeps the card distinguishable (S-037)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .padding(16.dp)
     ) {
         NutrientBarRow(

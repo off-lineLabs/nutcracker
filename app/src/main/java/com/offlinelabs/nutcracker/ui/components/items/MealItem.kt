@@ -1,17 +1,16 @@
 package com.offlinelabs.nutcracker.ui.components.items
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,7 +86,7 @@ fun MealItem(meal: Meal, onMealClick: (Meal) -> Unit) {
                 ) {
                     // Serving size (moved from nutrition column)
                     Text(
-                        text = "${meal.servingSize_value.toInt()} ${stringResource(meal.servingSize_unit.abbreviationResId)}",
+                        text = stringResource(R.string.value_unit_format, meal.servingSize_value.toInt().toString(), stringResource(meal.servingSize_unit.abbreviationResId)),
                         style = MaterialTheme.typography.bodySmall,
                         color = contrastingTextColor.copy(alpha = 0.7f)
                     )
@@ -164,30 +163,18 @@ fun MealItem(meal: Meal, onMealClick: (Meal) -> Unit) {
                     
                     // NOVA classification if available
                     meal.novaClassification?.let { classification ->
-                        val (color, icon) = when (classification.group) {
-                            1 -> Color(0xFF4CAF50) to Icons.Filled.Eco
-                            2 -> Color(0xFF8BC34A) to Icons.Filled.Nature
-                            3 -> Color(0xFFFF9800) to Icons.Filled.Warning
-                            4 -> Color(0xFFF44336) to Icons.Filled.Error
-                            else -> Color(0xFF9E9E9E) to Icons.AutoMirrored.Filled.Help
-                        }
-                        
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                icon,
-                                contentDescription = stringResource(R.string.nova_group_format, classification.group),
-                                modifier = Modifier.size(10.dp),
-                                tint = color
-                            )
-                            Text(
-                                text = stringResource(R.string.nova_group_format, classification.group),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = color
-                            )
-                        }
+                        // A small neutral badge: no warning/error glyphs, no traffic-light colours
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.nova_group_format, classification.group),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                // The card itself is surfaceVariant, so the badge uses surface
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
             }

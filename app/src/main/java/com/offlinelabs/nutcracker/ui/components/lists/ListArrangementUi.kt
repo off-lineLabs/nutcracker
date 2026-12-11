@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.MenuField
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import com.offlinelabs.nutcracker.data.ExerciseGrouping
 import com.offlinelabs.nutcracker.data.GroupTitle
 import com.offlinelabs.nutcracker.data.ListSort
@@ -87,7 +90,7 @@ fun groupTitleText(title: GroupTitle): String = when (title) {
     GroupTitle.NoNova -> stringResource(R.string.group_no_nova)
     is GroupTitle.GymName -> gymLabel(title.name, title.unit)
     GroupTitle.Shared -> stringResource(R.string.gym_shared_section)
-    is GroupTitle.RoutineName -> title.gym?.let { "${title.name} · ${gymLabel(it.name, it.unit)}" } ?: title.name
+    is GroupTitle.RoutineName -> title.gym?.let { stringResource(R.string.pair_dot_format, title.name, gymLabel(it.name, it.unit)) } ?: title.name
     GroupTitle.NoRoutine -> stringResource(R.string.group_no_routine)
     is GroupTitle.Muscle -> muscleLabel(title.muscle)
     GroupTitle.NoMuscle -> stringResource(R.string.group_no_muscle)
@@ -101,9 +104,8 @@ fun groupTitleText(title: GroupTitle): String = when (title) {
 }
 
 /**
- * One row: Sort and Group (hidden when [groupings] has a single entry), each with a small label
- * above the value, opening a menu when tapped. For sorts with a direction, Sort's leading icon is
- * an up/down arrow that flips the direction when tapped.
+ * One row: Sort and Group (hidden when [groupings] has a single entry), each a [MenuField] showing
+ * the current choice. For sorts with a direction, a 48 dp button between them flips it.
  */
 @Composable
 fun <G> ListArrangementBar(
@@ -117,139 +119,58 @@ fun <G> ListArrangementBar(
     onGroupingChange: (G) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Each field gets width in proportion to what it shows (its text plus the field's padding and
+    // arrow), so a short choice doesn't take room a long one needs
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val valueStyle = MaterialTheme.typography.bodyMedium
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sortText = sortLabel(sort)
+    val groupText = groupingLabel(grouping)
+    val sortWeight = remember(sortText, groupText, valueStyle, density) {
+        val chrome = with(density) { 64.dp.toPx() }
+        val sortNeed = measurer.measure(sortText, valueStyle).size.width + chrome
+        val groupNeed = measurer.measure(groupText, valueStyle).size.width + chrome
+        (sortNeed / groupNeed).coerceIn(0.6f, 1.8f)
+    }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MenuField(
+            label = stringResource(R.string.sort_label),
+            options = ListSort.entries,
+            selected = sort,
+            optionLabel = { sortLabel(it) },
+            onSelect = onSortChange,
+            modifier = Modifier.weight(if (groupings.size > 1) sortWeight else 1f)
+        )
+        if (sort.hasDirection) {
+            IconButton(onClick = { onDescendingChange(!descending) }) {
+                Icon(
+                    imageVector = if (descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
+                    contentDescription = stringResource(
+                        if (descending) R.string.sort_descending else R.string.sort_ascending
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        if (groupings.size > 1) {
             MenuField(
-                label = stringResource(R.string.sort_label),
-                icon = Icons.AutoMirrored.Filled.Sort,
-                options = ListSort.entries,
-                selected = sort,
-                optionLabel = { sortLabel(it) },
-                onSelect = onSortChange,
-                modifier = Modifier.weight(1f),
-                // The direction lives in the field's icon: tap the arrow to flip it, the rest opens the menu
-                leading = if (sort.hasDirection) {
-                    {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .clickable { onDescendingChange(!descending) }
-                        ) {
-                            Icon(
-                                imageVector = if (descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
-                                contentDescription = stringResource(
-                                    if (descending) R.string.sort_descending else R.string.sort_ascending
-                                ),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                } else {
-                    null
-                }
+                label = stringResource(R.string.group_label),
+                options = groupings,
+                selected = grouping,
+                optionLabel = groupingLabel,
+                onSelect = onGroupingChange,
+                modifier = Modifier.weight(1f)
             )
-            if (groupings.size > 1) {
-                MenuField(
-                    label = stringResource(R.string.group_label),
-                    icon = Icons.Filled.Workspaces,
-                    options = groupings,
-                    selected = grouping,
-                    optionLabel = groupingLabel,
-                    onSelect = onGroupingChange,
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
 }
 
-@Composable
-private fun <T> MenuField(
-    label: String,
-    icon: ImageVector,
-    options: List<T>,
-    selected: T,
-    optionLabel: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    /** Replaces [icon] (32dp wide), e.g. with its own tap target. */
-    leading: (@Composable () -> Unit)? = null
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        Surface(
-            onClick = { expanded = true },
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(start = if (leading != null) 3.dp else 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (leading != null) {
-                    leading()
-                } else {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f).padding(start = if (leading != null) 3.dp else 8.dp)) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = optionLabel(selected),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    trailingIcon = if (option == selected) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    }
-                )
-            }
-        }
-    }
-}
-
-/**
- * Title above a group of list items: a small uppercase label, so groups read as a sub-level of
- * the screen's own titles.
- */
+/** Title above a group of list items: the shared [SectionHeader]. */
 @Composable
 fun ListGroupHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = TextUnit(1f, TextUnitType.Sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-        modifier = modifier.padding(top = 6.dp, start = 4.dp)
-    )
+    SectionHeader(text = text, modifier = modifier.padding(top = 6.dp, start = 4.dp))
 }

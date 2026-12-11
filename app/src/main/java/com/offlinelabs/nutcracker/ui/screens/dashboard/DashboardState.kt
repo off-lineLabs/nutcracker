@@ -8,6 +8,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -39,7 +40,6 @@ import com.offlinelabs.nutcracker.data.exercisesForGym
 import com.offlinelabs.nutcracker.data.groupExercises
 import com.offlinelabs.nutcracker.data.groupMeals
 import com.offlinelabs.nutcracker.data.hiddenFoodsToShow
-import com.offlinelabs.nutcracker.data.mapper.FoodInfoToMealMapper
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
@@ -51,7 +51,6 @@ import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
 import kotlinx.coroutines.flow.first
-import com.offlinelabs.nutcracker.data.model.Recipe
 import com.offlinelabs.nutcracker.data.model.Routine
 import com.offlinelabs.nutcracker.data.model.RoutineExercise
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
@@ -59,7 +58,6 @@ import com.offlinelabs.nutcracker.data.model.UserGoal
 import com.offlinelabs.nutcracker.data.model.toInternalExercise
 import com.offlinelabs.nutcracker.data.reorderWithinGroup
 import com.offlinelabs.nutcracker.data.resolveGymSelection
-import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import com.offlinelabs.nutcracker.data.sortExercises
 import com.offlinelabs.nutcracker.data.sortMeals
 import com.offlinelabs.nutcracker.ui.components.dialogs.defaultCheckInDateTime
@@ -130,13 +128,13 @@ internal class DashboardState(
     val foodLogRepository = app.foodLogRepository
     val externalExerciseService = app.externalExerciseService
     val exerciseImageService = app.exerciseImageService
-    val imageDownloadService = ImageDownloadService(context)
     val snackbarHostState = SnackbarHostState()
+    /** Set by [rememberDashboardState]; used for the log confirmation haptic. */
+    var haptics: androidx.compose.ui.hapticfeedback.HapticFeedback? = null
 
     // ----- Data from the database -----
     var meals by mutableStateOf(emptyList<Meal>())
     var exercises by mutableStateOf(emptyList<Exercise>())
-    var recipes by mutableStateOf(emptyList<Recipe>())
     var gyms by mutableStateOf(emptyList<Gym>())
     var userGoal by mutableStateOf(UserGoal.default())
     var dailyMealCheckIns by mutableStateOf(emptyList<DailyNutritionEntry>())
@@ -175,7 +173,6 @@ internal class DashboardState(
     // dialog instead of leaking into the next one that opens.
     var showAddMealDialog by saved.showAddMealDialog
     var showBarcodeScanDialog by mutableStateOf(false)
-    var showFoodSearchDialog by mutableStateOf(false)
     var showFoodInfoDialog by mutableStateOf<FoodInfo?>(null)
     var showServingSizeDialog by mutableStateOf<FoodInfo?>(null)
     var currentBarcode by mutableStateOf<String?>(null)
@@ -184,9 +181,6 @@ internal class DashboardState(
     var showCheckInExerciseDialog by mutableStateOf<Exercise?>(null)
     var showUnifiedExerciseDetailDialog by mutableStateOf<Exercise?>(null)
     var showUnifiedMealDetailDialog by mutableStateOf<Meal?>(null)
-    var showSelectRecipeDialog by mutableStateOf(false)
-    var showCreateRecipeDialog by mutableStateOf(false)
-    var editingRecipe by mutableStateOf<Recipe?>(null)
     var selectedExternalExercise by mutableStateOf<ExternalExercise?>(null)
     var selectedExerciseForEdit by mutableStateOf<Exercise?>(null)
     var selectedExerciseForCheckIn by mutableStateOf<Exercise?>(null)
@@ -380,6 +374,8 @@ internal class DashboardState(
      * showing one is replaced, and a queued one is left to show.
      */
     fun showCheckInLoggedSnackbar(homeMessage: String) {
+        // Tactile confirmation of the log (S-026); respects the system touch-feedback setting
+        haptics?.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
         if (loggedSnackbarJob?.isActive == true) {
             if (loggedSnackbarShowing()) snackbarHostState.currentSnackbarData?.dismiss() else return
         }
@@ -425,8 +421,7 @@ internal class DashboardState(
                 AppLogger.exception("DashboardScreen", "Failed to save pill", e, mapOf("pillId" to pill.id.toString()))
                 snackbarHostState.showSnackbar(
                     message = context.getString(
-                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason,
-                        e.message.orEmpty()
+                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason
                     )
                 )
             }
@@ -447,17 +442,23 @@ internal class DashboardState(
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))
                 snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_delete_pill_with_reason, e.message.orEmpty())
+                    message = context.getString(R.string.failed_to_delete_pill_with_reason)
                 )
             }
         }
     }
 
     // ----- Home toggles -----
+    /**
+     * Marks a supplement taken or not taken and offers Undo, which puts back exactly the earlier
+     * state (the removed check-in keeps its id and time).
+     */
     fun togglePill(pillId: Long) {
         coroutineScope.launch {
             try {
                 val checkIn = pillCheckInsMap[pillId]
+                val dateString = selectedDateString
+                val pillName = pills.firstOrNull { it.id == pillId }?.name.orEmpty()
                 if (checkIn == null) {
                     // Today: the current time; another day: 00:00
                     val timestamp = if (selectedDate == LocalDate.now()) {
@@ -468,14 +469,32 @@ internal class DashboardState(
                     val newCheckIn = PillCheckIn(pillId = pillId, timestamp = timestamp)
                     foodLogRepository.insertPillCheckIn(newCheckIn)
                     // Optimistic update, then refresh so the Flow catches up
-                    pillCheckInsMap = pillCheckInsMap + (pillId to newCheckIn)
+                    pillCheckInsMap = SupplementLogic.checkInsAfterToggle(pillCheckInsMap, pillId, newCheckIn)
                     refreshPillCheckIns++
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.daily_supplement_taken))
                 } else {
-                    foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, selectedDateString)
-                    pillCheckInsMap = pillCheckInsMap - pillId
+                    foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, dateString)
+                    pillCheckInsMap = SupplementLogic.checkInsAfterToggle(pillCheckInsMap, pillId, null)
                     refreshPillCheckIns++
-                    snackbarHostState.showSnackbar(message = context.getString(R.string.daily_supplement_removed))
+                }
+                clearSnackbarsForUndo()
+                val result = snackbarHostState.showSnackbar(
+                    message = context.getString(
+                        if (checkIn == null) R.string.supplement_marked_taken else R.string.supplement_marked_not_taken,
+                        pillName
+                    ),
+                    actionLabel = context.getString(R.string.undo),
+                    duration = SnackbarDuration.Long
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    if (checkIn == null) {
+                        foodLogRepository.deletePillCheckInByPillIdAndDate(pillId, dateString)
+                    } else {
+                        foodLogRepository.insertPillCheckIn(checkIn)
+                    }
+                    if (selectedDateString == dateString) {
+                        pillCheckInsMap = SupplementLogic.checkInsAfterUndo(pillCheckInsMap, pillId, checkIn)
+                    }
+                    refreshPillCheckIns++
                 }
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to update pill status", e, mapOf(
@@ -551,22 +570,16 @@ internal class DashboardState(
         barcode: String?,
         isVisible: Boolean
     ): Long {
-        val meal = FoodInfoToMealMapper.mapToMeal(
-            foodInfo = foodInfo,
-            servingSizeValue = servingSizeValue,
-            servingSizeUnit = servingSizeUnit,
-            barcode = barcode,
-            source = if (barcode != null) "barcode" else "search",
-            isVisible = isVisible
+        return com.offlinelabs.nutcracker.ui.screens.food.insertMealFromFoodInfo(
+            foodLogRepository, app.imageDownloadService, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
         )
-        val localImagePath = foodInfo.imageUrl?.let { imageDownloadService.downloadAndSaveImage(it) }
-        return foodLogRepository.insertMeal(meal.copy(localImagePath = localImagePath))
     }
 
     // ----- Tutorial -----
     val tutorialState = TutorialState()
     var elementCoordinates by mutableStateOf<Map<String, Pair<Offset, Size>>>(emptyMap())
-    var showHistorySpotlight by mutableStateOf(false)
+    /** True while the tutorial scrolls Home before showing the next step (taps are ignored meanwhile). */
+    var tutorialStepping by mutableStateOf(false)
 
     /**
      * Records where a tutorial target is. Positions change every frame while the pager is swiped;
@@ -609,6 +622,7 @@ internal fun rememberDashboardState(
         showAddPillDialog = rememberSaveable { mutableStateOf(false) },
         editingPillId = rememberSaveable { mutableStateOf<Long?>(null) }
     )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     return remember {
         DashboardState(
             context = context,
@@ -620,7 +634,7 @@ internal fun rememberDashboardState(
             saved = saved,
             initialDate = initialDate ?: LocalDate.now()
         )
-    }
+    }.also { it.haptics = haptics }
 }
 
 /** Keeps the dashboard's data in sync with the database (and the day shown). */
@@ -637,7 +651,6 @@ internal fun DashboardState.CollectDashboardData(
     // Whole-library data
     LaunchedEffect(Unit) {
         launch { foodLogRepository.getAllMeals().collectLatest { meals = it } }
-        launch { foodLogRepository.getAllRecipes().collectLatest { recipes = it } }
         launch { foodLogRepository.getAllExercises().collectLatest { exercises = it } }
         launch { foodLogRepository.getMaxWeights().collectLatest { exerciseMaxWeights = it } }
         launch { foodLogRepository.getLastReps().collectLatest { exerciseLastReps = it } }
@@ -691,7 +704,7 @@ internal fun DashboardState.CollectDashboardData(
         launch {
             // Pills, creating the default one if there are none
             foodLogRepository.getAllPills().collectLatest { pillList ->
-                pills = pillList
+                pills = pillList.map { it.copy(name = com.offlinelabs.nutcracker.util.displayPillName(context, it.name)) }
                 if (pillList.isEmpty()) {
                     coroutineScope.launch {
                         safeSuspendExecute(

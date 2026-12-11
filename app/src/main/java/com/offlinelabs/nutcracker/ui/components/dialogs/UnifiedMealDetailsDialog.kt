@@ -1,5 +1,8 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,6 +39,8 @@ import com.offlinelabs.nutcracker.data.model.GreenScore
 import com.offlinelabs.nutcracker.data.model.Nutriscore
 import androidx.compose.ui.res.stringResource
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
+import com.offlinelabs.nutcracker.ui.theme.novaGroupColor
+import com.offlinelabs.nutcracker.ui.theme.scoreGradeColor
 import java.util.Locale
 import com.offlinelabs.nutcracker.ui.theme.getContrastingIconColor
 import com.offlinelabs.nutcracker.ui.theme.generateThemedColorShade
@@ -49,7 +54,7 @@ fun UnifiedMealDetailsDialog(
     onEdit: (Meal) -> Unit,
     onCheckIn: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onBack,
         title = {
             Row(
@@ -62,10 +67,7 @@ fun UnifiedMealDetailsDialog(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = meal.name,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    Text(text = meal.name)
                     meal.brand?.let { brand ->
                         Text(
                             text = brand,
@@ -137,30 +139,14 @@ fun UnifiedMealDetailsDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.close),
-                        color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                    )
-                }
-                Button(
-                    onClick = onCheckIn,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.check_in_meal))
-                }
-            }
+            AppDialogConfirmButton(
+                text = stringResource(R.string.check_in_meal),
+                onClick = onCheckIn,
+                leadingIcon = Icons.Filled.CheckCircle
+            )
+        },
+        dismissButton = {
+            AppDialogDismissButton(onClick = onBack, text = stringResource(R.string.close))
         }
     )
 }
@@ -273,8 +259,9 @@ private fun BasicNutritionCard(meal: Meal, onEdit: (Meal) -> Unit) {
                 IconButton(
                     onClick = { onEdit(meal) },
                     modifier = Modifier
-                        .size(24.dp)
                         .align(Alignment.CenterEnd)
+                        .minimumInteractiveComponentSize()
+                        .size(24.dp)
                 ) {
                     Icon(
                         Icons.Filled.Edit, 
@@ -429,13 +416,7 @@ private fun ClassificationCard(
                         label = stringResource(R.string.nova_classification),
                         value = classification.group.toString(),
                         description = classification.description,
-                        color = when (classification.group) {
-                            1 -> Color(0xFF2E7D32) // Dark Green
-                            2 -> Color(0xFF4CAF50) // Green
-                            3 -> Color(0xFFFF6F00) // Dark Orange
-                            4 -> Color(0xFFD32F2F) // Dark Red
-                            else -> Color(0xFF616161) // Dark Gray
-                        }
+                        color = novaGroupColor(classification.group)
                     )
                 }
             }
@@ -446,14 +427,7 @@ private fun ClassificationCard(
                     label = score.displayName,
                     value = score.grade,
                     description = stringResource(R.string.environmental_impact_score),
-                    color = when (score.grade.uppercase()) {
-                        "A" -> Color(0xFF2E7D32) // Dark Green
-                        "B" -> Color(0xFF4CAF50) // Green
-                        "C" -> Color(0xFFF57F17) // Dark Yellow
-                        "D" -> Color(0xFFFF6F00) // Dark Orange
-                        "E" -> Color(0xFFD32F2F) // Dark Red
-                        else -> Color(0xFF616161) // Dark Gray
-                    }
+                    color = scoreGradeColor(score.grade)
                 )
             }
             
@@ -463,14 +437,7 @@ private fun ClassificationCard(
                     label = score.displayName,
                     value = score.grade,
                     description = stringResource(R.string.nutritional_quality_score),
-                    color = when (score.grade.uppercase()) {
-                        "A" -> Color(0xFF2E7D32) // Dark Green
-                        "B" -> Color(0xFF4CAF50) // Green
-                        "C" -> Color(0xFFF57F17) // Dark Yellow
-                        "D" -> Color(0xFFFF6F00) // Dark Orange
-                        "E" -> Color(0xFFD32F2F) // Dark Red
-                        else -> Color(0xFF616161) // Dark Gray
-                    }
+                    color = scoreGradeColor(score.grade)
                 )
             }
         }
