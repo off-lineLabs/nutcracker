@@ -13,6 +13,18 @@ import java.util.*
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+/** What an export contained; shown to the user once it has been written. */
+data class ExportSummary(
+    val fileName: String,
+    val checkIns: Int,
+    val exerciseLogs: Int,
+    val recipes: Int,
+    val supplements: Int
+)
+
+/** Data rows of a TSV (non-blank lines minus the header). */
+fun countTsvRows(tsv: String): Int = (tsv.lineSequence().count { it.isNotBlank() } - 1).coerceAtLeast(0)
+
 /**
  * Modern database export manager using Room database and DocumentFile API
  * Exports all tables to CSV format in a ZIP file
@@ -54,7 +66,7 @@ class DatabaseExportManager(
      * @param destinationUri The URI where the ZIP file should be saved
      * @return Result indicating success or failure with error message
      */
-    suspend fun exportDatabase(destinationUri: Uri): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun exportDatabase(destinationUri: Uri): Result<ExportSummary> = withContext(Dispatchers.IO) {
         try {
             val documentFile = DocumentFile.fromSingleUri(context, destinationUri)
                 ?: return@withContext Result.failure(Exception("Invalid destination URI"))
@@ -63,10 +75,18 @@ class DatabaseExportManager(
             val outputStream = context.contentResolver.openOutputStream(destinationUri)
                 ?: return@withContext Result.failure(Exception("Cannot create output stream"))
             
-            writeZip(outputStream)
+            val rows = writeZip(outputStream)
             
             val fileName = documentFile.name ?: "nutcracker_export.zip"
-            Result.success("Database exported successfully to $fileName")
+            Result.success(
+                ExportSummary(
+                    fileName = fileName,
+                    checkIns = rows[MEAL_CHECK_INS_TSV] ?: 0,
+                    exerciseLogs = rows[EXERCISE_LOGS_TSV] ?: 0,
+                    recipes = rows[RECIPES_TSV] ?: 0,
+                    supplements = rows[PILLS_TSV] ?: 0
+                )
+            )
             
         } catch (e: Exception) {
             Result.failure(e)
@@ -87,7 +107,9 @@ class DatabaseExportManager(
         }
     }
 
-    private suspend fun writeZip(outputStream: java.io.OutputStream) {
+    /** Writes every table; returns the number of data rows per TSV file name. */
+    private suspend fun writeZip(outputStream: java.io.OutputStream): Map<String, Int> {
+        rowCounts.clear()
         ZipOutputStream(outputStream).use { zipOut ->
             exportTableToTsv(zipOut, MEALS_TSV) { exportMeals() }
             exportTableToTsv(zipOut, USER_GOALS_TSV) { exportUserGoals() }
@@ -110,7 +132,10 @@ class DatabaseExportManager(
             exportTableToTsv(zipOut, EXPORT_INFO_TSV) { exportMetadata() }
             exportImages(zipOut)
         }
+        return rowCounts.toMap()
     }
+
+    private val rowCounts = mutableMapOf<String, Int>()
     
     /**
      * Generate a filename with timestamp for the export
@@ -132,6 +157,7 @@ class DatabaseExportManager(
         zipOut.putNextEntry(entry)
         
         val tsvData = dataProvider()
+        rowCounts[fileName] = countTsvRows(tsvData)
         zipOut.write(tsvData.toByteArray(Charsets.UTF_8))
         
         zipOut.closeEntry()

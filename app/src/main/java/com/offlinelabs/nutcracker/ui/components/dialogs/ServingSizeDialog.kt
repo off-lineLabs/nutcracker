@@ -1,5 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -250,7 +252,7 @@ private fun PreviewValueRow(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "$value $unit",
+            text = stringResource(R.string.value_unit_format, value, unit),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = colors.content,
@@ -264,7 +266,7 @@ fun UnitSelectorDialog(
     onDismiss: () -> Unit,
     onUnitSelected: (ServingSizeUnit) -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.select_unit)) },
         text = {
@@ -320,14 +322,8 @@ fun UnitSelectorDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.cancel),
-                    color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                )
-            }
-        }
+        confirmButton = {},
+        dismissButton = { AppDialogDismissButton(onClick = onDismiss) }
     )
 }
 

@@ -1,5 +1,8 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.FormDialogStackedActions
+import com.offlinelabs.nutcracker.ui.components.form.FormStackedAction
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -65,6 +69,8 @@ import com.offlinelabs.nutcracker.ui.components.workout.RelativeDay
 import com.offlinelabs.nutcracker.ui.components.workout.formatElapsed
 import com.offlinelabs.nutcracker.ui.components.workout.groupRoutinesByGym
 import com.offlinelabs.nutcracker.ui.components.workout.relativeDay
+import com.offlinelabs.nutcracker.ui.theme.AppTheme
+import com.offlinelabs.nutcracker.ui.theme.tabular
 import com.offlinelabs.nutcracker.workout.WorkoutSessionController
 import com.offlinelabs.nutcracker.workout.WorkoutStartResult
 import com.offlinelabs.nutcracker.workout.WorkoutState
@@ -78,8 +84,12 @@ import java.time.format.FormatStyle
 /** Play button on the Exercise tab; while a workout runs it becomes "Resume workout · mm:ss". */
 @Composable
 internal fun WorkoutFab(state: WorkoutState?, onStart: () -> Unit, onResume: () -> Unit) {
+    // Brand-red container with a computed-contrast glyph; the M3 FAB shape (16 dp), not the 24 dp blob
+    val container = AppTheme.extendedColors.exerciseFill
+    val content = AppTheme.extendedColors.onExerciseFill
+    val fabShape = MaterialTheme.shapes.medium
     if (state == null) {
-        FloatingActionButton(onClick = onStart) {
+        FloatingActionButton(onClick = onStart, containerColor = container, contentColor = content, shape = fabShape) {
             Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.workout_start_fab_cd))
         }
     } else {
@@ -92,10 +102,14 @@ internal fun WorkoutFab(state: WorkoutState?, onStart: () -> Unit, onResume: () 
         }
         ExtendedFloatingActionButton(
             onClick = onResume,
+            containerColor = container,
+            contentColor = content,
+            shape = fabShape,
             icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
             text = {
                 Text(
                     stringResource(R.string.workout_resume_fab, formatElapsed(now - state.sessionStartedAt)),
+                    style = LocalTextStyle.current.tabular(),
                     maxLines = 1
                 )
             }
@@ -199,8 +213,7 @@ internal fun DashboardState.WorkoutPickerSheet(
             item(key = "title") {
                 Text(
                     text = stringResource(R.string.workout_picker_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -299,23 +312,27 @@ internal fun DashboardState.WorkoutPickerSheet(
     val conflictId = conflictRoutineId
     val conflictRoutine = conflictId?.let { id -> routines.firstOrNull { it.id == id } }
     if (conflictRoutine != null && activeState != null) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { conflictRoutineId = null },
             title = { Text(stringResource(R.string.workout_active_title)) },
             text = { Text(stringResource(R.string.workout_active_message, activeState.routineName)) },
+            scrollable = true,
             confirmButton = {
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = {
+                FormDialogStackedActions(
+                    primaryText = stringResource(R.string.workout_resume),
+                    onPrimary = {
                         conflictRoutineId = null
                         onDismiss()
                         onOpenWorkout()
-                    }) { Text(stringResource(R.string.workout_resume)) }
-                    TextButton(onClick = {
-                        conflictRoutineId = null
-                        attemptStart(conflictRoutine.id, replaceActive = true)
-                    }) { Text(stringResource(R.string.workout_finish_and_start, conflictRoutine.name)) }
-                    TextButton(onClick = { conflictRoutineId = null }) { Text(stringResource(R.string.cancel)) }
-                }
+                    },
+                    secondary = listOf(
+                        FormStackedAction(stringResource(R.string.workout_finish_and_start, conflictRoutine.name)) {
+                            conflictRoutineId = null
+                            attemptStart(conflictRoutine.id, replaceActive = true)
+                        }
+                    ),
+                    onDismiss = { conflictRoutineId = null }
+                )
             }
         )
     }
@@ -355,7 +372,7 @@ private fun RoutineRow(name: String, freshness: RoutineFreshness, date: String?,
 private fun FreshnessRing(freshness: RoutineFreshness) {
     val colors = MaterialTheme.colorScheme
     val color = when (freshness.level) {
-        FreshnessLevel.TODAY -> colors.secondary
+        FreshnessLevel.TODAY -> AppTheme.extendedColors.success
         FreshnessLevel.RECENT -> colors.outline
         FreshnessLevel.DUE -> colors.tertiary
         FreshnessLevel.OVERDUE -> colors.error

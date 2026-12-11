@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +76,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -138,6 +142,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.offlinelabs.nutcracker.FoodLogApplication
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.data.service.ExerciseImageService
 import com.offlinelabs.nutcracker.ui.components.exercise.ExerciseImageSlideshow
@@ -218,6 +223,8 @@ private val CardShapeGap = 12.dp
 @Composable
 fun WorkoutScreen(
     onNavigateBack: () -> Unit,
+    /** The workout was finished here; gets the finished session's id (default: just leave). */
+    onFinished: (sessionId: Long) -> Unit = { onNavigateBack() },
     topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -235,8 +242,10 @@ fun WorkoutScreen(
     var vibrate by rememberSaveable { mutableStateOf(settings.workoutVibrate) }
 
     // The workout ended (finished here or elsewhere): nothing left to show. Not before restore().
+    var finishing by remember { mutableStateOf(false) }
     LaunchedEffect(state == null, restored) {
-        if (restored && state == null) onNavigateBack()
+        // Finishing here navigates to the summary itself; don't also go back
+        if (restored && state == null && !finishing) onNavigateBack()
     }
 
     // Notifications permission (API 33+): asked once per install; a denial just hides the notification
@@ -271,7 +280,7 @@ fun WorkoutScreen(
         return
     }
 
-    val actions = remember(controller, onNavigateBack) {
+    val actions = remember(controller, onNavigateBack, onFinished) {
         WorkoutActions(
             onDone = controller::done,
             onStartNow = controller::startNow,
@@ -279,7 +288,11 @@ fun WorkoutScreen(
             onAdjustRest = controller::adjustRest,
             onEdit = controller::editCurrent,
             onAdjust = { reps, weight -> controller.adjustCurrent(reps, weight) },
-            onFinish = { scope.launch { controller.finish(); onNavigateBack() } },
+            onFinish = {
+                val sessionId = current.sessionId
+                finishing = true
+                scope.launch { controller.finish(); onFinished(sessionId) }
+            },
             onSetRest = controller::setRest,
             onSetAutoStart = controller::setAutoStart,
             onJump = controller::jumpTo,
@@ -568,61 +581,74 @@ private fun WorkoutTopBar(
     onSettings: () -> Unit,
     extraActions: @Composable RowScope.() -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
+    AppTopBar(
+        title = title,
+        onBack = onBack,
+        // The screen already pads for the system bars (safeDrawingPadding)
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        titleMaxLines = 2,
+        actions = {
+            extraActions()
+            val accent = FormDefaults.colors().accent
+            var menuOpen by remember { mutableStateOf(false) }
+            // Actions sit 8 dp apart (S-042); settings and the keep-screen-on toggle share an overflow
+            // menu so the title keeps room at 360 dp
+            IconButton(onClick = onJumpList, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.FormatListBulleted,
+                    contentDescription = stringResource(R.string.workout_jump_cd),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.workout_more_cd),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    val keepLabel = stringResource(R.string.workout_setting_keep_on)
+                    val stateText = stringResource(if (caffeineOn) R.string.workout_state_on else R.string.workout_state_off)
+                    DropdownMenuItem(
+                        text = { Text(keepLabel) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.LightMode,
+                                contentDescription = null,
+                                tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = { Switch(checked = caffeineOn, onCheckedChange = null) },
+                        onClick = { onCaffeine(!caffeineOn) },
+                        modifier = Modifier.semantics {
+                            role = Role.Switch
+                            stateDescription = stateText
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.workout_settings_cd)) },
+                        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                        onClick = { menuOpen = false; onSettings() }
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            TextButton(
+                onClick = onFinish,
+                colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
+            ) {
+                Text(
+                    stringResource(R.string.workout_finish_short),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            modifier = Modifier.weight(1f)
-        )
-        extraActions()
-        val accent = FormDefaults.colors().accent
-        val iconSize = Modifier.size(40.dp)
-        IconToggleButton(checked = caffeineOn, onCheckedChange = onCaffeine, modifier = iconSize) {
-            Icon(
-                imageVector = if (caffeineOn) Icons.Filled.Coffee else Icons.Outlined.Coffee,
-                contentDescription = stringResource(R.string.workout_caffeine_cd),
-                tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onBackground
-            )
-        }
-        IconButton(onClick = onJumpList, modifier = iconSize) {
-            Icon(
-                Icons.AutoMirrored.Filled.FormatListBulleted,
-                contentDescription = stringResource(R.string.workout_jump_cd),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
-        }
-        IconButton(onClick = onSettings, modifier = iconSize) {
-            Icon(
-                Icons.Filled.Tune,
-                contentDescription = stringResource(R.string.workout_settings_cd),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
-        }
-        TextButton(
-            onClick = onFinish,
-            colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
-        ) {
-            Text(
-                stringResource(R.string.workout_finish_short),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -679,7 +705,7 @@ private fun PhaseCard(
         PhaseCue.REST -> { container = scheme.tertiaryContainer; content = scheme.onTertiaryContainer }
         PhaseCue.EXTRA_REST -> {
             // The error container is faint in light mode, so the cue is the pulsing thick border
-            container = lerp(scheme.errorContainer, scheme.error.copy(alpha = 0.35f), pulse)
+            container = lerp(scheme.errorContainer, lerp(scheme.errorContainer, scheme.error, 0.35f), pulse)
             content = scheme.onErrorContainer
         }
     }
@@ -767,7 +793,7 @@ private fun PhaseCard(
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = content.copy(alpha = 0.08f),
                         labelColor = content,
-                        selectedContainerColor = content.copy(alpha = 0.3f),
+                        selectedContainerColor = content.copy(alpha = 0.22f),
                         selectedLabelColor = content,
                         selectedLeadingIconColor = content
                     )
@@ -781,7 +807,7 @@ private fun PhaseCard(
 private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> Unit, onEditRest: () -> Unit) {
     val editRestLabel = stringResource(R.string.workout_rest_dialog_title)
     val chipColors = ButtonDefaults.filledTonalButtonColors(
-        containerColor = content.copy(alpha = 0.16f),
+        containerColor = content.copy(alpha = 0.12f),
         contentColor = content
     )
     val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
@@ -987,10 +1013,15 @@ private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
     val primary = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
     val labelStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
     val buttonModifier = Modifier.height(72.dp)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     when (phaseCue(state)) {
         PhaseCue.ACTIVE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = actions.onDone,
+                onClick = {
+                    // Set completed (S-026); follows the system touch-feedback setting
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                    actions.onDone()
+                },
                 modifier = buttonModifier.weight(3f),
                 colors = primary,
                 contentPadding = PaddingValues(horizontal = 12.dp)
@@ -1137,7 +1168,6 @@ private fun WorkoutSettingsSheet(
             Text(
                 text = stringResource(R.string.workout_settings_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Row(
@@ -1272,7 +1302,6 @@ private fun WorkoutJumpSheet(
             Text(
                 text = stringResource(R.string.workout_jump_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             state.items.forEachIndexed { index, item ->
@@ -1285,7 +1314,7 @@ private fun WorkoutJumpSheet(
                     else -> null
                 }
                 val setsText = stringResource(R.string.workout_jump_sets, item.doneCount, item.targetSets)
-                val detail = if (status != null) setsText + " · " + stringResource(status) else setsText
+                val detail = if (status != null) stringResource(R.string.pair_dot_format, setsText, stringResource(status)) else setsText
                 val textColor = if (current) scheme.onPrimaryContainer else scheme.onSurface
                 Row(
                     Modifier

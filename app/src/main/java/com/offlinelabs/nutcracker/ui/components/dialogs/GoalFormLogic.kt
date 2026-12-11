@@ -156,3 +156,49 @@ fun buildUserGoal(
         sodiumGoal_mg = parseWholeGoal(saltMg) ?: return null
     )
 }
+
+// ----- Typed macro grams (S-073): the same constraints as dragging the bar -----
+
+/** Keys of the macros, shared by the bar's lock set and the typed fields. */
+const val MACRO_CARBS = "CARBS"
+const val MACRO_PROTEIN = "PROTEIN"
+const val MACRO_FAT = "FAT"
+
+/** At most this many macros can be locked at once. */
+const val MAX_LOCKED_MACROS = 2
+
+/** Grams a macro takes from a raw value: whole grams, never negative. The bar's drag and typed fields both use it. */
+fun wholeMacroGrams(raw: Double): Int = if (raw.isNaN()) 0 else raw.roundToInt().coerceAtLeast(0)
+
+/** Whole grams for the text typed in a macro field (comma or dot); blank counts as 0; null if not a number. */
+fun typedMacroGrams(text: String): Int? {
+    if (text.isBlank()) return 0
+    return parseDecimal(text)?.let(::wholeMacroGrams)
+}
+
+/**
+ * The (carbs, protein, fat) grams after typing [text] into [macro]. Null (nothing changes) when the
+ * text isn't a number or the macro is in [locked]: a locked macro can't be changed, as with the bar.
+ */
+fun macrosAfterTyping(
+    current: Triple<Int, Int, Int>,
+    macro: String,
+    text: String,
+    locked: Set<String> = emptySet()
+): Triple<Int, Int, Int>? {
+    if (macro in locked) return null
+    val grams = typedMacroGrams(text) ?: return null
+    return when (macro) {
+        MACRO_CARBS -> current.copy(first = grams)
+        MACRO_PROTEIN -> current.copy(second = grams)
+        MACRO_FAT -> current.copy(third = grams)
+        else -> null
+    }
+}
+
+/** [locked] after toggling [macro]: unlocks it, or locks it unless [MAX_LOCKED_MACROS] are already locked. */
+fun toggleMacroLock(locked: Set<String>, macro: String): Set<String> = when {
+    macro in locked -> locked - macro
+    locked.size < MAX_LOCKED_MACROS -> locked + macro
+    else -> locked
+}

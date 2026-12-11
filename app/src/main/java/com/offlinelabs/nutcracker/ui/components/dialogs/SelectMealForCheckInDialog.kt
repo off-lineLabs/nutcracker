@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -40,7 +41,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -48,6 +48,11 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
+import com.offlinelabs.nutcracker.ui.components.AddAction
+import com.offlinelabs.nutcracker.ui.components.AddActionButton
+import com.offlinelabs.nutcracker.ui.components.AddActionSheet
+import com.offlinelabs.nutcracker.ui.components.EmptyState
+import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
@@ -60,11 +65,14 @@ import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
+import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
 import com.offlinelabs.nutcracker.ui.theme.brandAccentShade
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.offlinelabs.nutcracker.ui.components.lists.ReorderSwipeAction
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -83,6 +91,7 @@ fun MealPickerContent(
     onSearchMeal: () -> Unit = {},
     onScanBarcode: () -> Unit = {},
     onSelectRecipe: () -> Unit = {},
+    onManageRecipes: () -> Unit = {},
     modifier: Modifier = Modifier,
     registerElementCoordinates: ((String, Offset, androidx.compose.ui.geometry.Size) -> Unit)? = null,
     /** [meals] sorted and grouped for display; defaults to one ungrouped group in the given order. */
@@ -125,6 +134,22 @@ fun MealPickerContent(
     var selectedMealId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedMeal = selectedMealId?.let { id -> meals.find { it.id == id } }
     val density = LocalDensity.current
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+
+    if (showAddSheet) {
+        AddActionSheet(
+            actions = listOf(
+                AddAction(Icons.Filled.QrCodeScanner, stringResource(R.string.scan_barcode), onScanBarcode),
+                AddAction(Icons.Filled.Search, stringResource(R.string.search_meal_database), onSearchMeal),
+                AddAction(Icons.Filled.Edit, stringResource(R.string.add_food_type_it_in), onAddMeal),
+                AddAction(Icons.Filled.Restaurant, stringResource(R.string.add_food_from_recipe), onSelectRecipe)
+            ),
+            secondaryActions = listOf(
+                AddAction(Icons.Filled.Restaurant, stringResource(R.string.manage_recipes), onManageRecipes)
+            ),
+            onDismiss = { showAddSheet = false }
+        )
+    }
 
     selectedMeal?.let { meal ->
         UnifiedMealDetailsDialog(
@@ -223,11 +248,15 @@ fun MealPickerContent(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 20.dp)
     ) {
-        item(key = "scan_barcode") {
-            Button(
-                onClick = onScanBarcode,
+        // An empty list offers the same action in its empty state instead
+        if (meals.isNotEmpty() || hiddenMeals.isNotEmpty()) item(key = "add_food") {
+            AddActionButton(
+                label = stringResource(R.string.add_food),
+                containerColor = AppTheme.extendedColors.mealAction,
+                contentColor = AppTheme.extendedColors.onMealAction,
+                onClick = { showAddSheet = true },
+                icon = Icons.Filled.Add,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .listSidePadding()
                     .onGloballyPositioned { coordinates: LayoutCoordinates ->
                         val bounds = coordinates.boundsInWindow()
@@ -236,60 +265,21 @@ fun MealPickerContent(
                             width = bounds.width + padding * 2,
                             height = bounds.height + padding * 2
                         )
-                        registerElementCoordinates?.invoke("barcode_button", bounds.center, size)
-                    },
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(0))
-            ) {
-                Icon(imageVector = Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.scan_barcode))
-            }
-        }
-
-        item(key = "search_database") {
-            Button(
-                onClick = onSearchMeal,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(1))
-            ) {
-                Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.search_meal_database))
-            }
-        }
-
-        item(key = "type_information") {
-            Button(
-                onClick = onAddMeal,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(2))
-            ) {
-                Icon(painter = painterResource(R.drawable.ic_ballot), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.type_information))
-            }
-        }
-
-        item(key = "recipes") {
-            Button(
-                onClick = onSelectRecipe,
-                modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccentShade(3))
-            ) {
-                Icon(imageVector = Icons.Filled.Restaurant, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.my_recipes))
-            }
+                        registerElementCoordinates?.invoke("add_food_button", bounds.center, size)
+                    }
+            )
         }
 
         // With hidden foods around, the bar (and its eye toggle) stays even when no food is visible
         if (meals.isEmpty() && hiddenMeals.isEmpty()) {
             item(key = "no_meals") {
-                Text(
-                    text = stringResource(R.string.no_meals_added),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.listSidePadding().padding(top = 16.dp)
+                EmptyState(
+                    icon = Icons.Filled.Restaurant,
+                    title = stringResource(R.string.food_list_empty_title),
+                    message = stringResource(R.string.food_list_empty_message),
+                    actionLabel = stringResource(R.string.add_food),
+                    onAction = { showAddSheet = true },
+                    modifier = Modifier.listSidePadding()
                 )
             }
         } else {
@@ -313,6 +303,12 @@ fun MealPickerContent(
                         enabled = draggable,
                         handleDescription = stringResource(R.string.reorder_handle_description, meal.name),
                         onDragStopped = { onReorder(group.key, reorder.groupOrder(group.key)) },
+                        onMoveUp = if (draggable && reorder.canMoveBy(rowKey, -1)) {
+                            { reorder.moveBy(rowKey, -1)?.let { onReorder(group.key, it) } }
+                        } else null,
+                        onMoveDown = if (draggable && reorder.canMoveBy(rowKey, 1)) {
+                            { reorder.moveBy(rowKey, 1)?.let { onReorder(group.key, it) } }
+                        } else null,
                         // The handle lives in the swipe panel instead of beside the row
                         showHandle = false
                     ) { handleModifier ->
@@ -386,26 +382,44 @@ private fun MealRow(
         // Food is the first page: a swipe left turns to Home, so the actions open with a swipe right
         revealFromLeft = true,
         highlight = if (logged) colors.accent.copy(alpha = LOGGED_ROW_TINT_ALPHA) else null,
-        indicator = if (logged) colors.accent else null,
         actions = {
             if (draggable) {
-                SwipeAction(
-                    icon = Icons.Filled.DragIndicator,
+                ReorderSwipeAction(
                     label = stringResource(R.string.reorder_handle_description, meal.name),
                     background = MaterialTheme.colorScheme.outline,
                     content = MaterialTheme.colorScheme.surface,
-                    modifier = handleModifier,
-                    onClick = {}
+                    handleModifier = handleModifier
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), colors.accent, colors.onAccent, onClick = onEdit)
             if (onRestore != null) {
-                SwipeAction(Icons.Filled.Visibility, stringResource(R.string.restore_food, meal.name), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onRestore)
+                SwipeAction(Icons.Filled.Visibility, stringResource(R.string.restore_food, meal.name), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, onClick = onRestore)
             } else {
-                SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
+                SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, onClick = onHide)
             }
         },
+        accessibilityActions = listOfNotNull(
+            CustomAccessibilityAction(stringResource(R.string.edit)) { onEdit(); true },
+            if (onRestore != null) {
+                CustomAccessibilityAction(stringResource(R.string.restore_food, meal.name)) { onRestore(); true }
+            } else {
+                CustomAccessibilityAction(stringResource(R.string.hide_food)) { onHide(); true }
+            }
+        ),
         onClick = onClick,
+        title = {
+            Text(
+                text = meal.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(if (hidden) HIDDEN_ROW_ALPHA else 1f)
+            )
+        },
+        // The tallest thing on line 2: the amount box with the kcal under it
+        lineMinHeight = MealLineMinHeight,
         controls = {
             val box: @Composable () -> Unit = {
                 LogCheckBox(
@@ -453,70 +467,72 @@ private fun MealRow(
                     )
                 }
             }
+            // The kcal sit centred under the amount box
+            val amountWithKcal: @Composable () -> Unit = {
+                // Fixed to the box width: a wider kcal text (large font) spills into the gaps
+                // instead of shifting the box out of line with the other rows
+                Column(modifier = Modifier.width(MealAmountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+                    amount()
+                    Text(
+                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true).alpha(if (hidden) HIDDEN_ROW_ALPHA else 1f)
+                    )
+                }
+            }
             if (controlsFirst) {
                 box()
-                amount()
+                amountWithKcal()
             } else {
-                amount()
+                amountWithKcal()
                 box()
             }
         }
     ) {
         val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
         Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 48.dp) }
-        // Name on one line across the row; kcal and NOVA under it, with the eye and chevron beside them
-        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+        // NOVA right of the photo; its slot is always reserved (the text is drawn invisible when
+        // the food has none) so the eye and chevron don't move between rows
+        val nova = meal.novaClassification?.takeIf { it.group in 1..4 }
+        Box(Modifier.height(QuickTouchSize).alpha(fade), contentAlignment = Alignment.CenterStart) {
             Text(
-                text = meal.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                fontWeight = FontWeight.Medium,
-                textDecoration = if (hidden) TextDecoration.LineThrough else null,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = stringResource(R.string.nova_group_format, nova?.group ?: 4),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (nova != null) com.offlinelabs.nutcracker.ui.theme.novaGroupColor(nova.group) else Color.Transparent,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alpha(fade)
+                softWrap = false,
+                modifier = if (nova != null) Modifier else Modifier.clearAndSetSemantics {}
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Right under the name; the eye and chevron sit a little lower, centred on their touch area
-                Column(modifier = Modifier.weight(1f).align(Alignment.Top).alpha(fade)) {
-                    Text(
-                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+        }
+        Spacer(Modifier.weight(1f))
+        if (onRestore != null) {
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onRestore, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        Icons.Filled.Visibility,
+                        contentDescription = stringResource(R.string.restore_food, meal.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // Only real NOVA groups (1–4); some imported foods carry a 0
-                    meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
-                        Text(
-                            text = stringResource(R.string.nova_group_format, nova.group),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = novaColor(nova.group),
-                            maxLines = 1
-                        )
-                    }
                 }
-                if (onRestore != null) {
-                    IconButton(onClick = onRestore, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            Icons.Filled.Visibility,
-                            contentDescription = stringResource(R.string.restore_food, meal.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (logged) {
-                    val rotation by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        label = "chevron"
+            }
+        }
+        if (logged) {
+            val rotation by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chevron"
+            )
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation }
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                        )
-                    }
                 }
             }
         }
@@ -592,6 +608,9 @@ private const val HIDDEN_ROW_ALPHA = 0.5f
 
 /** Width of a row's amount box (wheel or total). */
 private val MealAmountWidth = 60.dp
+
+/** Line 2 of a food row: the 48dp amount box with its kcal line under it. */
+private val MealLineMinHeight = 64.dp
 
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
@@ -701,9 +720,13 @@ private fun FoodLogList(
             }
             val details: @Composable () -> Unit = {
                 Text(
-                    text = time + " · " + stringResource(
-                        R.string.kcal_value_format,
-                        kotlin.math.round(meal.calories * log.servingSize).toLong().toString()
+                    text = stringResource(
+                        R.string.pair_dot_format,
+                        time,
+                        stringResource(
+                            R.string.kcal_value_format,
+                            kotlin.math.round(meal.calories * log.servingSize).toLong().toString()
+                        )
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -807,12 +830,3 @@ private fun MealThumbnail(meal: Meal, size: Dp = 40.dp) {
 
 /** Alpha of the accent tint behind a logged row (readable in light and dark). */
 private const val LOGGED_ROW_TINT_ALPHA = 0.12f
-
-/** NOVA 1 green … 4 red, as on the food details. */
-private fun novaColor(group: Int): Color = when (group) {
-    1 -> Color(0xFF4CAF50)
-    2 -> Color(0xFF8BC34A)
-    3 -> Color(0xFFFF9800)
-    4 -> Color(0xFFF44336)
-    else -> Color(0xFF9E9E9E)
-}

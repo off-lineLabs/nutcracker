@@ -1,27 +1,28 @@
 package com.offlinelabs.nutcracker.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import com.offlinelabs.nutcracker.R
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry
 import com.offlinelabs.nutcracker.data.dao.DailyExerciseEntry
 import com.offlinelabs.nutcracker.ui.components.items.CheckInItem
 import com.offlinelabs.nutcracker.ui.components.items.ExerciseItem
+import com.offlinelabs.nutcracker.ui.components.items.HistoryRowTextInset
+import com.offlinelabs.nutcracker.data.gymLabel
+import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -50,9 +51,12 @@ fun FilterableHistoryView(
     onEditMeal: (DailyNutritionEntry) -> Unit,
     onEditExercise: (DailyExerciseEntry) -> Unit,
     /** Sets of the exercise check-ins by check-in id (varied sets are listed one by one). */
-    exerciseSets: Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>> = emptyMap()
+    exerciseSets: Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>> = emptyMap(),
+    /** Whether the day shown is today (the empty state says "today" only then). */
+    isToday: Boolean = true
 ) {
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     
     // Convert to unified history items and sort by timestamp
     val allHistoryItems = remember(mealEntries, exerciseEntries) {
@@ -83,7 +87,7 @@ fun FilterableHistoryView(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // Filter bubbles - centered layout
+        // Filter chips: labelled, with a selected state (S-049)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,29 +95,21 @@ fun FilterableHistoryView(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Exercises filter (left) - icon only
-            FilterBubble(
-                text = null,
+            HistoryFilterChip(
+                text = stringResource(R.string.exercises),
                 isSelected = selectedFilter == HistoryFilter.EXERCISES,
                 onClick = { selectedFilter = HistoryFilter.EXERCISES },
-                modifier = Modifier.size(48.dp),
                 painter = painterResource(R.drawable.ic_sprint)
             )
-            
-            // All filter (center)
-            FilterBubble(
+            HistoryFilterChip(
                 text = stringResource(R.string.all),
                 isSelected = selectedFilter == HistoryFilter.ALL,
-                onClick = { selectedFilter = HistoryFilter.ALL },
-                modifier = Modifier.padding(horizontal = 16.dp)
+                onClick = { selectedFilter = HistoryFilter.ALL }
             )
-            
-            // Meals filter (right) - icon only
-            FilterBubble(
-                text = null,
+            HistoryFilterChip(
+                text = stringResource(R.string.meals),
                 isSelected = selectedFilter == HistoryFilter.MEALS,
                 onClick = { selectedFilter = HistoryFilter.MEALS },
-                modifier = Modifier.size(48.dp),
                 icon = Icons.Filled.Restaurant
             )
         }
@@ -122,25 +118,35 @@ fun FilterableHistoryView(
         
         // Content based on filter
         if (filteredItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = when (selectedFilter) {
-                        HistoryFilter.ALL -> stringResource(R.string.no_activities_today)
-                        HistoryFilter.MEALS -> stringResource(R.string.no_meals_today)
-                        HistoryFilter.EXERCISES -> stringResource(R.string.no_exercises_today)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            EmptyState(
+                icon = when (selectedFilter) {
+                    HistoryFilter.ALL -> Icons.Rounded.History
+                    HistoryFilter.MEALS -> Icons.Filled.Restaurant
+                    HistoryFilter.EXERCISES -> Icons.Rounded.FitnessCenter
+                },
+                title = stringResource(if (isToday) R.string.history_empty_title_today else R.string.history_empty_title_day),
+                message = stringResource(
+                    when (selectedFilter) {
+                        HistoryFilter.ALL -> R.string.history_empty_all
+                        HistoryFilter.MEALS -> R.string.history_empty_meals
+                        HistoryFilter.EXERCISES -> R.string.history_empty_exercises
+                    }
                 )
-            }
+            )
         } else {
             Column {
-                filteredItems.take(30).forEach { item ->
+                val visibleItems = historyVisibleItems(filteredItems, showAll)
+                val gymLabels = gymRunLabels(visibleItems)
+                visibleItems.forEachIndexed { index, item ->
+                    gymLabels[index]?.let { (gymName, gymUnit) ->
+                        Text(
+                            text = gymLabel(gymName, gymUnit),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = appTextSecondaryColor(),
+                            modifier = Modifier
+                                .padding(start = HistoryRowTextInset, top = 4.dp)
+                        )
+                    }
                     when (item) {
                         is HistoryItem.MealItem -> {
                             CheckInItem(
@@ -157,93 +163,67 @@ fun FilterableHistoryView(
                         }
                     }
                 }
+                // Nothing is dropped silently: say that more exist and let the user show them
+                if (!showAll && filteredItems.size > HISTORY_INITIAL_LIMIT) {
+                    TextButton(
+                        onClick = { showAll = true },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(stringResource(R.string.history_show_all, filteredItems.size))
+                    }
+                }
             }
         }
     }
 }
 
+/**
+ * Gym labels for the list: the index of the first row of each run of consecutive exercises of the
+ * same gym (name and unit) maps to that gym. Shared exercises (no gym) and meals break a run and get no label.
+ */
+internal fun gymRunLabels(items: List<HistoryItem>): Map<Int, Pair<String, String?>> {
+    val labels = mutableMapOf<Int, Pair<String, String?>>()
+    var current: Pair<String, String?>? = null
+    items.forEachIndexed { index, item ->
+        val entry = (item as? HistoryItem.ExerciseItem)?.entry
+        val gym = entry?.gymName?.let { it to entry.gymUnit }
+        if (gym != null && gym != current) labels[index] = gym
+        current = gym
+    }
+    return labels
+}
+
+/** How many history rows are listed before "Show all N". */
+internal const val HISTORY_INITIAL_LIMIT = 30
+
+/** The rows to list: the first [limit] unless [showAll]. Nothing is dropped without a way to see it. */
+internal fun <T> historyVisibleItems(items: List<T>, showAll: Boolean, limit: Int = HISTORY_INITIAL_LIMIT): List<T> =
+    if (showAll || items.size <= limit) items else items.take(limit)
+
 @Composable
-private fun FilterBubble(
-    text: String?,
+private fun HistoryFilterChip(
+    text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     painter: Painter? = null
 ) {
-    val backgroundColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(backgroundColor)
-            .clickable { onClick() }
-            .then(
-                if (text != null) {
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                } else {
-                    Modifier // No padding for icon-only bubbles
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (text != null) {
-            // Text + optional icon layout
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                icon?.let {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                painter?.let {
-                    Icon(
-                        painter = it,
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = contentColor
-                )
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        modifier = modifier,
+        label = { Text(text = text, maxLines = 1) },
+        leadingIcon = if (icon == null && painter == null) null else {
+            {
+                icon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                painter?.let { Icon(painter = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             }
-        } else {
-            // Icon-only layout
-            icon?.let {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            painter?.let {
-                Icon(
-                    painter = it,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-    }
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+        )
+    )
 }

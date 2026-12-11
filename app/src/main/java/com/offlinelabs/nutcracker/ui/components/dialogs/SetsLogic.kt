@@ -1,5 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.data.model.ExerciseSet
+
 /*
  * Pure logic behind a strength row's set list on the Exercise tab, kept free of Compose so it can
  * be unit tested.
@@ -43,4 +45,20 @@ fun setsTick(doneCount: Int, planned: Int): SetsTick = when {
     doneCount <= 0 -> SetsTick.NONE
     doneCount < planned -> SetsTick.PARTIAL
     else -> SetsTick.ALL
+}
+
+/**
+ * What the Exercise tab's box shows under it: the "HH:mm" of the exercise's first check-in of the
+ * day (a set's own tick time when it has one), with "…" appended when check-ins or sets were done
+ * at different times. Null when nothing is logged. In a routine group ([routineId] set) only
+ * check-ins made under it or without a routine count, as for [sessionLog].
+ */
+fun exerciseDayTime(dayLogs: List<DayLog>, daySets: Map<Long, List<ExerciseSet>>, exerciseId: Long, routineId: Long?): String? {
+    val logs = dayLogs.filter { it.exerciseId == exerciseId && (routineId == null || it.routineId == null || it.routineId == routineId) }
+    val times = logs.flatMap { log ->
+        val sets = daySets[log.logId].orEmpty()
+        if (sets.isEmpty()) listOf(log.logDateTime) else sets.map { it.completedAt ?: log.logDateTime }
+    }.mapNotNull { it.takeIf { t -> t.length >= 16 }?.substring(11, 16) }.distinct().sorted()
+    val first = times.firstOrNull() ?: return null
+    return if (times.size > 1) "$first…" else first
 }

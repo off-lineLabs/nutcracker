@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +23,7 @@ import com.offlinelabs.nutcracker.FoodLogApplication
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.SettingsManager
+import com.offlinelabs.nutcracker.ui.components.tutorial.ScrollHandChoice
 import com.offlinelabs.nutcracker.ui.components.tutorial.SpotlightOverlay
 import com.offlinelabs.nutcracker.ui.components.tutorial.TutorialStep
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
-import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
 import com.offlinelabs.nutcracker.ui.theme.appSurfaceVariantColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,6 +77,8 @@ fun DashboardScreen(
         }
     }
     state.CollectDashboardData(onPageChanged, onDateChanged)
+    state.ShowFoodFlowEvents()
+    state.ShowExerciseFlowEvents()
     state.TutorialEffects(shouldShowTutorial)
 
     // Back from Food or Exercise returns to Home; on Home back behaves as before.
@@ -84,16 +86,21 @@ fun DashboardScreen(
         state.coroutineScope.launch { state.pagerState.animateScrollToPage(DASHBOARD_PAGE_HOME) }
     }
 
-    state.DashboardScaffold(
-        onNavigateToSettings = onNavigateToSettings,
-        onNavigateToAnalytics = onNavigateToAnalytics,
-        onNavigateToHelp = onNavigateToHelp,
-        onNavigateToWorkout = onNavigateToWorkout
-    )
+    // While the tutorial overlay (a modal pane) shows, the screen behind is hidden from TalkBack
+    Box(
+        modifier = if (state.tutorialState.isActive) Modifier.clearAndSetSemantics { } else Modifier
+    ) {
+        state.DashboardScaffold(
+            onNavigateToSettings = onNavigateToSettings,
+            onNavigateToAnalytics = onNavigateToAnalytics,
+            onNavigateToHelp = onNavigateToHelp,
+            onNavigateToWorkout = onNavigateToWorkout
+        )
 
-    state.FoodDialogs()
-    state.ExerciseDialogs()
-    state.HomeDialogs()
+        state.FoodDialogs()
+        state.ExerciseDialogs()
+        state.HomeDialogs()
+    }
     state.TutorialOverlay(onTutorialCompleted)
 }
 
@@ -124,7 +131,6 @@ private fun DashboardState.DashboardScaffold(
     }
     val gradientStartColor = appBackgroundColor()
     val gradientEndColor = appSurfaceVariantColor()
-    val innerContainerBackgroundColor = appSurfaceColor()
 
     Scaffold(
         topBar = {
@@ -179,16 +185,8 @@ private fun DashboardState.DashboardScaffold(
                     // The lists sit directly on the page, using the full width
                     DASHBOARD_PAGE_FOOD -> FoodTab()
                     DASHBOARD_PAGE_EXERCISE -> ExerciseTab()
-                    // Home keeps its card
-                    else -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            .background(color = innerContainerBackgroundColor.copy(alpha = 0.8f), shape = RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                    ) {
-                        HomeTab()
-                    }
+                    // Home sits on the page too: grouped by spacing and section headers (S-037)
+                    else -> HomeTab()
                 }
             }
         }
@@ -210,47 +208,25 @@ private fun DashboardState.DashboardScaffold(
 @Composable
 private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
     val context = LocalContext.current
-    LaunchedEffect(shouldShowTutorial, settingsManager?.hasCompletedTutorial()) {
-        if (settingsManager != null && (shouldShowTutorial || !settingsManager.hasCompletedTutorial())) {
-            tutorialState.startTutorial(createTutorialSteps(elementCoordinates, context))
+    // Started only by the app shell's flag (set once the terms are accepted), never by itself
+    LaunchedEffect(shouldShowTutorial) {
+        if (settingsManager != null && shouldShowTutorial && !tutorialState.isActive) {
+            tutorialState.startTutorial(createTutorialSteps(elementCoordinates, context, settingsManager))
         }
     }
 
     // Point the current step at its target once the target's position is known
-    LaunchedEffect(elementCoordinates, tutorialState.currentStepIndex, showHistorySpotlight) {
+    LaunchedEffect(elementCoordinates, tutorialState.currentStepIndex) {
         val currentStep = tutorialState.getCurrentStep()
         if (currentStep != null && elementCoordinates.isNotEmpty()) {
             val stepId = getStepIdFromIndex(tutorialState.currentStepIndex)
             val coordinates = elementCoordinates[stepId]
-            // The history step waits for its scroll to finish (showHistorySpotlight)
-            val shouldUpdate = coordinates != null && (stepId != "check_in_history" || showHistorySpotlight)
-            if (shouldUpdate && coordinates != null) {
+            if (coordinates != null) {
                 tutorialState.steps[tutorialState.currentStepIndex] = currentStep.copy(
                     targetOffset = coordinates.first,
                     targetSize = coordinates.second
                 )
             }
-        }
-    }
-
-    // Scroll Home to the supplements and history steps
-    LaunchedEffect(tutorialState.currentStepIndex) {
-        when (tutorialState.currentStepIndex) {
-            7 -> {
-                // Supplements: centre them a little better
-                showHistorySpotlight = true
-                delay(100)
-                lazyListState.animateScrollToItem(2, scrollOffset = -100)
-            }
-            8 -> {
-                // History: hide the spotlight during the scroll, show it once the layout settled
-                showHistorySpotlight = false
-                delay(100)
-                lazyListState.animateScrollToItem(3)
-                delay(500)
-                showHistorySpotlight = true
-            }
-            else -> showHistorySpotlight = true
         }
     }
 
@@ -273,31 +249,75 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
                 currentStep.showDialog()
             } else {
                 val wasLastStep = tutorialState.currentStepIndex == tutorialState.steps.size - 1
-                tutorialState.nextStep()
                 if (wasLastStep) {
+                    tutorialState.nextStep()
+                    coroutineScope.launch { lazyListState.scrollToItem(0) }
                     settingsManager?.setTutorialCompleted()
                     onTutorialCompleted()
+                } else {
+                    goToTutorialStep(tutorialState.currentStepIndex + 1)
                 }
             }
         },
         onSkip = {
             tutorialState.skipTutorial()
+            coroutineScope.launch { lazyListState.scrollToItem(0) }
             settingsManager?.setTutorialCompleted()
             onTutorialCompleted()
         },
-        onPrevious = { tutorialState.previousStep() }
+        onPrevious = { if (tutorialState.currentStepIndex > 0) goToTutorialStep(tutorialState.currentStepIndex - 1) },
+        stepIndex = tutorialState.currentStepIndex,
+        stepCount = tutorialState.steps.size,
+        moving = tutorialStepping
     )
+}
+
+/**
+ * Moves the tutorial to [index]: Home is scrolled to that step's target *first* (supplements,
+ * history, or back to the top), and the step is shown only once the scroll is done, with its
+ * target's fresh position. So the spotlight makes one slide to the right place instead of
+ * chasing the list while it scrolls. Taps during the scroll are ignored.
+ */
+private fun DashboardState.goToTutorialStep(index: Int) {
+    if (tutorialStepping) return
+    tutorialStepping = true
+    coroutineScope.launch {
+        try {
+            val stepId = getStepIdFromIndex(index)
+            val atTop = lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
+            val scrolled = when (stepId) {
+                "supplement_pill" -> { lazyListState.animateScrollToItem(2, scrollOffset = -100); true }
+                "check_in_history" -> { lazyListState.animateScrollToItem(3); true }
+                else -> if (!atTop) { lazyListState.animateScrollToItem(0); true } else false
+            }
+            // Let the targets report their positions after the scroll
+            if (scrolled) repeat(2) { withFrameNanos { } }
+            if (!tutorialState.isActive) return@launch
+            elementCoordinates[stepId]?.let { (offset, size) ->
+                tutorialState.steps.getOrNull(index)?.let { step ->
+                    tutorialState.steps[index] = step.copy(targetOffset = offset, targetSize = size)
+                }
+            }
+            if (index > tutorialState.currentStepIndex) tutorialState.nextStep() else tutorialState.previousStep()
+        } finally {
+            tutorialStepping = false
+        }
+    }
 }
 
 /** Tutorial step ids in order (the index is the step number). */
 private val TUTORIAL_STEP_IDS = listOf(
-    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "analytics_icon",
+    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "scroll_hand", "analytics_icon",
     "settings_icon", "edit_goals_icon", "supplement_pill", "check_in_history", "completion"
 )
 
 private fun getStepIdFromIndex(index: Int): String = TUTORIAL_STEP_IDS.getOrElse(index) { "" }
 
-private fun createTutorialSteps(elementCoordinates: Map<String, Pair<Offset, Size>>, context: Context): List<TutorialStep> {
+private fun createTutorialSteps(
+    elementCoordinates: Map<String, Pair<Offset, Size>>,
+    context: Context,
+    settingsManager: SettingsManager
+): List<TutorialStep> {
     fun step(id: String, titleRes: Int, descriptionRes: Int) = TutorialStep(
         id = id,
         title = context.getString(titleRes),
@@ -314,6 +334,12 @@ private fun createTutorialSteps(elementCoordinates: Map<String, Pair<Offset, Siz
         step("calorie_ring", R.string.tutorial_calorie_ring_title, R.string.tutorial_calorie_ring_description),
         step("food_tab", R.string.tutorial_add_meal_title, R.string.tutorial_add_meal_description),
         step("exercise_tab", R.string.tutorial_add_exercise_title, R.string.tutorial_add_exercise_description),
+        TutorialStep(
+            id = "scroll_hand",
+            title = context.getString(R.string.tutorial_scroll_hand_title),
+            description = context.getString(R.string.tutorial_scroll_hand_description),
+            content = { ScrollHandChoice(settingsManager) }
+        ),
         step("analytics_icon", R.string.tutorial_analytics_title, R.string.tutorial_analytics_description),
         step("settings_icon", R.string.tutorial_settings_title, R.string.tutorial_settings_description),
         step("edit_goals_icon", R.string.tutorial_edit_goals_title, R.string.tutorial_edit_goals_description),

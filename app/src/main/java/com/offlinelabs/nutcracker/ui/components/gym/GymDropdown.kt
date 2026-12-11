@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.gym
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -36,8 +36,8 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Gym
 
 /**
- * Gym selector at the top of the Exercise tab. The whole header is the tap target: it shows the
- * selected gym's name (bold) with its optional unit below, or "All gyms" when [selectedGym] is null.
+ * Gym selector at the top of the Exercise tab, drawn as an outlined chip with a caret: it shows the
+ * selected gym's name and optional unit, or "All gyms" when [selectedGym] is null.
  * The menu lists "All gyms", each gym of [gyms], then "Add gym…" and "Manage gyms…".
  */
 @Composable
@@ -48,38 +48,63 @@ fun GymDropdown(
     onSelectGym: (Long) -> Unit,
     onAddGym: () -> Unit,
     onManageGyms: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Stretch the chip over the width it's given (caret at the end), e.g. beside the Routines button. */
+    fillWidth: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
     val clickLabel = stringResource(R.string.gym_dropdown_click_label)
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier) {
+        // Looks like a chip (outline, caret) so it reads as tappable rather than as a heading (S-084)
+        val chipShape = MaterialTheme.shapes.small
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+                .clip(chipShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, chipShape)
                 .clickable(onClickLabel = clickLabel, role = Role.Button) { expanded = true }
                 .heightIn(min = 48.dp)
-                .padding(start = 4.dp, end = 0.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            GymNameText(
-                name = selectedGym?.name ?: stringResource(R.string.gym_all_gyms),
-                unit = selectedGym?.unit,
-                nameStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                unitStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
+            val unit = selectedGym?.unit
+            Row(
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+            Text(
+                text = selectedGym?.name ?: stringResource(R.string.gym_all_gyms),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (!unit.isNullOrBlank()) {
+                Text(
+                    text = unit,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false)
+                )
+            }
+            }
             Icon(
                 imageVector = Icons.Filled.ArrowDropDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
+                modifier = Modifier.padding(start = 4.dp)
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.widthIn(min = 200.dp)
+            modifier = Modifier.widthIn(min = 200.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = MaterialTheme.shapes.medium
         ) {
             DropdownMenuItem(
                 text = {

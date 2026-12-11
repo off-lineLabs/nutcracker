@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -47,5 +48,29 @@ class SetsLogicTest {
         assertEquals(SetsTick.PARTIAL, setsTick(2, 3))
         assertEquals(SetsTick.ALL, setsTick(3, 3))
         assertEquals(SetsTick.ALL, setsTick(4, 3))
+    }
+
+    @Test
+    fun exerciseDayTime_firstTime_withEllipsisWhenSeveral() {
+        val logs = listOf(
+            DayLog(1, 7, null, "2026-11-23 10:05:00"),
+            DayLog(2, 7, null, "2026-11-23 09:30:00"),
+            DayLog(3, 8, null, "2026-11-23 08:00:00")
+        )
+        assertNull(exerciseDayTime(logs, emptyMap(), 99, null))
+        assertEquals("08:00", exerciseDayTime(logs, emptyMap(), 8, null))
+        assertEquals("09:30…", exerciseDayTime(logs, emptyMap(), 7, null))
+    }
+
+    @Test
+    fun exerciseDayTime_setsInOneGoShareTheLogTime_tickedSetsUseTheirOwn() {
+        val logs = listOf(DayLog(1, 7, null, "2026-11-23 10:00:00"))
+        val together = mapOf(1L to listOf(ExerciseSet(logId = 1, setIndex = 0, weight = 50.0, reps = 5), ExerciseSet(logId = 1, setIndex = 1, weight = 50.0, reps = 5)))
+        assertEquals("10:00", exerciseDayTime(logs, together, 7, null))
+        val apart = mapOf(1L to listOf(
+            ExerciseSet(logId = 1, setIndex = 0, weight = 50.0, reps = 5, completedAt = "2026-11-23 10:00:00"),
+            ExerciseSet(logId = 1, setIndex = 1, weight = 50.0, reps = 5, completedAt = "2026-11-23 10:04:00")
+        ))
+        assertEquals("10:00…", exerciseDayTime(logs, apart, 7, null))
     }
 }

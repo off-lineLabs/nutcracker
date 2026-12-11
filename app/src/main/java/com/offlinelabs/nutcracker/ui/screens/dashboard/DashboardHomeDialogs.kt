@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppDatePickerDialog
+import com.offlinelabs.nutcracker.ui.components.localDateToPickerMillis
+import com.offlinelabs.nutcracker.ui.components.pickerMillisToLocalDate
 import com.offlinelabs.nutcracker.data.dao.DailyExerciseEntry
 import com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry
 import com.offlinelabs.nutcracker.data.model.CheckInData
@@ -110,50 +113,16 @@ private fun DashboardState.SetGoalDialogHost() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DashboardState.CalendarDialogHost() {
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    AppDatePickerDialog(
+        initialUtcMillis = localDateToPickerMillis(selectedDate),
+        onDismiss = { showCalendarDialog = false },
+        onConfirm = { millis ->
+            selectedDate = pickerMillisToLocalDate(millis)
+            showCalendarDialog = false
+        }
     )
-    DatePickerDialog(
-        onDismissRequest = { showCalendarDialog = false },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        selectedDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    }
-                    showCalendarDialog = false
-                }
-            ) {
-                Text(stringResource(R.string.ok), color = brandPrimaryColor())
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { showCalendarDialog = false }) {
-                Text(stringResource(R.string.cancel), color = appTextSecondaryColor())
-            }
-        },
-        colors = DatePickerDefaults.colors(
-            containerColor = appSurfaceColor(),
-            titleContentColor = appTextPrimaryColor(),
-            headlineContentColor = appTextPrimaryColor(),
-            weekdayContentColor = appTextSecondaryColor(),
-            subheadContentColor = appTextPrimaryColor(),
-            yearContentColor = appTextPrimaryColor(),
-            currentYearContentColor = brandPrimaryColor(),
-            selectedYearContentColor = appTextInverseColor(),
-            selectedYearContainerColor = brandPrimaryColor(),
-            dayContentColor = appTextPrimaryColor(),
-            selectedDayContentColor = appTextInverseColor(),
-            selectedDayContainerColor = brandPrimaryColor(),
-            todayContentColor = brandPrimaryColor(),
-            todayDateBorderColor = brandPrimaryColor()
-        )
-    ) {
-        DatePicker(state = datePickerState, modifier = Modifier.fillMaxWidth())
-    }
 }
 
 @Composable
@@ -226,38 +195,41 @@ private fun DashboardState.EditMealCheckInDialogHost(checkIn: DailyNutritionEntr
             }
             showEditMealDialog = null
         },
+        // No confirm step: Undo restores the same row (same id, date, amount, unit and notes)
         onDelete = {
-            pendingDelete = PendingDelete(
-                title = context.getString(R.string.confirm_delete_check_in_title),
-                message = context.getString(R.string.confirm_delete_check_in_message, foundMeal.name)
-            ) {
-                coroutineScope.launch {
-                    try {
-                        foodLogRepository.deleteMealCheckIn(existingMealCheckIn)
-                        val result = snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.meal_deleted_success),
-                            actionLabel = context.getString(R.string.undo),
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            // REPLACE restores the same row (same id) with identical values
-                            foodLogRepository.insertMealCheckIn(existingMealCheckIn)
-                        }
-                    } catch (e: Exception) {
-                        AppLogger.exception("DashboardScreen", "Failed to delete meal", e, mapOf(
-                            "mealId" to existingMealCheckIn.mealId,
-                            "date" to existingMealCheckIn.checkInDate
-                        ))
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_meal))
-                    }
-                }
-                showEditMealDialog = null
-            }
+            showEditMealDialog = null
+            deleteMealCheckInWithUndo(existingMealCheckIn)
         },
         isEditMode = true,
         meal = foundMeal,
         existingMealCheckIn = existingMealCheckIn
     )
+}
+
+/**
+ * Deletes one food log from its edit dialog and offers Undo for a long while (E-010). Undo puts the
+ * same row back (REPLACE on the same id), so recipe snapshot links survive.
+ */
+private fun DashboardState.deleteMealCheckInWithUndo(checkIn: MealCheckIn) {
+    coroutineScope.launch {
+        try {
+            foodLogRepository.deleteMealCheckIn(checkIn)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Failed to delete check-in", e, mapOf(
+                "mealId" to checkIn.mealId,
+                "date" to checkIn.checkInDate
+            ))
+            snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_check_in))
+            return@launch
+        }
+        clearSnackbarsForUndo()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.check_in_deleted),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreMealCheckIns(listOf(checkIn))
+    }
 }
 
 @Composable
@@ -302,34 +274,31 @@ private fun DashboardState.EditExerciseLogDialogHost(exerciseEntry: DailyExercis
             showEditExerciseDialog = null
         },
         onDelete = {
-            pendingDelete = PendingDelete(
-                title = context.getString(R.string.confirm_delete_exercise_log_title),
-                message = context.getString(R.string.confirm_delete_exercise_log_message, foundExercise.name)
-            ) {
-                coroutineScope.launch {
-                    try {
-                        // Its sets go with it (cascade); keep them for undo
-                        val sets = foodLogRepository.getSetsForLog(existingExerciseLog.id)
-                        foodLogRepository.deleteExerciseLog(existingExerciseLog)
-                        val result = snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.exercise_deleted_success),
-                            actionLabel = context.getString(R.string.undo),
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            // Restores the same row (same id) with identical values and sets
-                            foodLogRepository.insertExerciseLogWithSets(existingExerciseLog, sets)
-                        }
-                    } catch (e: Exception) {
-                        AppLogger.exception("DashboardScreen", "Failed to delete exercise", e, mapOf(
-                            "exerciseId" to existingExerciseLog.exerciseId,
-                            "date" to existingExerciseLog.logDate
-                        ))
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_exercise))
+            // No confirm: a check-in is cheap to put back (E-010 / S-080), so Undo does the protecting
+            coroutineScope.launch {
+                try {
+                    // Its sets go with it (cascade); keep them for undo
+                    val sets = foodLogRepository.getSetsForLog(existingExerciseLog.id)
+                    foodLogRepository.deleteExerciseLog(existingExerciseLog)
+                    clearSnackbarsForUndo()
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.check_in_deleted),
+                        actionLabel = context.getString(R.string.undo),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        // Restores the same row (same id) with identical values and sets
+                        foodLogRepository.insertExerciseLogWithSets(existingExerciseLog, sets)
                     }
+                } catch (e: Exception) {
+                    AppLogger.exception("DashboardScreen", "Failed to delete exercise", e, mapOf(
+                        "exerciseId" to existingExerciseLog.exerciseId,
+                        "date" to existingExerciseLog.logDate
+                    ))
+                    snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_exercise))
                 }
-                showEditExerciseDialog = null
             }
+            showEditExerciseDialog = null
         }
     )
 }

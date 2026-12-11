@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    
-    <!-- Splash screen background -->
-    <color name="splash_background">#FF091020</color>
+    <!-- Window background before Compose draws (cold start). values-night overrides with navy.
+         Keep in step with background in ui/theme/ColorSchemes.kt. -->
+    <color name="window_background">#FFF7F4EE</color>
+    <!-- Brand colours for View-based UI (system-styled widgets); Compose uses the colour schemes. -->
+    <color name="theme_primary">#FF283D59</color>
+    <color name="theme_on_primary">#FFFFFFFF</color>
+    <color name="theme_secondary">#FFA62934</color>
+    <color name="theme_on_secondary">#FFFFFFFF</color>
 </resources>

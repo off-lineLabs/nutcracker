@@ -25,7 +25,9 @@ fun RecipeIngredientItem(
     ingredient: RecipeIngredient,
     meal: Meal?,
     onEdit: (RecipeIngredient) -> Unit,
-    onDelete: (RecipeIngredient) -> Unit
+    onDelete: (RecipeIngredient) -> Unit,
+    /** Hides the edit and delete buttons (the recipe details screen). */
+    readOnly: Boolean = false
 ) {
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
@@ -56,7 +58,7 @@ fun RecipeIngredientItem(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${ingredient.quantity} ${stringResource(ingredient.unit.abbreviationResId)}",
+                    text = stringResource(R.string.value_unit_format, ingredient.quantity.toString(), stringResource(ingredient.unit.abbreviationResId)),
                     style = MaterialTheme.typography.bodySmall,
                     color = contrastingTextColor.copy(alpha = 0.7f)
                 )
@@ -78,12 +80,12 @@ fun RecipeIngredientItem(
                 }
             }
             
-            Row(
+            if (!readOnly) Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconButton(
                     onClick = { onEdit(ingredient) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
@@ -93,7 +95,7 @@ fun RecipeIngredientItem(
                 }
                 IconButton(
                     onClick = { onDelete(ingredient) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,

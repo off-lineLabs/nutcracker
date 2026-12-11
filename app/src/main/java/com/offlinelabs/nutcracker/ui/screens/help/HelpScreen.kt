@@ -15,7 +15,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +36,8 @@ import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import androidx.compose.foundation.lazy.items
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
 import com.offlinelabs.nutcracker.ui.theme.appTextPrimaryColor
@@ -56,10 +65,10 @@ fun faqSectionOrder(focusPage: Int): List<FaqSection> = when (focusPage) {
     else -> listOf(FaqSection.GENERAL, FaqSection.FOOD, FaqSection.EXERCISE)
 }
 
-@Composable
+/** The FAQ [text] with its known phrases turned into [LinkAnnotation.Url] links styled in [linkColor]. */
 fun createClickableText(
     text: String,
-    isDarkTheme: Boolean
+    linkColor: androidx.compose.ui.graphics.Color
 ): androidx.compose.ui.text.AnnotatedString {
     return buildAnnotatedString {
         val linkPatterns = mapOf(
@@ -95,18 +104,15 @@ fun createClickableText(
                 }
                 
                 // Add the clickable link with theme-aware colors
-                withStyle(
-                    style = SpanStyle(
-                        color = if (isDarkTheme) androidx.compose.ui.graphics.Color(0xFF64B5F6) else androidx.compose.ui.graphics.Color(0xFF1976D2),
-                        textDecoration = TextDecoration.Underline
+                withLink(
+                    LinkAnnotation.Url(
+                        url = url,
+                        styles = TextLinkStyles(
+                            style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
+                        )
                     )
                 ) {
-                    pushStringAnnotation(
-                        tag = "URL",
-                        annotation = url
-                    )
                     append(pattern)
-                    pop()
                 }
                 
                 lastIndex = startIndex + pattern.length
@@ -233,32 +239,12 @@ fun HelpScreen(
         FaqSection.GENERAL to stringResource(R.string.faq_section_general)
     )
 
-    var expandedItems by remember { mutableStateOf(setOf<Int>()) }
+    // A List (ArrayList, Serializable) so it survives rotation
+    var expandedItems by rememberSaveable { mutableStateOf(listOf<Int>()) }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.help_faq_title),
-                        color = getContrastingTextColor(appBackgroundColor()),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = getContrastingTextColor(appBackgroundColor())
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appBackgroundColor()
-                )
-            )
+            AppTopBar(title = stringResource(R.string.help_faq_title), onBack = onNavigateBack)
         }
     ) { paddingValues ->
         LazyColumn(
@@ -314,11 +300,8 @@ fun HelpScreen(
 
             sectionOrder.forEach { section ->
             item(key = "faq_header_$section") {
-                Text(
-                    text = sectionTitles.getValue(section).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = appTextSecondaryColor(),
+                SectionHeader(
+                    text = sectionTitles.getValue(section),
                     modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
                 )
             }
@@ -335,9 +318,16 @@ fun HelpScreen(
                 ) {
                     Column {
                         // Question row
+                        val expandedState = stringResource(if (isExpanded) R.string.faq_state_expanded else R.string.faq_state_collapsed)
+                        val expandLabel = stringResource(if (isExpanded) R.string.collapse else R.string.expand)
+                        val toggle = {
+                            expandedItems = if (isExpanded) expandedItems - index else expandedItems + index
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable(onClickLabel = expandLabel, role = Role.Button, onClick = toggle)
+                                .semantics { stateDescription = expandedState }
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -349,21 +339,13 @@ fun HelpScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             
-                            IconButton(
-                                onClick = {
-                                    expandedItems = if (isExpanded) {
-                                        expandedItems - index
-                                    } else {
-                                        expandedItems + index
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Filled.Remove else Icons.Filled.Add,
-                                    contentDescription = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
-                                    tint = appTextSecondaryColor()
-                                )
-                            }
+                            // The whole row is the toggle; the icon is just its indicator
+                            Icon(
+                                imageVector = if (isExpanded) Icons.Filled.Remove else Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = appTextSecondaryColor(),
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
                         }
                         
                         // Answer (expandable)
@@ -378,24 +360,8 @@ fun HelpScreen(
                                     thickness = 1.dp
                                 )
                                 
-                                val clickableText = createClickableText(faq.answer, isDarkTheme)
-                                @Suppress("DEPRECATION")
-                                ClickableText(
-                                    text = clickableText,
-                                    onClick = { offset ->
-                                        clickableText.getStringAnnotations(
-                                            tag = "URL",
-                                            start = offset,
-                                            end = offset
-                                        ).firstOrNull()?.let { annotation ->
-                                            try {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                // Handle error if no browser is available
-                                            }
-                                        }
-                                    },
+                                Text(
+                                    text = createClickableText(faq.answer, MaterialTheme.colorScheme.primary),
                                     style = androidx.compose.ui.text.TextStyle(
                                         fontSize = 14.sp,
                                         color = appTextSecondaryColor(),

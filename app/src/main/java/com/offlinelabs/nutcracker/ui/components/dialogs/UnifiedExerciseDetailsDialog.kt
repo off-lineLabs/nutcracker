@@ -1,5 +1,8 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,7 +84,7 @@ fun UnifiedExerciseDetailsDialog(
         }
     }
     
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onBack,
         title = {
             Row(
@@ -92,10 +95,7 @@ fun UnifiedExerciseDetailsDialog(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = exercise.name,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    Text(text = exercise.name)
                     if (gym != null) {
                         Text(
                             text = gymLabel(gym.name, gym.unit),
@@ -164,30 +164,14 @@ fun UnifiedExerciseDetailsDialog(
             }
         },
         confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.close),
-                        color = getContrastingTextColor(MaterialTheme.colorScheme.surface)
-                    )
-                }
-                Button(
-                    onClick = onCheckIn,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.check_in_exercise))
-                }
-            }
+            AppDialogConfirmButton(
+                text = stringResource(R.string.check_in_exercise),
+                onClick = onCheckIn,
+                leadingIcon = Icons.Filled.CheckCircle
+            )
+        },
+        dismissButton = {
+            AppDialogDismissButton(onClick = onBack, text = stringResource(R.string.close))
         }
     )
 
@@ -209,22 +193,22 @@ fun UnifiedExerciseDetailsDialog(
         val target = copyTarget
         val targetName = gyms.firstOrNull { it.id == target }?.let { gymLabel(it.name, it.unit) }
             ?: stringResource(R.string.gym_all_gyms_shared)
-        val accent = FormDefaults.colors().accent
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { askSync = false },
             icon = { Icon(Icons.Filled.Sync, contentDescription = null) },
             title = { Text(stringResource(R.string.sync_dialog_title)) },
             text = { Text(stringResource(R.string.sync_dialog_message, targetName)) },
             confirmButton = {
-                Button(
-                    onClick = { askSync = false; onCopyToGym(target, true) },
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = FormDefaults.colors().onAccent)
-                ) { Text(stringResource(R.string.sync_keep)) }
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.sync_keep),
+                    onClick = { askSync = false; onCopyToGym(target, true) }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { askSync = false; onCopyToGym(target, false) }) {
-                    Text(stringResource(R.string.sync_independent), color = accent)
-                }
+                AppDialogDismissButton(
+                    onClick = { askSync = false; onCopyToGym(target, false) },
+                    text = stringResource(R.string.sync_independent)
+                )
             }
         )
     }
@@ -315,8 +299,9 @@ private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepos
                 IconButton(
                     onClick = onEdit,
                     modifier = Modifier
-                        .size(24.dp)
                         .align(Alignment.CenterEnd)
+                        .minimumInteractiveComponentSize()
+                        .size(24.dp)
                 ) {
                     Icon(
                         Icons.Filled.Edit, 

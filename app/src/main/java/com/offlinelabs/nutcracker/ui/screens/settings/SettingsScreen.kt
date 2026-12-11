@@ -1,7 +1,13 @@
 package com.offlinelabs.nutcracker.ui.screens.settings
 
+import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
+import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.viewinterop.AndroidView
@@ -26,6 +32,9 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Storage
+import com.offlinelabs.nutcracker.ui.navigation.Screen
+import com.offlinelabs.nutcracker.ui.screens.LegalDocumentType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +65,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.AppTopBar
+import com.offlinelabs.nutcracker.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -74,7 +85,7 @@ fun SettingsScreen(
     database: AppDatabase
 ) {
     val context = LocalContext.current
-    var showTermsDialog by remember { mutableStateOf(false) }
+    val navigator = com.offlinelabs.nutcracker.ui.navigation.LocalNavigator.current
     var showLanguageChangeDialog by remember { mutableStateOf(false) }
     
     // Database export handler
@@ -82,73 +93,15 @@ fun SettingsScreen(
     
     // Get current settings from the manager
     val currentTheme = settingsManager.currentThemeMode
-    val isDarkTheme = settingsManager.isDarkTheme(context)
     
-    // Use specific colors for the exact look you want
-    val lightGray50 = Color(0xFFFAFBFC)
-    val lightGray100 = Color(0xFFF3F4F6)
-    val darkGray800 = Color(0xFF1F2937)
-    val darkGray900 = Color(0xFF111827)
-    val textGray200 = Color(0xFFE5E7EB)
-
-    val gradientStartColor = if (isDarkTheme) darkGray900 else lightGray50
-    val gradientEndColor = if (isDarkTheme) darkGray800 else lightGray100
-    val innerContainerBackgroundColor = if (isDarkTheme) darkGray800 else Color(0xFFC6C6C7)
-
-    val view = LocalView.current
-    val density = LocalDensity.current
-    
-    // Calculate status bar height
-    val statusBarHeight = with(density) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsCompat.Type.statusBars().let { insets ->
-                view.rootWindowInsets?.getInsets(insets)?.top ?: 0
-            }.toDp()
-        } else {
-            0.dp
-        }
-    }
+    // Same page gradient and container as the dashboard (navy ramp / warm ramp)
+    val gradientStartColor = appBackgroundColor()
+    val gradientEndColor = appSurfaceVariantColor()
+    val innerContainerBackgroundColor = appSurfaceColor()
 
     Scaffold(
         topBar = {
-            // Custom header with back button
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = statusBarHeight + 8.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Back button on the left
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = Color(0xFFC0C0C0),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    
-                    // Settings title in center
-                    Text(
-                        text = stringResource(R.string.settings),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFC0C0C0),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    // Empty space for balance
-                    Spacer(modifier = Modifier.size(48.dp))
-                }
-            }
+            AppTopBar(title = stringResource(R.string.settings), onBack = onNavigateBack)
         },
         containerColor = Color.Transparent
     ) { scaffoldPaddingValues ->
@@ -181,8 +134,7 @@ fun SettingsScreen(
                     // Theme Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.theme),
-                            icon = Icons.Filled.Palette
+                            title = stringResource(R.string.theme)
                         ) {
                             ThemeSelector(
                                 selectedTheme = currentTheme,
@@ -194,10 +146,9 @@ fun SettingsScreen(
                     // Scrolling hand: which side of the Food/Exercise rows the wheels and check-in box go
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.settings_scroll_hand_title),
-                            icon = Icons.Filled.TouchApp
+                            title = stringResource(R.string.settings_scroll_hand_title)
                         ) {
-                            Column {
+                            Column(modifier = Modifier.selectableGroup()) {
                                 Text(
                                     text = stringResource(R.string.settings_scroll_hand_explanation),
                                     style = MaterialTheme.typography.bodySmall,
@@ -221,8 +172,7 @@ fun SettingsScreen(
                     // Language Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.language),
-                            icon = Icons.Filled.Language
+                            title = stringResource(R.string.language)
                         ) {
                             val context = LocalContext.current
                             val supported = remember { LocaleUtils.getSupportedLocales(context) }
@@ -254,7 +204,7 @@ fun SettingsScreen(
                     item {
                         SettingsSection(
                             title = stringResource(R.string.database),
-                            icon = Icons.Filled.Settings
+                            icon = Icons.Rounded.Storage
                         ) {
                             DatabaseSettings(exportHandler, database)
                         }
@@ -263,8 +213,7 @@ fun SettingsScreen(
                     // App Version Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.app_version),
-                            icon = Icons.Filled.Info
+                            title = stringResource(R.string.app_version)
                         ) {
                             AppVersionInfo()
                         }
@@ -273,11 +222,11 @@ fun SettingsScreen(
                     // Legal Information Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.legal_information),
-                            icon = Icons.Filled.Gavel
+                            title = stringResource(R.string.legal_information)
                         ) {
                             LegalInformation(
-                                onTermsClick = { showTermsDialog = true }
+                                onTermsClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.TERMS.key)) },
+                                onPrivacyClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.PRIVACY.key)) }
                             )
                         }
                     }
@@ -286,177 +235,42 @@ fun SettingsScreen(
         }
     }
     
-    // Terms of Use Dialog (HTML)
-    if (showTermsDialog) {
-        AlertDialog(
-            onDismissRequest = { showTermsDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.terms_of_use_dialog_title),
-                    color = appTextPrimaryColor()
-                )
-            },
-            text = {
-                // Resolve themed text color in composable scope
-                val themedTextHex = run {
-                    val c = appTextPrimaryColor()
-                    String.format("#%06X", (0xFFFFFF and c.toArgb()))
-                }
-                Box(modifier = Modifier.heightIn(max = 400.dp)) {
-                    AndroidView(factory = { context: android.content.Context ->
-                        WebView(context).apply {
-                            settings.apply {
-                                javaScriptEnabled = false
-                                domStorageEnabled = false
-                                loadWithOverviewMode = true
-                                useWideViewPort = true
-                                defaultTextEncodingName = "utf-8"
-                            }
-                            // Transparent background to match dialog
-                            setBackgroundColor(0x00000000)
-                            isHorizontalScrollBarEnabled = false
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
-                                    val uri = request?.url ?: return false
-                                    return try {
-                                        view?.context?.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                        true
-                                    } catch (_: Exception) {
-                                        false
-                                    }
-                                }
-                            }
-                        }
-                    }, update = { webView: WebView ->
-                        // Read raw HTML and inject theme-aware CSS for proper contrast
-                        val raw = webView.context.resources.openRawResource(com.offlinelabs.nutcracker.R.raw.terms)
-                            .bufferedReader().use { it.readText() }
-                        val css = """
-                            <style>
-                              html, body { background: transparent !important; }
-                              body { color: $themedTextHex !important; }
-                              h1, h2, h3, h4, h5, h6 { color: $themedTextHex !important; }
-                              a { color: inherit; text-decoration: underline; }
-                              html, body { overflow-x: hidden; }
-                              img, table, pre, code, div { max-width: 100%; box-sizing: border-box; }
-                            </style>
-                        """.trimIndent()
-                        val themedHtml = if (raw.contains("</head>", ignoreCase = true)) {
-                            raw.replace(Regex("</head>", RegexOption.IGNORE_CASE), css + "</head>")
-                        } else {
-                            "<head>" + css + "</head>" + raw
-                        }
-                        webView.loadDataWithBaseURL(
-                            "file:///android_res/raw/",
-                            themedHtml,
-                            "text/html",
-                            "utf-8",
-                            null
-                        )
-                    }, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showTermsDialog = false }
-                ) {
-                    Text(
-                        text = stringResource(R.string.close),
-                        color = Color(0xFF60A5FA)
-                    )
-                }
-            },
-            containerColor = if (isDarkTheme) Color(0xFF374151) else Color.White,
-            titleContentColor = appTextPrimaryColor(),
-            textContentColor = appTextSecondaryColor()
-        )
-    }
-    
     // Language Change Dialog
     if (showLanguageChangeDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showLanguageChangeDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.language),
-                    color = appTextPrimaryColor()
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.language_change_message),
-                    color = appTextSecondaryColor()
-                )
-            },
+            title = { Text(text = stringResource(R.string.language)) },
+            text = { Text(text = stringResource(R.string.language_change_message)) },
+            scrollable = true,
             confirmButton = {
-                TextButton(
-                    onClick = { 
+                AppDialogConfirmButton(
+                    text = stringResource(R.string.restart_app),
+                    onClick = {
                         showLanguageChangeDialog = false
                         // Restart the activity to apply language change
                         (context as? androidx.activity.ComponentActivity)?.recreate()
                     }
-                ) {
-                    Text(
-                        text = stringResource(R.string.restart_app),
-                        color = Color(0xFF60A5FA)
-                    )
-                }
+                )
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showLanguageChangeDialog = false }
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        color = Color(0xFF9CA3AF)
-                    )
-                }
-            },
-            containerColor = if (isDarkTheme) Color(0xFF374151) else Color.White,
-            titleContentColor = appTextPrimaryColor(),
-            textContentColor = appTextSecondaryColor()
+                AppDialogDismissButton(onClick = { showLanguageChangeDialog = false })
+            }
         )
     }
     
-    // Export message dialog
-    if (exportHandler.showMessage) {
-        AlertDialog(
-            onDismissRequest = exportHandler.onDismissMessage,
-            title = {
-                Text(
-                    text = stringResource(R.string.database_export),
-                    color = appTextPrimaryColor(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = exportHandler.exportMessage ?: "",
-                    color = appTextPrimaryColor(),
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = exportHandler.onDismissMessage,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = Color(0xFF2196F3) // Use a blue color instead of appAccentColor
-                    )
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            containerColor = appSurfaceColor(),
-            shape = RoundedCornerShape(12.dp)
-        )
+    // Export: progress while writing, then a summary to share (or a plain-language failure)
+    if (exportHandler.isExporting) {
+        ExportProgressDialog()
+    }
+    exportHandler.outcome?.let { outcome ->
+        ExportResultDialog(outcome = outcome, onDismiss = exportHandler.onDismissOutcome)
     }
 }
 
 @Composable
 private fun SettingsSection(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -469,22 +283,18 @@ private fun SettingsSection(
             .padding(16.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 12.dp)
+            modifier = Modifier.padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = appTextPrimaryColor(),
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = appTextPrimaryColor(),
-                fontWeight = FontWeight.SemiBold
-            )
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp).size(20.dp)
+                )
+            }
+            SectionHeader(text = title, modifier = Modifier.weight(1f))
         }
         content()
     }
@@ -495,7 +305,7 @@ private fun ThemeSelector(
     selectedTheme: ThemeMode,
     onThemeSelected: (ThemeMode) -> Unit
 ) {
-    Column {
+    Column(modifier = Modifier.selectableGroup()) {
         ThemeOption(
             title = stringResource(R.string.light_theme),
             isSelected = selectedTheme == ThemeMode.LIGHT,
@@ -523,15 +333,15 @@ private fun ThemeOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(
             selected = isSelected,
-            onClick = onClick,
+            onClick = null,
             colors = RadioButtonDefaults.colors(
-                selectedColor = Color(0xFF60A5FA),
+                selectedColor = MaterialTheme.colorScheme.primary,
                 unselectedColor = appTextSecondaryColor()
             )
         )
@@ -588,6 +398,7 @@ private fun DatabaseSettings(exportHandler: DatabaseExportHandler, database: App
                             showResultDialog = true
                         },
                         onFailure = { error ->
+                            com.offlinelabs.nutcracker.util.logger.AppLogger.exception("SettingsScreen", "Import failed", error)
                             importResult = com.offlinelabs.nutcracker.data.import.ImportResult(
                                 isSuccess = false,
                                 totalRecordsProcessed = 0,
@@ -599,7 +410,7 @@ private fun DatabaseSettings(exportHandler: DatabaseExportHandler, database: App
                                         tableName = "import",
                                         rowNumber = 0,
                                         fieldName = null,
-                                        errorMessage = context.getString(R.string.import_failed_with_reason, error.message.orEmpty()),
+                                        errorMessage = context.getString(R.string.import_failed_with_reason),
                                         severity = com.offlinelabs.nutcracker.data.import.ErrorSeverity.FATAL
                                     )
                                 ),
@@ -747,7 +558,8 @@ private fun AppVersionInfo() {
 
 @Composable
 private fun LegalInformation(
-    onTermsClick: () -> Unit
+    onTermsClick: () -> Unit,
+    onPrivacyClick: () -> Unit
 ) {
     val context = LocalContext.current
     
@@ -760,6 +572,12 @@ private fun LegalInformation(
                 val intent = Intent(Intent.ACTION_VIEW, "https://offline-labs.com".toUri())
                 context.startActivity(intent)
             }
+        )
+        LegalItem(
+            title = stringResource(R.string.privacy_policy),
+            icon = Icons.Filled.Gavel,
+            isClickable = true,
+            onClick = onPrivacyClick
         )
         LegalItem(
             title = stringResource(R.string.license_info),
@@ -785,7 +603,7 @@ private fun LegalInformation(
                 }
                 withStyle(
                     style = SpanStyle(
-                        color = Color(0xFF60A5FA),
+                        color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline
                     )
                 ) {
@@ -824,13 +642,13 @@ private fun LegalItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isClickable) Color(0xFF60A5FA) else appTextSecondaryColor(),
+            tint = if (isClickable) MaterialTheme.colorScheme.primary else appTextSecondaryColor(),
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
-            color = if (isClickable) Color(0xFF60A5FA) else appTextSecondaryColor(),
+            color = if (isClickable) MaterialTheme.colorScheme.primary else appTextSecondaryColor(),
             fontSize = 12.sp
         )
     }

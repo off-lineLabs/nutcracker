@@ -9,27 +9,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.painterResource
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import androidx.compose.ui.state.ToggleableState
-import com.offlinelabs.nutcracker.data.model.ExternalExercise
-import com.offlinelabs.nutcracker.data.repo.FoodLogRepository
-import com.offlinelabs.nutcracker.data.service.ExternalExerciseService
 import com.offlinelabs.nutcracker.ui.components.ExerciseImageIcon
-import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
-import com.offlinelabs.nutcracker.ui.theme.brandSecondaryShade
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.offlinelabs.nutcracker.ui.components.AddAction
+import com.offlinelabs.nutcracker.ui.components.AddActionButton
+import com.offlinelabs.nutcracker.ui.components.AddActionSheet
+import com.offlinelabs.nutcracker.ui.components.EmptyState
+import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
 import com.offlinelabs.nutcracker.ui.components.lists.QuickControls
+import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -54,22 +52,23 @@ import com.offlinelabs.nutcracker.ui.components.lists.GroupedReorderState
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.offlinelabs.nutcracker.ui.components.lists.ReorderSwipeAction
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Inline exercise picker shown on the dashboard's Exercise tab. It fills the space it is given and
- * has no dialog chrome. The external-database search and exercise-details sub-views still open as
- * dialogs over it. [header] is rendered above the action buttons and the list (scrolls with them).
+ * has no dialog chrome. The external-database search is a screen of its own ([onSearchExternal]);
+ * [header] is rendered above the "Add exercise" button and the list (scrolls with them).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExercisePickerContent(
     exercises: List<Exercise>,
-    externalExerciseService: ExternalExerciseService,
-    foodLogRepository: FoodLogRepository? = null,
     onAddExercise: () -> Unit,
+    /** Opens the exercise database search (a screen of its own). */
+    onSearchExternal: () -> Unit,
     onSelectExercise: (Exercise) -> Unit,
-    onImportExternalExercise: (ExternalExercise) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     modifier: Modifier = Modifier,
     /** Extra space under the last row (e.g. so a floating button never covers it). */
@@ -118,65 +117,12 @@ fun ExercisePickerContent(
     /** Delete from the row's swipe panel (the caller confirms). */
     onDeleteExercise: (Exercise) -> Unit = {}
 ) {
-    var dialogState by remember { mutableStateOf(DialogState.MAIN) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedEquipment by remember { mutableStateOf<String?>(null) }
-    var selectedMuscle by remember { mutableStateOf<String?>(null) }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var searchResults by remember { mutableStateOf<List<ExternalExercise>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var selectedExternalExercise by remember { mutableStateOf<ExternalExercise?>(null) }
-    var currentFilterCount by remember { mutableIntStateOf(0) }
-    
-    val keyboardController = LocalSoftwareKeyboardController.current
-    
-    // Smart search with filter count trigger
-    LaunchedEffect(dialogState, searchQuery, selectedEquipment, selectedMuscle, selectedCategory) {
-        // Only needed while the external search sub-view is open
-        if (dialogState == DialogState.MAIN) return@LaunchedEffect
-        isLoading = true
-        delay(300) // Debounce
-        
-        // Get all exercises first
-        val allExercises = externalExerciseService.getAllExercises()
-        
-        // Apply filters
-        val filteredExercises = allExercises.filter { exercise ->
-            val matchesQuery = searchQuery.isEmpty() || 
-                exercise.name.contains(searchQuery, ignoreCase = true) ||
-                exercise.primaryMuscles.any { it.contains(searchQuery, ignoreCase = true) } ||
-                exercise.equipment?.contains(searchQuery, ignoreCase = true) == true ||
-                exercise.secondaryMuscles.any { it.contains(searchQuery, ignoreCase = true) }
-            
-            val matchesEquipment = selectedEquipment.isNullOrEmpty() || 
-                exercise.equipment?.equals(selectedEquipment, ignoreCase = true) == true
-            
-            val matchesMuscle = selectedMuscle.isNullOrEmpty() || 
-                exercise.primaryMuscles.any { it.equals(selectedMuscle, ignoreCase = true) }
-            
-            val matchesCategory = selectedCategory.isNullOrEmpty() || 
-                exercise.category.equals(selectedCategory, ignoreCase = true)
-            
-            matchesQuery && matchesEquipment && matchesMuscle && matchesCategory
-        }
-        
-        // Update filter count
-        currentFilterCount = filteredExercises.size
-        
-        // Show results if we have a reasonable number (15 or fewer)
-        // OR if user has typed 3+ characters
-        val shouldShowResults = filteredExercises.size <= 15 || searchQuery.length >= 3
-        
-        searchResults = if (shouldShowResults) filteredExercises else emptyList()
-        isLoading = false
-    }
-    
     MainExerciseSelectionContent(
         exercises = exercises,
         onAddExercise = onAddExercise,
         onSelectExercise = onSelectExercise,
         onEditExercise = onEditExercise,
-        onSearchExternal = { dialogState = DialogState.SEARCH },
+        onSearchExternal = onSearchExternal,
         modifier = modifier,
         header = header,
         bottomContentPadding = bottomContentPadding,
@@ -198,57 +144,6 @@ fun ExercisePickerContent(
         onUncheckSet = onUncheckSet,
         onDeleteExercise = onDeleteExercise
     )
-
-    when (dialogState) {
-        DialogState.MAIN -> Unit
-        
-        DialogState.SEARCH -> {
-            SearchExternalExercisesDialog(
-                searchQuery = searchQuery,
-                onSearchQueryChange = { searchQuery = it },
-                selectedEquipment = selectedEquipment,
-                onEquipmentChange = { selectedEquipment = it },
-                selectedMuscle = selectedMuscle,
-                onMuscleChange = { selectedMuscle = it },
-                selectedCategory = selectedCategory,
-                onCategoryChange = { selectedCategory = it },
-                searchResults = searchResults,
-                isLoading = isLoading,
-                currentFilterCount = currentFilterCount,
-                onBack = { 
-                    dialogState = DialogState.MAIN
-                    searchQuery = ""
-                    searchResults = emptyList()
-                },
-                onSelectExternalExercise = { exercise ->
-                    selectedExternalExercise = exercise
-                    dialogState = DialogState.EXTERNAL_DETAILS
-                },
-                keyboardController = keyboardController,
-                externalExerciseService = externalExerciseService
-            )
-        }
-        
-        DialogState.EXTERNAL_DETAILS -> {
-            selectedExternalExercise?.let { exercise ->
-                ExternalExerciseDetailsDialog(
-                    exercise = exercise,
-                    externalExerciseService = externalExerciseService,
-                    onBack = { dialogState = DialogState.SEARCH },
-                    onImport = { 
-                        dialogState = DialogState.MAIN
-                        searchQuery = ""
-                        searchResults = emptyList()
-                        onImportExternalExercise(exercise)
-                    }
-                )
-            }
-        }
-    }
-}
-
-enum class DialogState {
-    MAIN, SEARCH, EXTERNAL_DETAILS
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -280,6 +175,16 @@ private fun MainExerciseSelectionContent(
     onUncheckSet: (Exercise, Long, Int) -> Unit,
     onDeleteExercise: (Exercise) -> Unit
 ) {
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    if (showAddSheet) {
+        AddActionSheet(
+            actions = listOf(
+                AddAction(Icons.Filled.Search, stringResource(R.string.search_exercise_database), onSearchExternal),
+                AddAction(Icons.Filled.Edit, stringResource(R.string.create_new_exercise), onAddExercise)
+            ),
+            onDismiss = { showAddSheet = false }
+        )
+    }
     val reorder = rememberGroupedReorderState(groups, prefix = "exercise") { it.id }
     // Only one row's swipe panel is open at a time
     var openRowKey by remember { mutableStateOf<String?>(null) }
@@ -303,50 +208,38 @@ private fun MainExerciseSelectionContent(
         contentPadding = PaddingValues(top = 20.dp, bottom = 20.dp + bottomContentPadding)
     ) {
         item(key = "header") { Box(Modifier.listSidePadding()) { header() } }
-        item(key = "search_database") {
-                Button(
-                    onClick = onSearchExternal,
-                    modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = brandSecondaryShade(0)
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.search_exercise_database))
-                }
-        }
-        item(key = "add_exercise") {
-                Button(
-                    onClick = onAddExercise,
-                    modifier = Modifier.fillMaxWidth().listSidePadding().padding(top = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = brandSecondaryShade(2)
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_ballot),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.type_information))
-                }
+        // An empty list offers the same action in its empty state instead (S-081)
+        if (exercises.isNotEmpty()) item(key = "add_exercise") {
+            AddActionButton(
+                label = stringResource(R.string.add_exercise_action),
+                containerColor = AppTheme.extendedColors.exerciseFill,
+                contentColor = AppTheme.extendedColors.onExerciseFill,
+                onClick = { showAddSheet = true },
+                icon = Icons.Filled.Add,
+                modifier = Modifier.listSidePadding().padding(top = 8.dp)
+            )
         }
 
         // Existing exercises list
         if (exercises.isEmpty()) {
             item(key = "no_exercises") {
+                if (emptyHint != null) {
                     Text(
-                        text = emptyHint ?: stringResource(R.string.no_exercises_yet),
+                        text = emptyHint,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.listSidePadding().padding(top = 16.dp)
                     )
+                } else {
+                    EmptyState(
+                        icon = Icons.Filled.FitnessCenter,
+                        title = stringResource(R.string.exercise_list_empty_title),
+                        message = stringResource(R.string.exercise_list_empty_message),
+                        actionLabel = stringResource(R.string.add_exercise_action),
+                        onAction = { showAddSheet = true },
+                        modifier = Modifier.listSidePadding()
+                    )
+                }
             }
         } else {
             item(key = "arrangement_bar") {
@@ -391,6 +284,12 @@ private fun MainExerciseSelectionContent(
                         enabled = draggable,
                         handleDescription = stringResource(R.string.reorder_handle_description, exercise.name),
                         onDragStopped = { onReorder(group.key, reorder.groupOrder(group.key)) },
+                        onMoveUp = if (draggable && reorder.canMoveBy(rowKey, -1)) {
+                            { reorder.moveBy(rowKey, -1)?.let { onReorder(group.key, it) } }
+                        } else null,
+                        onMoveDown = if (draggable && reorder.canMoveBy(rowKey, 1)) {
+                            { reorder.moveBy(rowKey, 1)?.let { onReorder(group.key, it) } }
+                        } else null,
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
                     ) { handleModifier ->
@@ -465,6 +364,7 @@ private fun MainExerciseSelectionContent(
                                 expandable = isStrength,
                                 expanded = expanded,
                                 onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
+                                time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId),
                                 onClick = { onSelectExercise(exercise) },
                                 onEdit = { openRowKey = null; onEditExercise(exercise) },
                                 onDelete = { openRowKey = null; onDeleteExercise(exercise) }
@@ -552,7 +452,7 @@ private fun SetList(
             val values: @Composable RowScope.() -> Unit = {
                 if (doneSet != null) {
                     Text(
-                        text = "${formatWheelValue(doneSet.weight)} $kg × ${doneSet.reps}",
+                        text = stringResource(R.string.set_weight_reps_format, formatWheelValue(doneSet.weight), kg, doneSet.reps),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -691,24 +591,37 @@ internal fun SetStepBadge(
                 lineBelow?.let { drawLine(it, Offset(x, size.height / 2 + radius), Offset(x, size.height), strokeWidth = stroke) }
             }
     ) {
+        // The circle stays 32 dp; the touch target around it is at least 48 dp (S-083)
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(SetBadgeSize)
+                .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .background(fill)
-                .border(1.5.dp, if (done) formColors.accent else MaterialTheme.colorScheme.outline, CircleShape)
-                .clickable(onClick = onClick)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                    // Haptic only when the tap completes the set (S-026), not when un-ticking
+                    if (!done) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                    onClick()
+                }
                 .semantics { contentDescription = label }
         ) {
-            if (done) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = formColors.onAccent, modifier = Modifier.size(18.dp))
-            } else {
-                Text(
-                    text = number.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(SetBadgeSize)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(1.5.dp, if (done) formColors.accent else MaterialTheme.colorScheme.outline, CircleShape)
+            ) {
+                if (done) {
+                    Icon(Icons.Filled.Check, contentDescription = null, tint = formColors.onAccent, modifier = Modifier.size(18.dp))
+                } else {
+                    Text(
+                        text = number.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }
@@ -740,6 +653,8 @@ private fun ExerciseRow(
     expandable: Boolean,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    /** "HH:mm" (with "…" for several) of the day's first check-in, shown under the box. */
+    time: String?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -771,25 +686,38 @@ private fun ExerciseRow(
         actionCount = if (draggable) 3 else 2,
         actions = {
             if (draggable) {
-                SwipeAction(
-                    icon = Icons.Filled.DragIndicator,
+                ReorderSwipeAction(
                     label = stringResource(R.string.reorder_handle_description, exercise.name),
                     background = MaterialTheme.colorScheme.outline,
                     content = MaterialTheme.colorScheme.surface,
-                    modifier = handleModifier,
-                    onClick = {}
+                    handleModifier = handleModifier
                 )
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), accent, onAccent, onClick = onEdit)
             SwipeAction(Icons.Filled.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onDelete)
         },
+        accessibilityActions = listOf(
+            CustomAccessibilityAction(stringResource(R.string.edit)) { onEdit(); true },
+            CustomAccessibilityAction(stringResource(R.string.delete)) { onDelete(); true }
+        ),
         onClick = onClick,
+        title = {
+            Text(
+                text = exercise.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = textColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        },
         controls = {
             QuickControls(
                 controlsFirst = controlsFirst,
                 state = tick,
                 onClick = onTickClick,
-                checkLabel = stringResource(if (tick == ToggleableState.On) R.string.quick_remove_check_in else R.string.quick_check_in, exercise.name)
+                checkLabel = stringResource(if (tick == ToggleableState.On) R.string.quick_remove_check_in else R.string.quick_check_in, exercise.name),
+                time = time
             ) {
                 // Only the chosen values show; a tap opens the wheel
                 ValuePicker(
@@ -813,40 +741,35 @@ private fun ExerciseRow(
             }
         }
     ) {
-        // The name takes the full width above the picture and the max weight
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(
-                text = exercise.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = textColor,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+            ExerciseImageIcon(exercise = exercise, size = 40.dp, showShadow = true)
+        }
+        Box(Modifier.height(QuickTouchSize).weight(1f), contentAlignment = Alignment.CenterStart) {
+            // A max weight only means something for weighted exercises (not cardio or bodyweight)
+            if (com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper.getExerciseType(exercise.category) ==
+                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH
+            ) Text(
+                text = stringResource(R.string.max_weight_display, com.offlinelabs.nutcracker.ui.components.form.formatDecimal(maxWeight ?: 0.0)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp)
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                ExerciseImageIcon(exercise = exercise, size = 40.dp, showShadow = true)
-                Text(
-                    text = stringResource(R.string.max_weight_display, com.offlinelabs.nutcracker.ui.components.form.formatDecimal(maxWeight ?: 0.0)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp).weight(1f)
-                )
-                if (expandable) {
-                    val rotation by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        label = "chevron"
+        }
+        if (expandable) {
+            val rotation by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chevron"
+            )
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(if (expanded) R.string.hide_sets else R.string.show_sets, exercise.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation }
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(if (expanded) R.string.hide_sets else R.string.show_sets, exercise.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                        )
-                    }
                 }
             }
         }
     }
 }
-
