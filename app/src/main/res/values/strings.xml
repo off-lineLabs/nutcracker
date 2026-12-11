@@ -83,9 +83,6 @@
     <string name="total_calories">Total Calories</string>
     <string name="max_weight_recorded">Max Weight: %1$.1f kg</string>
     <string name="check_in_exercise_title">Check in %1$s</string>
-    <string name="no_exercises_yet">No exercises added yet</string>
-    <string name="no_meals_today">No meals today</string>
-    <string name="no_exercises_today">No exercises today</string>
     <string name="meals">Meals</string>
     <string name="exercises">Exercises</string>
     <string name="add">Add</string>
@@ -229,8 +226,6 @@
     <string name="confirm_delete_ingredient_message">Remove \"%1$s\" from this recipe?</string>
     <string name="confirm_delete_check_in_title">Delete check-in?</string>
     <string name="confirm_delete_check_in_message">Delete this check-in of \"%1$s\"?</string>
-    <string name="confirm_delete_exercise_log_title">Delete exercise log?</string>
-    <string name="confirm_delete_exercise_log_message">Delete this log of \"%1$s\"?</string>
     <string name="undo">Undo</string>
     <string name="save">Save</string>
     <string name="exercise_bonus_calories_on">Exercise bonus calories ON</string>
@@ -272,9 +267,6 @@
     <string name="import_summary">Import Summary</string>
     
     <!-- Dialog strings -->
-    <string name="camera_permission_required">Camera permission is required to scan barcodes</string>
-    <string name="scan_again">Scan Again</string>
-    <string name="use_this_barcode">Use This Barcode</string>
     <string name="add_to_my_meals">Add to My Meals</string>
     <string name="select">Select</string>
     <string name="save_and_check_in">Save and Check-in</string>
@@ -323,8 +315,6 @@
     <string name="retry">Retry</string>
     
     <!-- Exercise dialog strings -->
-    <string name="my_exercises">My exercises</string>
-    <string name="type_information">Type information</string>
     <string name="search_exercise_database">Search Exercise Database</string>
     <string name="edit_exercise">Edit exercise</string>
     
@@ -827,7 +817,7 @@
     <string name="sync_stop_message">From now on, changes to this exercise won’t update %1$s, and the other way round.</string>
     <string name="sync_stop">Stop syncing</string>
     <string name="routines_button">Routines</string>
-    <string name="quick_wheel_description">%1$s: %2$s %3$s. Swipe up or down to change</string>
+    <string name="quick_wheel_description">%1$s: %2$s %3$s. Tap to change</string>
     <string name="quick_check_in">Check in %1$s</string>
     <string name="quick_remove_check_in">Remove this day’s check-ins of %1$s</string>
     <string name="quick_check_ins_removed">Check-in removed</string>
@@ -1027,6 +1017,11 @@
     <string name="food_list_empty_title">No foods yet</string>
     <string name="food_list_empty_message">Scan a barcode, search the database or type a food in, and it will show up here.</string>
     <string name="check_in_deleted">Check-in deleted</string>
+    <string name="add_exercise_action">Add exercise</string>
+    <string name="create_new_exercise">Create new exercise</string>
+    <string name="exercise_list_empty_title">No exercises yet</string>
+    <string name="exercise_list_empty_message">Search the exercise database or create your own, and it will show up here.</string>
+    <string name="set_removed">Set %1$d removed</string>
     <string name="edit_check_in_title">Edit check-in</string>
     <string name="meal_form_hint_name_and_calories">Enter a name and calories to continue</string>
     <string name="meal_form_hint_name">Enter a name to continue</string>

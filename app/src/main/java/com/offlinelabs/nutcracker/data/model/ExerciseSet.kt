@@ -38,6 +38,9 @@ data class ExerciseSet(
     val completedAt: String? = null
 )
 
+/** A set that was unticked, with the check-in it belonged to (what undo puts back). */
+data class UncheckedSet(val log: ExerciseLog, val set: ExerciseSet)
+
 /** A check-in with its sets (what undo puts back). */
 data class LoggedSession(val log: ExerciseLog, val sets: List<ExerciseSet>)
 

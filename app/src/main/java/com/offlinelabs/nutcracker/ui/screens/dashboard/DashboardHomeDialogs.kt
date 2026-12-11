@@ -274,34 +274,31 @@ private fun DashboardState.EditExerciseLogDialogHost(exerciseEntry: DailyExercis
             showEditExerciseDialog = null
         },
         onDelete = {
-            pendingDelete = PendingDelete(
-                title = context.getString(R.string.confirm_delete_exercise_log_title),
-                message = context.getString(R.string.confirm_delete_exercise_log_message, foundExercise.name)
-            ) {
-                coroutineScope.launch {
-                    try {
-                        // Its sets go with it (cascade); keep them for undo
-                        val sets = foodLogRepository.getSetsForLog(existingExerciseLog.id)
-                        foodLogRepository.deleteExerciseLog(existingExerciseLog)
-                        val result = snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.exercise_deleted_success),
-                            actionLabel = context.getString(R.string.undo),
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            // Restores the same row (same id) with identical values and sets
-                            foodLogRepository.insertExerciseLogWithSets(existingExerciseLog, sets)
-                        }
-                    } catch (e: Exception) {
-                        AppLogger.exception("DashboardScreen", "Failed to delete exercise", e, mapOf(
-                            "exerciseId" to existingExerciseLog.exerciseId,
-                            "date" to existingExerciseLog.logDate
-                        ))
-                        snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_exercise))
+            // No confirm: a check-in is cheap to put back (E-010 / S-080), so Undo does the protecting
+            coroutineScope.launch {
+                try {
+                    // Its sets go with it (cascade); keep them for undo
+                    val sets = foodLogRepository.getSetsForLog(existingExerciseLog.id)
+                    foodLogRepository.deleteExerciseLog(existingExerciseLog)
+                    clearSnackbarsForUndo()
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.check_in_deleted),
+                        actionLabel = context.getString(R.string.undo),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        // Restores the same row (same id) with identical values and sets
+                        foodLogRepository.insertExerciseLogWithSets(existingExerciseLog, sets)
                     }
+                } catch (e: Exception) {
+                    AppLogger.exception("DashboardScreen", "Failed to delete exercise", e, mapOf(
+                        "exerciseId" to existingExerciseLog.exerciseId,
+                        "date" to existingExerciseLog.logDate
+                    ))
+                    snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_exercise))
                 }
-                showEditExerciseDialog = null
             }
+            showEditExerciseDialog = null
         }
     )
 }

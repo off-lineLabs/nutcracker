@@ -1,8 +1,10 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.IconButton
@@ -118,6 +120,7 @@ internal fun DashboardState.FoodTab() {
  */
 @Composable
 internal fun DashboardState.ExerciseTab() {
+    val navigator = LocalNavigator.current
     ExercisePickerContent(
         exercises = listedExercises,
         groups = exerciseGroups,
@@ -139,15 +142,9 @@ internal fun DashboardState.ExerciseTab() {
         header = { ExerciseTabHeader() },
         // Room for the workout button, so it never covers the last row
         bottomContentPadding = 96.dp,
-        externalExerciseService = externalExerciseService,
-        foodLogRepository = foodLogRepository,
         onAddExercise = { showAddExerciseDialog = true },
+        onSearchExternal = { navigator.navigate(Screen.ExerciseSearch) },
         onSelectExercise = { exercise -> showUnifiedExerciseDetailDialog = exercise },
-        onImportExternalExercise = { externalExercise ->
-            // Pre-populates the AddExerciseDialog
-            selectedExternalExercise = externalExercise
-            showAddExerciseDialog = true
-        },
         onEditExercise = { exercise ->
             selectedExerciseForEdit = exercise
             showAddExerciseDialog = true
@@ -164,33 +161,42 @@ internal fun DashboardState.ExerciseTab() {
         },
         daySets = dailyExerciseSets,
         onCheckInSets = { exercise, sessionLogId, sets, routineId -> checkInExerciseSets(exercise, sessionLogId, sets, routineId) },
-        onUncheckSet = { exercise, logId, setIndex ->
-            coroutineScope.launch { foodLogRepository.uncheckSet(logId, setIndex, exercise.kcalBurnedPerUnit ?: 0.0) }
-        },
+        onUncheckSet = { exercise, logId, setIndex -> uncheckSetWithUndo(exercise, logId, setIndex) },
         onDeleteExercise = { confirmDeleteExercise(it) }
     )
 }
 
 @Composable
 private fun DashboardState.ExerciseTabHeader() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // One compact row (S-081): the gym chip and the routines entry, so the list starts higher
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         GymDropdown(
             selectedGym = selectedGymOrNull(gymSelection, gyms),
             gyms = gyms,
             onSelectAll = { selectGym(null) },
             onSelectGym = { selectGym(it) },
             onAddGym = { gymDialogsState.showAdd = true },
-            onManageGyms = { gymDialogsState.showManage = true }
+            onManageGyms = { gymDialogsState.showManage = true },
+            modifier = Modifier.weight(1f, fill = false)
         )
+        Spacer(Modifier.weight(1f))
         OutlinedButton(
             onClick = { showRoutines = true },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
         ) {
             Icon(Icons.Filled.FormatListNumbered, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             val routinesLabel = stringResource(R.string.routines_button)
-            Text(if (listedRoutines.isEmpty()) routinesLabel else "$routinesLabel · ${listedRoutines.size}")
+            Text(
+                text = if (listedRoutines.isEmpty()) routinesLabel else "$routinesLabel · ${listedRoutines.size}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -231,13 +237,37 @@ private fun DashboardState.removeDayCheckIns(exercise: Exercise, routineId: Long
     coroutineScope.launch {
         val removed = foodLogRepository.removeExerciseCheckIns(exercise.id, selectedDateString, routineId)
         if (removed.isNotEmpty()) {
+            clearSnackbarsForUndo()
             val result = snackbarHostState.showSnackbar(
                 message = context.getString(R.string.quick_check_ins_removed),
                 actionLabel = context.getString(R.string.undo),
-                duration = SnackbarDuration.Short
+                duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreExerciseLogs(removed)
         }
+    }
+}
+
+/**
+ * Unticks one set of a strength exercise (its badge in the set list), with Undo putting the set
+ * back (and its check-in, if that was the last set).
+ */
+private fun DashboardState.uncheckSetWithUndo(exercise: Exercise, logId: Long, setIndex: Int) {
+    val kcalPerSet = exercise.kcalBurnedPerUnit ?: 0.0
+    coroutineScope.launch {
+        val unchecked = try {
+            foodLogRepository.uncheckSetForUndo(logId, setIndex, kcalPerSet)
+        } catch (e: Exception) {
+            AppLogger.exception("DashboardScreen", "Set removal failed", e)
+            null
+        } ?: return@launch
+        clearSnackbarsForUndo()
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.set_removed, setIndex + 1),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) foodLogRepository.restoreUncheckedSet(unchecked, kcalPerSet)
     }
 }
 

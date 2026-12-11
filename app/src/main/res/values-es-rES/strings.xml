@@ -21,7 +21,6 @@
     <string name="calories_placeholder">Ingresa calorías</string>
     <string name="calories_remaining_label">Restante</string>
     <string name="calories_value">%1$d kcal</string>
-    <string name="camera_permission_required">Se requiere permiso de cámara para escanear códigos de barras</string>
     <string name="cancel">Cancelar</string>
     <string name="carbohydrates_g">Carbohidratos (g)</string>
     <string name="carbohydrates_label">Carbohidratos</string>
@@ -91,8 +90,6 @@
     <string name="confirm_delete_ingredient_message">¿Quitar \"%1$s\" de esta receta?</string>
     <string name="confirm_delete_check_in_title">¿Eliminar registro?</string>
     <string name="confirm_delete_check_in_message">¿Eliminar este registro de \"%1$s\"?</string>
-    <string name="confirm_delete_exercise_log_title">¿Eliminar registro de ejercicio?</string>
-    <string name="confirm_delete_exercise_log_message">¿Eliminar este registro de \"%1$s\"?</string>
     <string name="undo">Deshacer</string>
     <string name="save">Guardar</string>
     <string name="default_reps">Repeticiones por Defecto</string>
@@ -161,15 +158,11 @@
     <string name="meals">Comidas</string>
     <string name="min_unit">min</string>
     <string name="minutes">Minutos</string>
-    <string name="my_exercises">Mis ejercicios</string>
     <string name="next_day">Día Siguiente</string>
     <string name="no_activities_today">No hay actividades hoy</string>
     <string name="no_exercises_found">No se encontraron ejercicios</string>
-    <string name="no_exercises_today">No hay ejercicios hoy</string>
-    <string name="no_exercises_yet">Aún no hay ejercicios agregados</string>
     <string name="no_instructions_available">No hay instrucciones disponibles</string>
     <string name="no_meals_added">Aún no hay comidas agregadas</string>
-    <string name="no_meals_today">No hay comidas hoy</string>
     <string name="notes_optional">Notas (opcional)</string>
     <string name="nutrient_details_title">Detalles de Nutrientes</string>
     <string name="nutrition_preview">Vista Previa de Nutrición</string>
@@ -191,7 +184,6 @@
     <string name="reps">Repeticiones</string>
     <string name="reps_unit">reps</string>
     <string name="restart_app">Reiniciar App</string>
-    <string name="scan_again">Escanear de Nuevo</string>
     <string name="scan_barcode">Escanear código de barras</string>
     <string name="search_exercise_database">Buscar en Base de Datos de Ejercicios (solo en inglés)</string>
     <string name="search_food">Buscar Comida</string>
@@ -228,7 +220,6 @@
     <string name="theme">Tema</string>
     <string name="today">Hoy</string>
     <string name="total_calories">Calorías Totales</string>
-    <string name="type_information">Escribir información</string>
     <string name="unit_cups">Tazas (taza)</string>
     <string name="unit_fluid_ounces">Onzas Fluidas (fl oz)</string>
     <string name="unit_grams">Gramos (g)</string>
@@ -246,7 +237,6 @@
     <string name="unit_units">Unidades (ud.)</string>
     <string name="update">Actualizar</string>
     <string name="update_meal">Actualizar Comida</string>
-    <string name="use_this_barcode">Usar Este Código de Barras</string>
     <string name="validation_calories_positive">Las calorías deben ser un número positivo.</string>
     <string name="validation_carbs_non_negative">Los carbohidratos deben ser un número no negativo.</string>
     <string name="validation_fat_non_negative">La grasa debe ser un número no negativo.</string>
@@ -754,7 +744,7 @@
     <string name="sync_stop_message">A partir de ahora, los cambios en este ejercicio no actualizarán %1$s, ni al revés.</string>
     <string name="sync_stop">Dejar de sincronizar</string>
     <string name="routines_button">Rutinas</string>
-    <string name="quick_wheel_description">%1$s: %2$s %3$s. Desliza arriba o abajo para cambiar</string>
+    <string name="quick_wheel_description">%1$s: %2$s %3$s. Toca para cambiar</string>
     <string name="quick_check_in">Registrar %1$s</string>
     <string name="quick_remove_check_in">Quitar los registros de %1$s de este día</string>
     <string name="quick_check_ins_removed">Registro eliminado</string>
@@ -956,6 +946,11 @@
     <string name="food_list_empty_title">Aún no hay alimentos</string>
     <string name="food_list_empty_message">Escanea un código de barras, busca en la base de datos o escribe un alimento, y aparecerá aquí.</string>
     <string name="check_in_deleted">Registro eliminado</string>
+    <string name="add_exercise_action">Añadir ejercicio</string>
+    <string name="create_new_exercise">Crear ejercicio nuevo</string>
+    <string name="exercise_list_empty_title">Aún no hay ejercicios</string>
+    <string name="exercise_list_empty_message">Busca en la base de datos de ejercicios o crea el tuyo, y aparecerá aquí.</string>
+    <string name="set_removed">Serie %1$d eliminada</string>
     <string name="edit_check_in_title">Editar registro</string>
     <string name="meal_form_hint_name_and_calories">Introduce un nombre y las calorías para continuar</string>
     <string name="meal_form_hint_name">Introduce un nombre para continuar</string>

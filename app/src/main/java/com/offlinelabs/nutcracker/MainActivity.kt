@@ -28,6 +28,9 @@ import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsSection
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_EXERCISE
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_HOME
 import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
+import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseFlowController
+import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseSearchScreen
+import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
 import com.offlinelabs.nutcracker.ui.screens.food.FoodFlowController
 import com.offlinelabs.nutcracker.ui.screens.food.FoodSearchScreen
 import com.offlinelabs.nutcracker.ui.screens.food.LocalFoodFlow
@@ -161,6 +164,8 @@ fun AppNavigation(
     // The food search and recipe screens log and save through this; it outlives each of them
     val foodFlowScope = rememberCoroutineScope()
     val foodFlow = remember(context) { FoodFlowController(context, foodFlowScope) }
+    // Hands the exercise database search result back to the dashboard
+    val exerciseFlow = remember { ExerciseFlowController() }
     // Read in composition (not inside SideEffect) so a day change recomposes and updates the date
     val selectedEpochDay = dashboardEpochDay
     SideEffect {
@@ -168,7 +173,7 @@ fun AppNavigation(
     }
 
     // AppNavHost owns system Back (incl. predictive back); Back on the dashboard leaves the app.
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalFoodFlow provides foodFlow) {
+    CompositionLocalProvider(LocalNavigator provides navigator, LocalFoodFlow provides foodFlow, LocalExerciseFlow provides exerciseFlow) {
     AppNavHost(navigator) { screen ->
     when (screen) {
         Screen.Dashboard -> DashboardScreen(
@@ -196,6 +201,7 @@ fun AppNavigation(
         )
         Screen.Workout -> WorkoutScreen(onNavigateBack = { navigator.back() })
         Screen.FoodSearch -> FoodSearchScreen(foodFlow, navigator)
+        Screen.ExerciseSearch -> ExerciseSearchScreen(exerciseFlow, navigator)
         Screen.Recipes -> RecipesScreen(foodFlow, navigator)
         is Screen.RecipeDetails -> RecipeDetailsScreen(screen.recipeId, foodFlow, navigator)
         is Screen.RecipeEditor -> RecipeEditorScreen(screen.recipeId, foodFlow, navigator)

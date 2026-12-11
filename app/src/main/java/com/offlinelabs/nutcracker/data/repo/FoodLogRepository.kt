@@ -35,6 +35,7 @@ import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.UncheckedSet
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.data.model.PillCheckIn
 import com.offlinelabs.nutcracker.data.model.Gym
@@ -157,6 +158,10 @@ interface FoodLogRepository {
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
     /** Unticks one set; a check-in left without sets is removed. */
     suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double)
+    /** Unticks one set like [uncheckSet] and returns what was removed (null if nothing), for [restoreUncheckedSet]. */
+    suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet?
+    /** Puts back a set removed by [uncheckSetForUndo] (and its check-in, if it went with it). */
+    suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double)
     /**
      * Removes the logs of [exerciseId] on [date] (yyyy-MM-dd) with their sets and returns them, so
      * they can be restored: with [routineId] those of that routine and those without one,
@@ -457,6 +462,10 @@ class OfflineFoodLogRepository(
         exerciseLogDao.checkInSets(sessionLogId, newLog, sets, kcalPerSet)
     override suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double) =
         exerciseLogDao.uncheckSet(logId, setIndex, kcalPerSet)
+    override suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet? =
+        exerciseLogDao.uncheckSetForUndo(logId, setIndex, kcalPerSet)
+    override suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double) =
+        exerciseLogDao.restoreUncheckedSet(unchecked, kcalPerSet)
     override suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long?): List<LoggedSession> =
         exerciseLogDao.removeLogsForExerciseOnDate(exerciseId, date, routineId)
     override suspend fun restoreExerciseLogs(sessions: List<LoggedSession>) {

@@ -11,6 +11,7 @@ import androidx.room.Update
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.UncheckedSet
 import com.offlinelabs.nutcracker.data.model.summarizeStrengthSets
 import com.offlinelabs.nutcracker.data.model.uniformSets
 import kotlinx.coroutines.flow.Flow
@@ -123,6 +124,21 @@ interface ExerciseLogDao {
     suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double) {
         deleteSet(logId, setIndex)
         if (getSetsForLog(logId).isEmpty()) deleteLogById(logId) else refreshSummary(logId, kcalPerSet)
+    }
+
+    /** Like [uncheckSet], but returns what was removed (the set and its log as they were) for undo; null if there was none. */
+    @Transaction
+    suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet? {
+        val log = getLogById(logId) ?: return null
+        val set = getSetsForLog(logId).firstOrNull { it.setIndex == setIndex } ?: return null
+        uncheckSet(logId, setIndex, kcalPerSet)
+        return UncheckedSet(log, set)
+    }
+
+    /** Puts back a set removed by [uncheckSetForUndo]: into its check-in, or into the check-in again if it went with it. */
+    @Transaction
+    suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double) {
+        checkInSets(unchecked.log.id, unchecked.log, listOf(unchecked.set), kcalPerSet)
     }
 
     /** Recomputes log [logId]'s summary (count, heaviest weight, last reps, kcal) from its sets. */

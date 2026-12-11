@@ -100,7 +100,7 @@ class AppNavigatorTest {
     fun everyScreenEncodesAndDecodes() {
         listOf(
             Screen.Dashboard, Screen.Settings, Screen.Analytics, Screen.Help, Screen.Workout,
-            Screen.FoodSearch, Screen.Recipes, Screen.RecipeDetails(42L),
+            Screen.FoodSearch, Screen.ExerciseSearch, Screen.Recipes, Screen.RecipeDetails(42L),
             Screen.RecipeEditor(), Screen.RecipeEditor(7L)
         ).forEach {
             assertEquals(it, Screen.decode(Screen.encode(it)))
@@ -114,6 +114,9 @@ class AppNavigatorTest {
         assertNull(Screen.decode("recipe|abc"))
         assertNull(Screen.decode("recipeeditor|x"))
         assertEquals(Screen.RecipeEditor(null), Screen.decode("recipeeditor"))
+        // The exercise search takes no arguments; a route that just looks similar is unknown
+        assertEquals(Screen.ExerciseSearch, Screen.decode("exercisesearch"))
+        assertNull(Screen.decode("exercisesearc"))
     }
 
     @Test

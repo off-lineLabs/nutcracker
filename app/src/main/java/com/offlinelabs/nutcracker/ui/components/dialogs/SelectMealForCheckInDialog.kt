@@ -392,9 +392,9 @@ private fun MealRow(
             }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), colors.accent, colors.onAccent, onClick = onEdit)
             if (onRestore != null) {
-                SwipeAction(Icons.Filled.Visibility, stringResource(R.string.restore_food, meal.name), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onRestore)
+                SwipeAction(Icons.Filled.Visibility, stringResource(R.string.restore_food, meal.name), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, onClick = onRestore)
             } else {
-                SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onHide)
+                SwipeAction(Icons.Filled.VisibilityOff, stringResource(R.string.hide_food), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, onClick = onHide)
             }
         },
         accessibilityActions = listOfNotNull(

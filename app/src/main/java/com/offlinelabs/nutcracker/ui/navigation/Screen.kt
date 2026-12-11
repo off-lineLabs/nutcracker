@@ -28,6 +28,9 @@ sealed interface Screen {
     /** Search the Open Food Facts database; the query itself is kept by the screen. */
     data object FoodSearch : Screen { override val route get() = "foodsearch" }
 
+    /** Search the exercise database; the query and filters are kept by the screen. */
+    data object ExerciseSearch : Screen { override val route get() = "exercisesearch" }
+
     /** "My recipes": the list, from which a recipe is logged, viewed, edited or deleted. */
     data object Recipes : Screen { override val route get() = "recipes" }
 
@@ -63,6 +66,7 @@ sealed interface Screen {
                     "help" -> Help
                     "workout" -> Workout
                     "foodsearch" -> FoodSearch
+                    "exercisesearch" -> ExerciseSearch
                     "recipes" -> Recipes
                     "recipe" -> RecipeDetails(args[0].toLong())
                     "recipeeditor" -> RecipeEditor(args.firstOrNull()?.toLong())
