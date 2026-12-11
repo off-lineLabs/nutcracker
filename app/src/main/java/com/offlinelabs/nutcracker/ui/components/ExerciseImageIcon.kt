@@ -1,20 +1,14 @@
 package com.offlinelabs.nutcracker.ui.components
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.SportsGymnastics
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -26,6 +20,7 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper
 import com.offlinelabs.nutcracker.data.model.ExerciseType
+import com.offlinelabs.nutcracker.ui.components.items.ExerciseTypeTile
 import com.offlinelabs.nutcracker.ui.theme.exerciseItemBackgroundColor
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +71,7 @@ fun ExerciseImageIcon(
         modifier = modifier
             .size(size)
             .then(
-                if (showShadow) {
+                if (showShadow && imageBitmap != null) {
                     Modifier.shadow(
                         elevation = 6.dp,
                         shape = RoundedCornerShape(8.dp),
@@ -99,31 +94,7 @@ fun ExerciseImageIcon(
                 contentScale = ContentScale.Crop // Show cropped version instead of stretched
             )
         } else {
-            // Display the fallback icon with background
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                exerciseItemBackgroundColor(),
-                                exerciseItemBackgroundColor().copy(alpha = 0.3f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = when (exerciseType) {
-                        ExerciseType.CARDIO -> Icons.Filled.Favorite
-                        ExerciseType.BODYWEIGHT -> Icons.Filled.SportsGymnastics
-                        ExerciseType.STRENGTH -> Icons.Filled.FitnessCenter
-                    },
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(size * 0.5f)
-                )
-            }
+            ExerciseTypeTile(exerciseType, size)
         }
     }
 }

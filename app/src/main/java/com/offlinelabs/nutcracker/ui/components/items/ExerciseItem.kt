@@ -3,9 +3,6 @@ package com.offlinelabs.nutcracker.ui.components.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.SportsGymnastics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,13 +53,7 @@ fun ExerciseItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ExerciseRowIcon(
-                when (exerciseType) {
-                    ExerciseType.CARDIO -> Icons.AutoMirrored.Rounded.DirectionsRun
-                    ExerciseType.BODYWEIGHT -> Icons.Rounded.SportsGymnastics
-                    ExerciseType.STRENGTH -> Icons.Rounded.FitnessCenter
-                }
-            )
+            ExerciseRowIcon(exerciseTypeIcon(exerciseType))
 
             Spacer(modifier = Modifier.width(16.dp))
 
