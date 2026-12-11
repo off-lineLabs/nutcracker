@@ -28,6 +28,7 @@ import com.offlinelabs.nutcracker.ui.screens.analytics.AnalyticsSection
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_EXERCISE
 import com.offlinelabs.nutcracker.ui.screens.dashboard.DASHBOARD_PAGE_HOME
 import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutScreen
+import com.offlinelabs.nutcracker.ui.screens.workout.WorkoutSummaryScreen
 import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseFlowController
 import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseSearchScreen
 import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
@@ -199,7 +200,20 @@ fun AppNavigation(
             shouldShowTutorial = shouldShowTutorial && hasAgreedToTerms && !showTermsDialog,
             onTutorialCompleted = { shouldShowTutorial = false }
         )
-        Screen.Workout -> WorkoutScreen(onNavigateBack = { navigator.back() })
+        Screen.Workout -> WorkoutScreen(
+            onNavigateBack = { navigator.back() },
+            // Back from the summary must land on the dashboard, never in the finished workout
+            onFinished = { sessionId ->
+                dashboardPage = DASHBOARD_PAGE_EXERCISE
+                navigator.popTo(Screen.Dashboard)
+                navigator.navigate(Screen.WorkoutSummary(sessionId))
+            }
+        )
+        is Screen.WorkoutSummary -> WorkoutSummaryScreen(
+            sessionId = screen.sessionId,
+            onDone = { navigator.popTo(Screen.Dashboard) },
+            onBack = { navigator.back() }
+        )
         Screen.FoodSearch -> FoodSearchScreen(foodFlow, navigator)
         Screen.ExerciseSearch -> ExerciseSearchScreen(exerciseFlow, navigator)
         Screen.Recipes -> RecipesScreen(foodFlow, navigator)

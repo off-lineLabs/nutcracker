@@ -7,11 +7,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.offlinelabs.nutcracker.MainActivity
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
+import com.offlinelabs.nutcracker.ui.theme.BrandGold
+import com.offlinelabs.nutcracker.ui.theme.BrandNavyLight
+import com.offlinelabs.nutcracker.ui.theme.BrandRed
 
 /** The buttons the notification can show; each maps to one controller call in the service. */
 enum class WorkoutNotificationAction { DONE, REST, START, ADD_15 }
@@ -78,9 +82,10 @@ object WorkoutNotifications {
     const val NOTIFICATION_ID = 4201
     const val EXTRA_OPEN_WORKOUT = "com.offlinelabs.nutcracker.extra.OPEN_WORKOUT"
 
-    private const val COLOR_ACTIVE = 0xFF283D59.toInt() // brand navy (BrandNavyLight)
-    private const val COLOR_REST = 0xFFA66A21.toInt() // theme tertiary (dark)
-    private const val COLOR_EXTRA_REST = 0xFFD93025.toInt() // theme error
+    // Theme brand colours (the notification has no Compose theme to read roles from)
+    private val COLOR_ACTIVE get() = BrandNavyLight.toArgb()
+    private val COLOR_REST get() = BrandGold.toArgb()
+    private val COLOR_EXTRA_REST get() = BrandRed.toArgb()
 
     private const val REQUEST_CONTENT = 1
     private const val REQUEST_DONE = 11

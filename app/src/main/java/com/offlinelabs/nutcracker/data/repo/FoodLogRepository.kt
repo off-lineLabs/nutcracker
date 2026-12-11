@@ -180,6 +180,8 @@ interface FoodLogRepository {
     suspend fun startWorkoutSession(routineId: Long, gymId: Long?, startedAt: Long, zoneOffsetMinutes: Int, currentExerciseId: Long? = null): WorkoutSession
     suspend fun updateWorkoutSession(session: WorkoutSession)
     suspend fun getWorkoutSession(id: Long): WorkoutSession?
+    /** Past sets of [exerciseIds] outside the logs [excludeLogIds] (workout summary personal bests). */
+    suspend fun getExerciseHistorySets(exerciseIds: List<Long>, excludeLogIds: List<Long>): List<com.offlinelabs.nutcracker.data.dao.ExerciseHistorySet>
     suspend fun getActiveWorkoutSession(): WorkoutSession?
     fun observeActiveWorkoutSession(): Flow<WorkoutSession?>
     suspend fun insertWorkoutPhase(phase: WorkoutPhase): Long
@@ -485,6 +487,8 @@ class OfflineFoodLogRepository(
     }
     override suspend fun updateWorkoutSession(session: WorkoutSession) = workoutDao.updateSession(session)
     override suspend fun getWorkoutSession(id: Long): WorkoutSession? = workoutDao.getSession(id)
+    override suspend fun getExerciseHistorySets(exerciseIds: List<Long>, excludeLogIds: List<Long>) =
+        if (exerciseIds.isEmpty()) emptyList() else exerciseLogDao.getHistorySets(exerciseIds, excludeLogIds)
     override suspend fun getActiveWorkoutSession(): WorkoutSession? = workoutDao.getActiveSession()
     override fun observeActiveWorkoutSession(): Flow<WorkoutSession?> = workoutDao.observeActiveSession()
     override suspend fun insertWorkoutPhase(phase: WorkoutPhase): Long = workoutDao.insertPhase(phase)

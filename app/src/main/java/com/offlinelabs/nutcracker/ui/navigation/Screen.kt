@@ -25,6 +25,12 @@ sealed interface Screen {
     data object Help : Screen { override val route get() = "help" }
     data object Workout : Screen { override val route get() = "workout" }
 
+    /** The recap of the finished workout session [sessionId]; reloaded from the database. */
+    data class WorkoutSummary(val sessionId: Long) : Screen {
+        override val route get() = "workoutsummary"
+        override val args get() = listOf(sessionId.toString())
+    }
+
     /** Search the Open Food Facts database; the query itself is kept by the screen. */
     data object FoodSearch : Screen { override val route get() = "foodsearch" }
 
@@ -65,6 +71,7 @@ sealed interface Screen {
                     "analytics" -> Analytics
                     "help" -> Help
                     "workout" -> Workout
+                    "workoutsummary" -> WorkoutSummary(args[0].toLong())
                     "foodsearch" -> FoodSearch
                     "exercisesearch" -> ExerciseSearch
                     "recipes" -> Recipes

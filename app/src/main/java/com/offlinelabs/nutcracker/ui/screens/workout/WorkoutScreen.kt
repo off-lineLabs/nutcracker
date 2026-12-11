@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -220,6 +223,8 @@ private val CardShapeGap = 12.dp
 @Composable
 fun WorkoutScreen(
     onNavigateBack: () -> Unit,
+    /** The workout was finished here; gets the finished session's id (default: just leave). */
+    onFinished: (sessionId: Long) -> Unit = { onNavigateBack() },
     topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -237,8 +242,10 @@ fun WorkoutScreen(
     var vibrate by rememberSaveable { mutableStateOf(settings.workoutVibrate) }
 
     // The workout ended (finished here or elsewhere): nothing left to show. Not before restore().
+    var finishing by remember { mutableStateOf(false) }
     LaunchedEffect(state == null, restored) {
-        if (restored && state == null) onNavigateBack()
+        // Finishing here navigates to the summary itself; don't also go back
+        if (restored && state == null && !finishing) onNavigateBack()
     }
 
     // Notifications permission (API 33+): asked once per install; a denial just hides the notification
@@ -273,7 +280,7 @@ fun WorkoutScreen(
         return
     }
 
-    val actions = remember(controller, onNavigateBack) {
+    val actions = remember(controller, onNavigateBack, onFinished) {
         WorkoutActions(
             onDone = controller::done,
             onStartNow = controller::startNow,
@@ -281,7 +288,11 @@ fun WorkoutScreen(
             onAdjustRest = controller::adjustRest,
             onEdit = controller::editCurrent,
             onAdjust = { reps, weight -> controller.adjustCurrent(reps, weight) },
-            onFinish = { scope.launch { controller.finish(); onNavigateBack() } },
+            onFinish = {
+                val sessionId = current.sessionId
+                finishing = true
+                scope.launch { controller.finish(); onFinished(sessionId) }
+            },
             onSetRest = controller::setRest,
             onSetAutoStart = controller::setAutoStart,
             onJump = controller::jumpTo,
@@ -579,28 +590,52 @@ private fun WorkoutTopBar(
         actions = {
             extraActions()
             val accent = FormDefaults.colors().accent
-            val iconSize = Modifier.size(48.dp)
-            IconToggleButton(checked = caffeineOn, onCheckedChange = onCaffeine, modifier = iconSize) {
-                Icon(
-                    imageVector = if (caffeineOn) Icons.Filled.Coffee else Icons.Outlined.Coffee,
-                    contentDescription = stringResource(R.string.workout_caffeine_cd),
-                    tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onBackground
-                )
-            }
-            IconButton(onClick = onJumpList, modifier = iconSize) {
+            var menuOpen by remember { mutableStateOf(false) }
+            // Actions sit 8 dp apart (S-042); settings and the keep-screen-on toggle share an overflow
+            // menu so the title keeps room at 360 dp
+            IconButton(onClick = onJumpList, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.AutoMirrored.Filled.FormatListBulleted,
                     contentDescription = stringResource(R.string.workout_jump_cd),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
-            IconButton(onClick = onSettings, modifier = iconSize) {
-                Icon(
-                    Icons.Filled.Tune,
-                    contentDescription = stringResource(R.string.workout_settings_cd),
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
+            Spacer(Modifier.width(8.dp))
+            Box {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.workout_more_cd),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    val keepLabel = stringResource(R.string.workout_setting_keep_on)
+                    val stateText = stringResource(if (caffeineOn) R.string.workout_state_on else R.string.workout_state_off)
+                    DropdownMenuItem(
+                        text = { Text(keepLabel) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.LightMode,
+                                contentDescription = null,
+                                tint = if (caffeineOn) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = { Switch(checked = caffeineOn, onCheckedChange = null) },
+                        onClick = { onCaffeine(!caffeineOn) },
+                        modifier = Modifier.semantics {
+                            role = Role.Switch
+                            stateDescription = stateText
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.workout_settings_cd)) },
+                        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                        onClick = { menuOpen = false; onSettings() }
+                    )
+                }
             }
+            Spacer(Modifier.width(8.dp))
             TextButton(
                 onClick = onFinish,
                 colors = ButtonDefaults.textButtonColors(contentColor = FormDefaults.colors().accent)
@@ -670,7 +705,7 @@ private fun PhaseCard(
         PhaseCue.REST -> { container = scheme.tertiaryContainer; content = scheme.onTertiaryContainer }
         PhaseCue.EXTRA_REST -> {
             // The error container is faint in light mode, so the cue is the pulsing thick border
-            container = lerp(scheme.errorContainer, scheme.error.copy(alpha = 0.35f), pulse)
+            container = lerp(scheme.errorContainer, lerp(scheme.errorContainer, scheme.error, 0.35f), pulse)
             content = scheme.onErrorContainer
         }
     }
@@ -758,7 +793,7 @@ private fun PhaseCard(
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = content.copy(alpha = 0.08f),
                         labelColor = content,
-                        selectedContainerColor = content.copy(alpha = 0.3f),
+                        selectedContainerColor = content.copy(alpha = 0.22f),
                         selectedLabelColor = content,
                         selectedLeadingIconColor = content
                     )
@@ -772,7 +807,7 @@ private fun PhaseCard(
 private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> Unit, onEditRest: () -> Unit) {
     val editRestLabel = stringResource(R.string.workout_rest_dialog_title)
     val chipColors = ButtonDefaults.filledTonalButtonColors(
-        containerColor = content.copy(alpha = 0.16f),
+        containerColor = content.copy(alpha = 0.12f),
         contentColor = content
     )
     val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
