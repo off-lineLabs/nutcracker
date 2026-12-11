@@ -248,7 +248,13 @@ private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
                 delay(500)
                 showHistorySpotlight = true
             }
-            else -> showHistorySpotlight = true
+            else -> {
+                showHistorySpotlight = true
+                // Going back from the supplements/history steps: bring the top of Home into view again
+                if (lazyListState.firstVisibleItemIndex != 0 || lazyListState.firstVisibleItemScrollOffset != 0) {
+                    lazyListState.animateScrollToItem(0)
+                }
+            }
         }
     }
 

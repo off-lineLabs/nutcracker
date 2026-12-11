@@ -1,6 +1,9 @@
 package com.offlinelabs.nutcracker.ui.components.tutorial
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -45,6 +48,18 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+
+/** The spotlight slides for 500 ms; the card waits for it (and for a target still registering) before showing. */
+private const val SPOTLIGHT_SETTLE_MILLIS = 450L
+
+/** True when animations are turned off in system settings (animator duration scale 0). */
+@Composable
+private fun rememberTutorialReducedMotion(): Boolean {
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return remember(resolver) {
+        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
 
 @Composable
 fun SpotlightOverlay(
@@ -166,14 +181,33 @@ fun SpotlightOverlay(
                 .fillMaxSize()
                 .zIndex(1f) // Higher than the blocking layer
         ) {
+            // The card is placed from the step's final target and shown once the spotlight has arrived,
+            // so it never jumps or flips sides while the cutout slides (or while a tab target settles)
+            val finalOffset = step.targetOffset
+            val finalSize = step.targetSize
+            val cardKey = Triple(stepIndex, finalOffset, finalSize)
+            var settledKey by remember { mutableStateOf<Triple<Int, Offset?, androidx.compose.ui.geometry.Size?>?>(null) }
+            val reducedMotion = rememberTutorialReducedMotion()
+            LaunchedEffect(cardKey) {
+                val wait = if (reducedMotion) 0L else if (finalOffset != null) SPOTLIGHT_SETTLE_MILLIS else 120L
+                if (wait > 0L) delay(wait)
+                settledKey = cardKey
+            }
+            val cardSettled = settledKey == cardKey
+            val cardAlpha by animateFloatAsState(
+                targetValue = if (cardSettled) 1f else 0f,
+                animationSpec = if (cardSettled && !reducedMotion) tween(200) else snap(),
+                label = "tutorial_card_alpha"
+            )
             TooltipContent(
                 step = step,
                 onNext = onNext,
                 onSkip = onSkip,
                 onPrevious = onPrevious,
-                targetOffset = animatedOffset,
-                targetWidth = animatedWidth,
-                targetHeight = animatedHeight,
+                targetOffset = finalOffset ?: Offset.Zero,
+                targetHeightPx = finalSize?.height ?: 0f,
+                cardVisible = cardSettled,
+                cardAlpha = cardAlpha,
                 stepIndex = stepIndex,
                 stepCount = stepCount,
                 modifier = Modifier.fillMaxSize()
@@ -190,8 +224,9 @@ private fun TooltipContent(
     onSkip: () -> Unit,
     onPrevious: () -> Unit,
     targetOffset: Offset,
-    targetWidth: Dp,
-    targetHeight: Dp,
+    targetHeightPx: Float,
+    cardVisible: Boolean,
+    cardAlpha: Float,
     stepIndex: Int,
     stepCount: Int,
     modifier: Modifier = Modifier
@@ -201,7 +236,6 @@ private fun TooltipContent(
     val insetTop = insets.getTop(density).toFloat()
     val insetBottom = insets.getBottom(density).toFloat()
     val hasTarget = step.targetOffset != null
-    val targetHeightPx = with(density) { targetHeight.toPx() }
     val marginPx = with(density) { 16.dp.toPx() }
     val spacingPx = with(density) { 24.dp.toPx() }
     val minUsablePx = with(density) { 160.dp.toPx() }
@@ -213,16 +247,25 @@ private fun TooltipContent(
     Layout(
         modifier = modifier,
         content = {
-            TooltipCard(
-                step = step,
-                onNext = onNext,
-                onSkip = onSkip,
-                onPrevious = onPrevious,
-                stepIndex = stepIndex,
-                stepCount = stepCount
-            )
+            // Not composed while hidden: no stray clicks, and TalkBack meets the card when it appears
+            if (cardVisible || cardAlpha > 0f) {
+                Box(modifier = Modifier.graphicsLayer { alpha = cardAlpha }) {
+                    TooltipCard(
+                        step = step,
+                        onNext = onNext,
+                        onSkip = onSkip,
+                        onPrevious = onPrevious,
+                        stepIndex = stepIndex,
+                        stepCount = stepCount
+                    )
+                    if (!cardVisible) {
+                        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
+                    }
+                }
+            }
         }
     ) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(constraints.maxWidth, constraints.maxHeight) {}
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
         val bandTop = insetTop + marginPx
