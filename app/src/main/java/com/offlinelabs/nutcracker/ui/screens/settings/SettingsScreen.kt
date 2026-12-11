@@ -32,6 +32,9 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Storage
+import com.offlinelabs.nutcracker.ui.navigation.Screen
+import com.offlinelabs.nutcracker.ui.screens.LegalDocumentType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,7 +85,7 @@ fun SettingsScreen(
     database: AppDatabase
 ) {
     val context = LocalContext.current
-    var showTermsDialog by remember { mutableStateOf(false) }
+    val navigator = com.offlinelabs.nutcracker.ui.navigation.LocalNavigator.current
     var showLanguageChangeDialog by remember { mutableStateOf(false) }
     
     // Database export handler
@@ -200,7 +203,8 @@ fun SettingsScreen(
                     // Database Section
                     item {
                         SettingsSection(
-                            title = stringResource(R.string.database)
+                            title = stringResource(R.string.database),
+                            icon = Icons.Rounded.Storage
                         ) {
                             DatabaseSettings(exportHandler, database)
                         }
@@ -221,87 +225,14 @@ fun SettingsScreen(
                             title = stringResource(R.string.legal_information)
                         ) {
                             LegalInformation(
-                                onTermsClick = { showTermsDialog = true }
+                                onTermsClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.TERMS.key)) },
+                                onPrivacyClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.PRIVACY.key)) }
                             )
                         }
                     }
                 }
             }
         }
-    }
-    
-    // Terms of Use Dialog (HTML)
-    if (showTermsDialog) {
-        AppAlertDialog(
-            onDismissRequest = { showTermsDialog = false },
-            title = { Text(text = stringResource(R.string.terms_of_use_dialog_title)) },
-            text = {
-                // Resolve themed text color in composable scope
-                val themedTextHex = run {
-                    val c = appTextPrimaryColor()
-                    String.format("#%06X", (0xFFFFFF and c.toArgb()))
-                }
-                Box(modifier = Modifier.heightIn(max = 400.dp)) {
-                    AndroidView(factory = { context: android.content.Context ->
-                        WebView(context).apply {
-                            settings.apply {
-                                javaScriptEnabled = false
-                                domStorageEnabled = false
-                                loadWithOverviewMode = true
-                                useWideViewPort = true
-                                defaultTextEncodingName = "utf-8"
-                            }
-                            // Transparent background to match dialog
-                            setBackgroundColor(0x00000000)
-                            isHorizontalScrollBarEnabled = false
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
-                                    val uri = request?.url ?: return false
-                                    return try {
-                                        view?.context?.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                        true
-                                    } catch (_: Exception) {
-                                        false
-                                    }
-                                }
-                            }
-                        }
-                    }, update = { webView: WebView ->
-                        // Read raw HTML and inject theme-aware CSS for proper contrast
-                        val raw = webView.context.resources.openRawResource(com.offlinelabs.nutcracker.R.raw.terms)
-                            .bufferedReader().use { it.readText() }
-                        val css = """
-                            <style>
-                              html, body { background: transparent !important; }
-                              body { color: $themedTextHex !important; }
-                              h1, h2, h3, h4, h5, h6 { color: $themedTextHex !important; }
-                              a { color: inherit; text-decoration: underline; }
-                              html, body { overflow-x: hidden; }
-                              img, table, pre, code, div { max-width: 100%; box-sizing: border-box; }
-                            </style>
-                        """.trimIndent()
-                        val themedHtml = if (raw.contains("</head>", ignoreCase = true)) {
-                            raw.replace(Regex("</head>", RegexOption.IGNORE_CASE), css + "</head>")
-                        } else {
-                            "<head>" + css + "</head>" + raw
-                        }
-                        webView.loadDataWithBaseURL(
-                            "file:///android_res/raw/",
-                            themedHtml,
-                            "text/html",
-                            "utf-8",
-                            null
-                        )
-                    }, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                AppDialogConfirmButton(
-                    text = stringResource(R.string.close),
-                    onClick = { showTermsDialog = false }
-                )
-            }
-        )
     }
     
     // Language Change Dialog
@@ -327,26 +258,19 @@ fun SettingsScreen(
         )
     }
     
-    // Export message dialog
-    if (exportHandler.showMessage) {
-        AppAlertDialog(
-            onDismissRequest = exportHandler.onDismissMessage,
-            title = { Text(text = stringResource(R.string.database_export)) },
-            text = { Text(text = exportHandler.exportMessage ?: "") },
-            scrollable = true,
-            confirmButton = {
-                AppDialogConfirmButton(
-                    text = stringResource(R.string.ok),
-                    onClick = exportHandler.onDismissMessage
-                )
-            }
-        )
+    // Export: progress while writing, then a summary to share (or a plain-language failure)
+    if (exportHandler.isExporting) {
+        ExportProgressDialog()
+    }
+    exportHandler.outcome?.let { outcome ->
+        ExportResultDialog(outcome = outcome, onDismiss = exportHandler.onDismissOutcome)
     }
 }
 
 @Composable
 private fun SettingsSection(
     title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -358,7 +282,20 @@ private fun SettingsSection(
             )
             .padding(16.dp)
     ) {
-        SectionHeader(text = title, modifier = Modifier.padding(bottom = 12.dp))
+        Row(
+            modifier = Modifier.padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp).size(20.dp)
+                )
+            }
+            SectionHeader(text = title, modifier = Modifier.weight(1f))
+        }
         content()
     }
 }
@@ -620,7 +557,8 @@ private fun AppVersionInfo() {
 
 @Composable
 private fun LegalInformation(
-    onTermsClick: () -> Unit
+    onTermsClick: () -> Unit,
+    onPrivacyClick: () -> Unit
 ) {
     val context = LocalContext.current
     
@@ -633,6 +571,12 @@ private fun LegalInformation(
                 val intent = Intent(Intent.ACTION_VIEW, "https://offline-labs.com".toUri())
                 context.startActivity(intent)
             }
+        )
+        LegalItem(
+            title = stringResource(R.string.privacy_policy),
+            icon = Icons.Filled.Gavel,
+            isClickable = true,
+            onClick = onPrivacyClick
         )
         LegalItem(
             title = stringResource(R.string.license_info),

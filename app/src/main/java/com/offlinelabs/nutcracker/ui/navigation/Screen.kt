@@ -51,6 +51,12 @@ sealed interface Screen {
         override val args get() = listOfNotNull(recipeId?.toString())
     }
 
+    /** A bundled legal document: [doc] is a `LegalDocumentType.key` ("terms", "privacy"). */
+    data class LegalDoc(val doc: String) : Screen {
+        override val route get() = "legaldoc"
+        override val args get() = listOf(doc)
+    }
+
     companion object {
         private const val SEPARATOR = "|"
 
@@ -76,6 +82,7 @@ sealed interface Screen {
                     "exercisesearch" -> ExerciseSearch
                     "recipes" -> Recipes
                     "recipe" -> RecipeDetails(args[0].toLong())
+                    "legaldoc" -> LegalDoc(args[0])
                     "recipeeditor" -> RecipeEditor(args.firstOrNull()?.toLong())
                     else -> null
                 }

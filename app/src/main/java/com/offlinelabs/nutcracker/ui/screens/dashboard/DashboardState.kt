@@ -699,7 +699,7 @@ internal fun DashboardState.CollectDashboardData(
         launch {
             // Pills, creating the default one if there are none
             foodLogRepository.getAllPills().collectLatest { pillList ->
-                pills = pillList
+                pills = pillList.map { it.copy(name = com.offlinelabs.nutcracker.util.displayPillName(context, it.name)) }
                 if (pillList.isEmpty()) {
                     coroutineScope.launch {
                         safeSuspendExecute(

@@ -441,16 +441,16 @@
     <string name="faq_what_logo_means">What is the logo supposed to mean?</string>
     
     <!-- FAQ Answers -->
-    <string name="faq_answer_add_meal">To add a meal, open the Food tab at the bottom of the screen (tap it or swipe). You can search for food items, scan a barcode, or manually enter nutrition information.</string>
+    <string name="faq_answer_add_meal">To add a food, open the Food tab (tap it at the bottom or swipe) and tap Add food. A sheet lets you scan a barcode, search the food database, type a food in, add one from a recipe or manage your recipes. Search and recipes open as full screens, and what you log goes on the day shown at the top.</string>
     <string name="faq_answer_track_calories">Your calories are automatically tracked when you add meals. The dashboard shows your daily calorie intake and progress toward your goals.</string>
-    <string name="faq_answer_set_goals">On the home screen, tap the pencil icon on the goals card. You can set daily targets for calories, carbs, protein, fat, fiber, and salt (in mg).</string>
-    <string name="faq_answer_add_exercise">Open the Exercise tab at the bottom of the screen (tap it or swipe) and pick an exercise from the list. You can choose from cardio, strength training, or bodyweight exercises.</string>
+    <string name="faq_answer_set_goals">On the home screen, tap the pencil icon on the goals card. Set daily targets for calories, carbs, protein, fat, fibre and salt (in mg). For the macros, drag the bar or type the grams beside it; lock a macro to keep it while you change the others.</string>
+    <string name="faq_answer_add_exercise">Open the Exercise tab and tap Add exercise. A sheet lets you search the exercise database or create your own exercise. Pick one and it opens pre-filled, so you can set it and log it on the day shown at the top. Exercises can be cardio, strength or bodyweight.</string>
     <string name="faq_how_gyms">What are gyms and how do I use them?</string>
     <string name="faq_answer_gyms">The same machine can weigh differently at different gyms, so you can keep separate exercises per gym. On the Exercise tab, open the gym menu at the top and choose \'Add gym…\' to create one with a name and an optional unit or location. Pick a gym to see its exercises followed by the shared ones, or choose \'All gyms\' to see the shared exercises. You can assign an exercise to a gym, move it to another gym, or copy it (a copy starts with no history). Use \'Manage gyms…\' to edit or delete a gym; when deleting, you choose whether to keep its exercises as shared or remove them too. Gyms are included in backups.</string>
     <string name="faq_answer_view_progress">Tap the analytics icon (bar chart) on the dashboard to view your weekly and monthly progress, including exercise history and nutrition trends.</string>
     <string name="faq_answer_change_date">Use the calendar icon on the dashboard to select a different date, or use the arrow buttons to navigate day by day.</string>
-    <string name="faq_answer_scan_barcode">On the Food tab, tap the barcode scanner icon. Point your camera at the product\'s barcode to automatically find nutrition information.</string>
-    <string name="faq_answer_edit_entries">Tap on any meal or exercise entry in your daily log to view details. From there, you can edit or delete the entry.</string>
+    <string name="faq_answer_scan_barcode">On the Food tab, tap Add food, then Scan barcode. Point your camera at the product’s barcode to find its nutrition information automatically. If camera access is denied, you can open the app settings or search the database instead.</string>
+    <string name="faq_answer_edit_entries">Tap a food or exercise in your daily log to see its details. From there you can edit or delete it. Deleting doesn’t ask first: tap Undo in the message at the bottom of the screen to bring it back.</string>
     <string name="faq_answer_change_theme">Go to Settings and select your preferred theme: Light, Dark, or System Default.</string>
     <string name="faq_answer_change_language">Go to Settings and select your preferred language from the Language option.</string>
     <string name="faq_answer_tef_bonus" formatted="false">The TEF Bonus reflects the extra calories your body burns when digesting and processing food, especially proteins. Different macronutrients raise metabolism by varying amounts: fats about 0-5%, carbohydrates 5-15%, and protein 20-30%. Although you shouldn\'t rely heavily on this bonus for precise calorie budgeting, it\'s a helpful nudge towards eating more protein-rich meals, which can slightly boost your daily calorie burn and help with satiety. For a detailed scientific overview, you can check out this comprehensive review on the thermic effect of food.</string>
@@ -978,7 +978,7 @@
     <string name="faq_routines_q">What are routines?</string>
     <string name="faq_routines_a">A routine is a workout like “Leg day” at one gym, with its exercises in your order. Create them with the Routines button in the Exercise tab, or add an exercise to routines from its edit form. Group the list by routine to follow it. Ticking an exercise inside a routine counts for that routine only.</string>
     <string name="faq_workout_q">How does workout mode work?</string>
-    <string name="faq_workout_a">Tap the Play button on the Exercise tab and pick a routine. The gym is preselected and you can switch it. Each routine shows how long ago you did it with a coloured ring, and the top shows your last workout at any gym. The workout screen has a session stopwatch and the current set with big reps and weight, prefilled from your last session. Tap Done to check the set in and start the rest. You can change the rest time any time. When rest ends, the next set starts by itself if Auto-start is on; otherwise an Extra rest timer runs until you tap Start. The side bar paces each rep with your up and down tempo, and “Keep screen on” in the ⋮ menu keeps the screen on. A notification shows the timer on the lock screen with buttons, and works alongside music apps. If you leave the screen the workout keeps running, and the Play button becomes “Resume workout”.</string>
+    <string name="faq_workout_a">Tap the Play button on the Exercise tab and pick a routine. The gym is preselected and you can switch it. Each routine shows how long ago you did it with a coloured ring, and the top shows your last workout at any gym. The workout screen has a session stopwatch and the current set with big reps and weight, prefilled from your last session. Tap Done to check the set in and start the rest. You can change the rest time any time. When rest ends, the next set starts by itself if Auto-start is on; otherwise an Extra rest timer runs until you tap Start. The side bar paces each rep with your up and down tempo, and “Keep screen on” in the ⋮ menu keeps the screen on. When you finish, a summary shows the duration, sets, volume, calories burned and any new personal bests. A notification shows the timer on the lock screen with buttons, and works alongside music apps. If you leave the screen the workout keeps running, and the Play button becomes “Resume workout”.</string>
     <string name="faq_synced_copies_q">What are synced copies?</string>
     <string name="faq_synced_copies_a">When you copy an exercise to another gym, you can keep the copies in sync: changing the defaults, muscles or notes of one updates the other. Each keeps its own history. To stop syncing, tap “Synced with …” in the exercise’s edit form.</string>
     <string name="faq_exercise_swipe_q">How do I edit or delete an exercise from the list?</string>
@@ -988,7 +988,7 @@
     <string name="faq_sort_group_q">How do I sort and group the lists?</string>
     <string name="faq_sort_group_a">Above the Food and Exercise lists, choose how to sort (your own order, name, date added or last check-in) and how to group them. Tap the arrow in the Sort box to flip the direction. In your own order, swipe an item and hold the drag handle to move it.</string>
     <string name="faq_scroll_hand_q">Why are the number boxes on the left?</string>
-    <string name="faq_scroll_hand_a">So your scrolling thumb doesn’t change them by accident. If you scroll with your left hand, go to Settings, Scrolling hand, and choose Left hand to move them to the right.</string>
+    <string name="faq_scroll_hand_a">So your scrolling thumb doesn’t change them by accident. If you scroll with your left hand, go to Settings, Scrolling hand, and choose Left hand to move them to the right. The tutorial asks about this once, too.</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="increase">Increase</string>
@@ -1046,4 +1046,20 @@
     <string name="camera_permission_denied_message">Scanning needs camera access. You can allow it in the app settings, or search the food database instead.</string>
     <string name="open_app_settings">Open settings</string>
     <string name="search_instead">Search instead</string>
+    <string name="exporting_database">Exporting database</string>
+    <string name="export_progress_message">Saving your data to a backup file. This can take a moment.</string>
+    <string name="export_completed">Export complete</string>
+    <string name="export_failed">Export failed</string>
+    <string name="export_saved_as">Saved as %1$s</string>
+    <string name="export_contents">What’s in the backup</string>
+    <string name="export_count_check_ins">Food check-ins</string>
+    <string name="export_count_exercise_logs">Exercise check-ins</string>
+    <string name="export_count_recipes">Recipes</string>
+    <string name="export_count_supplements">Supplements</string>
+    <string name="export_share">Share</string>
+    <string name="export_done">Done</string>
+    <string name="tutorial_pane_title">App tour</string>
+    <string name="tutorial_step_counter">%1$d of %2$d</string>
+    <string name="tutorial_scroll_hand_title">Scrolling hand</string>
+    <string name="tutorial_scroll_hand_description">Which thumb do you scroll the food and exercise lists with? The number wheels and check-in boxes go on the other side. You can change this later in Settings.</string>
 </resources>

@@ -307,7 +307,7 @@ private fun ImportResultBody(result: ImportResult, colors: FormColors = FormDefa
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String, colors: FormColors) {
+internal fun SummaryRow(label: String, value: String, colors: FormColors) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically

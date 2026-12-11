@@ -363,16 +363,16 @@
     <string name="faq_what_logo_means">O que o logo deveria significar?</string>
     
     <!-- FAQ Answers -->
-    <string name="faq_answer_add_meal">Para adicionar uma refeição, abra a aba Comida na parte inferior da tela (toque nela ou deslize). Você pode pesquisar alimentos, escanear um código de barras ou inserir manualmente as informações nutricionais.</string>
+    <string name="faq_answer_add_meal">Para adicionar um alimento, abra a aba Comida (toque nela na parte inferior ou deslize) e toque em Adicionar alimento. Uma folha permite escanear um código de barras, pesquisar no banco de dados de alimentos, digitar o alimento, adicioná-lo de uma receita ou gerenciar suas receitas. A pesquisa e as receitas abrem em tela cheia, e o que você registra vai para o dia mostrado no topo.</string>
     <string name="faq_answer_track_calories">Suas calorias são rastreadas automaticamente quando você adiciona refeições. O painel mostra sua ingestão calórica diária e progresso em direção às suas metas.</string>
-    <string name="faq_answer_set_goals">Na tela inicial, toque no ícone de lápis no cartão de metas. Você pode definir metas diárias para calorias, carboidratos, proteína, gordura, fibra e sal (em mg).</string>
-    <string name="faq_answer_add_exercise">Abra a aba Exercício na parte inferior da tela (toque nela ou deslize) e escolha um exercício da lista. Você pode escolher entre cardio, treinamento de força ou exercícios com peso corporal.</string>
+    <string name="faq_answer_set_goals">Na tela inicial, toque no ícone de lápis no cartão de metas. Defina metas diárias de calorias, carboidratos, proteína, gordura, fibra e sal (em mg). Nos macros, arraste a barra ou digite os gramas ao lado; bloqueie um macro para mantê-lo enquanto altera os outros.</string>
+    <string name="faq_answer_add_exercise">Abra a aba Exercício e toque em Adicionar exercício. Uma folha permite pesquisar no banco de dados de exercícios ou criar o seu. Escolha um e ele abre já preenchido, para você ajustá-lo e registrá-lo no dia mostrado no topo. Os exercícios podem ser de cardio, de força ou com peso corporal.</string>
     <string name="faq_how_gyms">O que são academias e como usá-las?</string>
     <string name="faq_answer_gyms">A mesma máquina pode pesar diferente em cada academia, então você pode manter exercícios separados por academia. Na aba Exercício, abra o menu de academias no topo e escolha \'Adicionar academia…\' para criar uma com nome e unidade ou local opcional. Escolha uma academia para ver seus exercícios seguidos dos compartilhados, ou escolha \'Todas as academias\' para ver os exercícios compartilhados. Você pode atribuir um exercício a uma academia, movê-lo para outra ou copiá-lo (a cópia começa sem histórico). Use \'Gerenciar academias…\' para editar ou excluir uma academia; ao excluir, você escolhe se mantém seus exercícios como compartilhados ou os remove também. As academias são incluídas nos backups.</string>
     <string name="faq_answer_view_progress">Toque no ícone de análise (gráfico de barras) no painel para visualizar seu progresso semanal e mensal, incluindo histórico de exercícios e tendências nutricionais.</string>
     <string name="faq_answer_change_date">Use o ícone de calendário no painel para selecionar uma data diferente, ou use os botões de seta para navegar dia a dia.</string>
-    <string name="faq_answer_scan_barcode">Na aba Comida, toque no ícone do scanner de código de barras. Aponte sua câmera para o código de barras do produto para encontrar automaticamente as informações nutricionais.</string>
-    <string name="faq_answer_edit_entries">Toque em qualquer entrada de refeição ou exercício em seu registro diário para visualizar detalhes. A partir daí, você pode editar ou excluir a entrada.</string>
+    <string name="faq_answer_scan_barcode">Na aba Comida, toque em Adicionar alimento e depois em Escanear código de barras. Aponte a câmera para o código de barras do produto para encontrar as informações nutricionais automaticamente. Se o acesso à câmera for negado, você pode abrir as configurações do app ou pesquisar no banco de dados.</string>
+    <string name="faq_answer_edit_entries">Toque em um alimento ou exercício do seu registro diário para ver os detalhes. A partir daí, você pode editá-lo ou excluí-lo. Excluir não pede confirmação: toque em Desfazer na mensagem na parte inferior da tela para trazê-lo de volta.</string>
     <string name="faq_answer_change_theme">Vá para Configurações e selecione seu tema preferido: Claro, Escuro ou Padrão do Sistema.</string>
     <string name="faq_answer_change_language">Vá para Configurações e selecione seu idioma preferido na opção Idioma.</string>
     <string name="faq_answer_tef_bonus" formatted="false">O Bônus TEF reflete as calorias extras que seu corpo queima ao digerir e processar alimentos, especialmente proteínas. Diferentes macronutrientes aumentam o metabolismo em quantidades variáveis: gorduras cerca de 0-5%, carboidratos 5-15%, e proteína 20-30%. Embora você não deva depender muito deste bônus para um orçamento calórico preciso, é uma ajuda útil para comer mais refeições ricas em proteínas, o que pode aumentar ligeiramente sua queima calórica diária e ajudar com a saciedade. Para uma visão científica detalhada, você pode verificar esta revisão abrangente sobre o efeito térmico dos alimentos.</string>
@@ -907,7 +907,7 @@
     <string name="faq_routines_q">O que são rotinas?</string>
     <string name="faq_routines_a">Uma rotina é um treino como “Dia de perna” em uma academia, com os exercícios na sua ordem. Crie com o botão Rotinas na aba Exercício, ou adicione um exercício a rotinas pelo formulário de edição dele. Agrupe a lista por rotina para seguir o treino. Marcar um exercício dentro de uma rotina conta só para essa rotina.</string>
     <string name="faq_workout_q">Como funciona o modo treino?</string>
-    <string name="faq_workout_a">Toque no botão Play da aba Exercício e escolha uma rotina. A academia vem pré-selecionada e você pode trocá-la. Cada rotina mostra há quanto tempo você a fez com um anel colorido, e no topo aparece seu último treino em qualquer academia. A tela do treino tem um cronômetro da sessão e a série atual com repetições e peso grandes, preenchidos com sua última sessão. Toque em Feito para registrar a série e iniciar o descanso. Você pode mudar o tempo de descanso a qualquer momento. Quando o descanso termina, a próxima série começa sozinha se o Início automático estiver ligado; senão, um cronômetro de Descanso extra corre até você tocar em Iniciar. A barra lateral marca o ritmo de cada repetição com seu tempo de subida e descida, e «Manter tela ligada» no menu ⋮ mantém a tela ligada. Uma notificação mostra o cronômetro na tela de bloqueio, com botões, e funciona junto com apps de música. Se você sair da tela, o treino continua rodando e o botão Play vira “Retomar treino”.</string>
+    <string name="faq_workout_a">Toque no botão Play da aba Exercício e escolha uma rotina. A academia vem pré-selecionada e você pode trocá-la. Cada rotina mostra há quanto tempo você a fez com um anel colorido, e no topo aparece seu último treino em qualquer academia. A tela do treino tem um cronômetro da sessão e a série atual com repetições e peso grandes, preenchidos com sua última sessão. Toque em Feito para registrar a série e iniciar o descanso. Você pode mudar o tempo de descanso a qualquer momento. Quando o descanso termina, a próxima série começa sozinha se o Início automático estiver ligado; senão, um cronômetro de Descanso extra corre até você tocar em Iniciar. A barra lateral marca o ritmo de cada repetição com seu tempo de subida e descida, e «Manter tela ligada» no menu ⋮ mantém a tela ligada. Ao terminar, um resumo mostra a duração, as séries, o volume, as calorias queimadas e os novos recordes pessoais. Uma notificação mostra o cronômetro na tela de bloqueio, com botões, e funciona junto com apps de música. Se você sair da tela, o treino continua rodando e o botão Play vira “Retomar treino”.</string>
     <string name="faq_synced_copies_q">O que são cópias sincronizadas?</string>
     <string name="faq_synced_copies_a">Ao copiar um exercício para outra academia, você pode manter as cópias sincronizadas: mudar os valores padrão, os músculos ou as notas de uma atualiza a outra. Cada uma mantém seu próprio histórico. Para parar de sincronizar, toque em “Sincronizado com…” no formulário de edição do exercício.</string>
     <string name="faq_exercise_swipe_q">Como edito ou excluo um exercício da lista?</string>
@@ -917,7 +917,7 @@
     <string name="faq_sort_group_q">Como ordeno e agrupo as listas?</string>
     <string name="faq_sort_group_a">Acima das listas de Comida e Exercício, escolha como ordenar (sua ordem, nome, data de inclusão ou último registro) e como agrupar. Toque na seta da caixa Ordenar para inverter o sentido. Na sua ordem personalizada, deslize um item e segure a alça para movê-lo.</string>
     <string name="faq_scroll_hand_q">Por que as caixas de números ficam à esquerda?</string>
-    <string name="faq_scroll_hand_a">Para que o polegar com que você rola a tela não as altere sem querer. Se você rola com a mão esquerda, vá em Configurações, Mão para rolar, e escolha Mão esquerda para movê-las para a direita.</string>
+    <string name="faq_scroll_hand_a">Para que o polegar com que você rola a tela não as altere sem querer. Se você rola com a mão esquerda, vá em Configurações, Mão para rolar, e escolha Mão esquerda para movê-las para a direita. O tutorial também pergunta isso uma vez.</string>
     <string name="move_up">Mover para cima</string>
     <string name="move_down">Mover para baixo</string>
     <string name="increase">Aumentar</string>
@@ -975,4 +975,20 @@
     <string name="camera_permission_denied_message">Escanear precisa de acesso à câmera. Você pode permitir nas configurações do app ou buscar o alimento na base de dados.</string>
     <string name="open_app_settings">Abrir configurações</string>
     <string name="search_instead">Buscar em vez disso</string>
+    <string name="exporting_database">Exportando o banco de dados</string>
+    <string name="export_progress_message">Salvando seus dados em um arquivo de backup. Isso pode levar um momento.</string>
+    <string name="export_completed">Exportação concluída</string>
+    <string name="export_failed">Falha na exportação</string>
+    <string name="export_saved_as">Salvo como %1$s</string>
+    <string name="export_contents">O que há no backup</string>
+    <string name="export_count_check_ins">Registros de comida</string>
+    <string name="export_count_exercise_logs">Registros de exercício</string>
+    <string name="export_count_recipes">Receitas</string>
+    <string name="export_count_supplements">Suplementos</string>
+    <string name="export_share">Compartilhar</string>
+    <string name="export_done">Concluir</string>
+    <string name="tutorial_pane_title">Tour do app</string>
+    <string name="tutorial_step_counter">%1$d de %2$d</string>
+    <string name="tutorial_scroll_hand_title">Mão para rolar</string>
+    <string name="tutorial_scroll_hand_description">Com qual polegar você rola as listas de comida e exercício? As rodas de números e as caixas de registro ficam do outro lado. Você pode mudar isso depois em Configurações.</string>
 </resources>

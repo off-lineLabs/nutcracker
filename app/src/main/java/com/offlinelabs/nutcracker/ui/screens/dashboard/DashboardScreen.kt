@@ -22,6 +22,7 @@ import com.offlinelabs.nutcracker.FoodLogApplication
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.SettingsManager
+import com.offlinelabs.nutcracker.ui.components.tutorial.ScrollHandChoice
 import com.offlinelabs.nutcracker.ui.components.tutorial.SpotlightOverlay
 import com.offlinelabs.nutcracker.ui.components.tutorial.TutorialStep
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
@@ -83,16 +85,21 @@ fun DashboardScreen(
         state.coroutineScope.launch { state.pagerState.animateScrollToPage(DASHBOARD_PAGE_HOME) }
     }
 
-    state.DashboardScaffold(
-        onNavigateToSettings = onNavigateToSettings,
-        onNavigateToAnalytics = onNavigateToAnalytics,
-        onNavigateToHelp = onNavigateToHelp,
-        onNavigateToWorkout = onNavigateToWorkout
-    )
+    // While the tutorial overlay (a modal pane) shows, the screen behind is hidden from TalkBack
+    Box(
+        modifier = if (state.tutorialState.isActive) Modifier.clearAndSetSemantics { } else Modifier
+    ) {
+        state.DashboardScaffold(
+            onNavigateToSettings = onNavigateToSettings,
+            onNavigateToAnalytics = onNavigateToAnalytics,
+            onNavigateToHelp = onNavigateToHelp,
+            onNavigateToWorkout = onNavigateToWorkout
+        )
 
-    state.FoodDialogs()
-    state.ExerciseDialogs()
-    state.HomeDialogs()
+        state.FoodDialogs()
+        state.ExerciseDialogs()
+        state.HomeDialogs()
+    }
     state.TutorialOverlay(onTutorialCompleted)
 }
 
@@ -200,9 +207,10 @@ private fun DashboardState.DashboardScaffold(
 @Composable
 private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
     val context = LocalContext.current
-    LaunchedEffect(shouldShowTutorial, settingsManager?.hasCompletedTutorial()) {
-        if (settingsManager != null && (shouldShowTutorial || !settingsManager.hasCompletedTutorial())) {
-            tutorialState.startTutorial(createTutorialSteps(elementCoordinates, context))
+    // Started only by the app shell's flag (set once the terms are accepted), never by itself
+    LaunchedEffect(shouldShowTutorial) {
+        if (settingsManager != null && shouldShowTutorial && !tutorialState.isActive) {
+            tutorialState.startTutorial(createTutorialSteps(elementCoordinates, context, settingsManager))
         }
     }
 
@@ -225,14 +233,14 @@ private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
 
     // Scroll Home to the supplements and history steps
     LaunchedEffect(tutorialState.currentStepIndex) {
-        when (tutorialState.currentStepIndex) {
-            7 -> {
+        when (getStepIdFromIndex(tutorialState.currentStepIndex)) {
+            "supplement_pill" -> {
                 // Supplements: centre them a little better
                 showHistorySpotlight = true
                 delay(100)
                 lazyListState.animateScrollToItem(2, scrollOffset = -100)
             }
-            8 -> {
+            "check_in_history" -> {
                 // History: hide the spotlight during the scroll, show it once the layout settled
                 showHistorySpotlight = false
                 delay(100)
@@ -277,19 +285,25 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
             settingsManager?.setTutorialCompleted()
             onTutorialCompleted()
         },
-        onPrevious = { tutorialState.previousStep() }
+        onPrevious = { tutorialState.previousStep() },
+        stepIndex = tutorialState.currentStepIndex,
+        stepCount = tutorialState.steps.size
     )
 }
 
 /** Tutorial step ids in order (the index is the step number). */
 private val TUTORIAL_STEP_IDS = listOf(
-    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "analytics_icon",
+    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "scroll_hand", "analytics_icon",
     "settings_icon", "edit_goals_icon", "supplement_pill", "check_in_history", "completion"
 )
 
 private fun getStepIdFromIndex(index: Int): String = TUTORIAL_STEP_IDS.getOrElse(index) { "" }
 
-private fun createTutorialSteps(elementCoordinates: Map<String, Pair<Offset, Size>>, context: Context): List<TutorialStep> {
+private fun createTutorialSteps(
+    elementCoordinates: Map<String, Pair<Offset, Size>>,
+    context: Context,
+    settingsManager: SettingsManager
+): List<TutorialStep> {
     fun step(id: String, titleRes: Int, descriptionRes: Int) = TutorialStep(
         id = id,
         title = context.getString(titleRes),
@@ -306,6 +320,12 @@ private fun createTutorialSteps(elementCoordinates: Map<String, Pair<Offset, Siz
         step("calorie_ring", R.string.tutorial_calorie_ring_title, R.string.tutorial_calorie_ring_description),
         step("food_tab", R.string.tutorial_add_meal_title, R.string.tutorial_add_meal_description),
         step("exercise_tab", R.string.tutorial_add_exercise_title, R.string.tutorial_add_exercise_description),
+        TutorialStep(
+            id = "scroll_hand",
+            title = context.getString(R.string.tutorial_scroll_hand_title),
+            description = context.getString(R.string.tutorial_scroll_hand_description),
+            content = { ScrollHandChoice(settingsManager) }
+        ),
         step("analytics_icon", R.string.tutorial_analytics_title, R.string.tutorial_analytics_description),
         step("settings_icon", R.string.tutorial_settings_title, R.string.tutorial_settings_description),
         step("edit_goals_icon", R.string.tutorial_edit_goals_title, R.string.tutorial_edit_goals_description),

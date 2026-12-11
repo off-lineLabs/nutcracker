@@ -101,7 +101,7 @@ class AppNavigatorTest {
         listOf(
             Screen.Dashboard, Screen.Settings, Screen.Analytics, Screen.Help, Screen.Workout,
             Screen.FoodSearch, Screen.ExerciseSearch, Screen.Recipes, Screen.RecipeDetails(42L),
-            Screen.RecipeEditor(), Screen.RecipeEditor(7L)
+            Screen.RecipeEditor(), Screen.RecipeEditor(7L), Screen.LegalDoc("terms"), Screen.LegalDoc("privacy")
         ).forEach {
             assertEquals(it, Screen.decode(Screen.encode(it)))
         }

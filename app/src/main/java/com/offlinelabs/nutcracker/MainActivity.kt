@@ -39,7 +39,8 @@ import com.offlinelabs.nutcracker.ui.screens.recipes.RecipeDetailsScreen
 import com.offlinelabs.nutcracker.ui.screens.recipes.RecipeEditorScreen
 import com.offlinelabs.nutcracker.ui.screens.recipes.RecipesScreen
 import com.offlinelabs.nutcracker.ui.screens.help.HelpScreen
-import com.offlinelabs.nutcracker.ui.screens.terms.TermsOfUseDialog
+import com.offlinelabs.nutcracker.ui.screens.LegalDocScreen
+import com.offlinelabs.nutcracker.ui.screens.LegalDocumentType
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
 import com.offlinelabs.nutcracker.ui.theme.windowBackgroundArgb
 import com.offlinelabs.nutcracker.workout.WorkoutNotifications
@@ -87,13 +88,15 @@ fun AppContent(openWorkoutSignal: Int = 0) {
     // Held above the key() below: a theme change rebuilds the tree but must keep the user on the
     // same screen. Saveable, so rotation, a language change and process death keep the stack too.
     val navigator = rememberAppNavigator()
+    // Also above the key(): Home's tab and day and the tutorial trigger must survive a theme change
+    val homeState = rememberHomeUiState()
 
     // Use the theme mode as a key to force recomposition when theme changes
     key(currentThemeMode) {
         FoodLogTheme(
             darkTheme = settingsManager.isDarkTheme(context)
         ) {
-            AppNavigation(settingsManager, navigator, openWorkoutSignal)
+            AppNavigation(settingsManager, navigator, homeState, openWorkoutSignal)
         }
     }
 }
@@ -102,15 +105,11 @@ fun AppContent(openWorkoutSignal: Int = 0) {
 fun AppNavigation(
     settingsManager: SettingsManager,
     navigator: AppNavigator,
+    homeState: HomeUiState,
     openWorkoutSignal: Int = 0
 ) {
     val context = LocalContext.current
     val database = (context.applicationContext as FoodLogApplication).database
-    var shouldShowTutorial by rememberSaveable { mutableStateOf(false) }
-    // Dashboard tab and day survive a trip to analytics/settings/help (the dashboard leaves composition)
-    var dashboardPage by rememberSaveable { mutableIntStateOf(DASHBOARD_PAGE_HOME) }
-    var dashboardEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var analyticsSection by rememberSaveable { mutableStateOf(AnalyticsSection.NUTRITION) }
     // When the app was last backgrounded; after 30+ min or a new day the dashboard returns to today
     var leftAtMillis by rememberSaveable { mutableStateOf<Long?>(null) }
     var resetToTodaySignal by remember { mutableIntStateOf(0) }
@@ -121,7 +120,7 @@ fun AppNavigation(
                 Lifecycle.Event.ON_STOP -> leftAtMillis = System.currentTimeMillis()
                 Lifecycle.Event.ON_START -> {
                     if (shouldResetToToday(leftAtMillis, System.currentTimeMillis(), ZoneId.systemDefault())) {
-                        dashboardEpochDay = null
+                        homeState.dashboardEpochDay = null
                         resetToTodaySignal++
                     }
                     leftAtMillis = null
@@ -138,7 +137,7 @@ fun AppNavigation(
     LaunchedEffect(openWorkoutSignal) {
         if (openWorkoutSignal > navigator.handledOpenWorkoutSignal) {
             navigator.handledOpenWorkoutSignal = openWorkoutSignal
-            dashboardPage = DASHBOARD_PAGE_EXERCISE
+            homeState.dashboardPage = DASHBOARD_PAGE_EXERCISE
             // Workout sits directly on the dashboard, once
             if (!navigator.popTo(Screen.Workout)) {
                 navigator.popTo(Screen.Dashboard)
@@ -149,16 +148,13 @@ fun AppNavigation(
 
     // Check if user has agreed to terms - use state to track changes
     var hasAgreedToTerms by remember { mutableStateOf(settingsManager.hasAgreedToTerms()) }
-    var showTermsDialog by remember { mutableStateOf(!hasAgreedToTerms) }
-    
-    // Check tutorial completion status only after terms have been agreed
-    // This only runs on initial composition if terms are already agreed
-    LaunchedEffect(Unit) {
-        if (hasAgreedToTerms) {
-            val hasCompleted = settingsManager.hasCompletedTutorial()
-            if (!hasCompleted) {
-                shouldShowTutorial = true
-            }
+
+    // The tutorial starts once the terms are accepted (at launch, or right after Accept), and is
+    // armed only once per session: a rebuild (theme change) must not re-arm an unfinished tutorial.
+    LaunchedEffect(hasAgreedToTerms) {
+        if (hasAgreedToTerms && !homeState.tutorialArmed) {
+            homeState.tutorialArmed = true
+            if (!settingsManager.hasCompletedTutorial()) homeState.shouldShowTutorial = true
         }
     }
     
@@ -168,43 +164,53 @@ fun AppNavigation(
     // Hands the exercise database search result back to the dashboard
     val exerciseFlow = remember { ExerciseFlowController() }
     // Read in composition (not inside SideEffect) so a day change recomposes and updates the date
-    val selectedEpochDay = dashboardEpochDay
+    val selectedEpochDay = homeState.dashboardEpochDay
     SideEffect {
         foodFlow.selectedDate = selectedEpochDay?.let { java.time.LocalDate.ofEpochDay(it) } ?: java.time.LocalDate.now()
     }
 
     // AppNavHost owns system Back (incl. predictive back); Back on the dashboard leaves the app.
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalFoodFlow provides foodFlow, LocalExerciseFlow provides exerciseFlow) {
+    if (!hasAgreedToTerms) {
+        // First launch: the terms fill the screen and can't be skipped. No nav host, so system Back leaves the app.
+        LegalDocScreen(
+            documentType = LegalDocumentType.TERMS,
+            onBackClick = {},
+            onAccept = {
+                settingsManager.setTermsAgreed()
+                hasAgreedToTerms = true
+            }
+        )
+    } else CompositionLocalProvider(LocalNavigator provides navigator, LocalFoodFlow provides foodFlow, LocalExerciseFlow provides exerciseFlow) {
     AppNavHost(navigator) { screen ->
     when (screen) {
         Screen.Dashboard -> DashboardScreen(
             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
             onNavigateToAnalytics = { fromExerciseTab ->
-                analyticsSection = if (fromExerciseTab) AnalyticsSection.EXERCISE else AnalyticsSection.NUTRITION
+                homeState.analyticsSection = if (fromExerciseTab) AnalyticsSection.EXERCISE else AnalyticsSection.NUTRITION
                 navigator.navigate(Screen.Analytics)
             },
-            initialPage = dashboardPage,
-            initialDate = dashboardEpochDay?.let { java.time.LocalDate.ofEpochDay(it) },
-            onPageChanged = { dashboardPage = it },
-            onDateChanged = { dashboardEpochDay = it.toEpochDay() },
+            initialPage = homeState.dashboardPage,
+            initialDate = homeState.dashboardEpochDay?.let { java.time.LocalDate.ofEpochDay(it) },
+            onPageChanged = { homeState.dashboardPage = it },
+            onDateChanged = { homeState.dashboardEpochDay = it.toEpochDay() },
             resetToTodaySignal = resetToTodaySignal,
             onNavigateToHelp = { navigator.navigate(Screen.Help) },
             onNavigateToWorkout = {
                 // Back from the workout lands on the Exercise tab; the workout keeps running
-                dashboardPage = DASHBOARD_PAGE_EXERCISE
+                homeState.dashboardPage = DASHBOARD_PAGE_EXERCISE
                 navigator.navigate(Screen.Workout)
             },
             isDarkTheme = settingsManager.isDarkTheme(LocalContext.current),
             settingsManager = settingsManager,
-            // Only show tutorial if terms are agreed and tutorial flag is set
-            shouldShowTutorial = shouldShowTutorial && hasAgreedToTerms && !showTermsDialog,
-            onTutorialCompleted = { shouldShowTutorial = false }
+            // The dashboard is only composed once the terms are accepted
+            shouldShowTutorial = homeState.shouldShowTutorial,
+            onTutorialCompleted = { homeState.shouldShowTutorial = false }
         )
         Screen.Workout -> WorkoutScreen(
             onNavigateBack = { navigator.back() },
             // Back from the summary must land on the dashboard, never in the finished workout
             onFinished = { sessionId ->
-                dashboardPage = DASHBOARD_PAGE_EXERCISE
+                homeState.dashboardPage = DASHBOARD_PAGE_EXERCISE
                 navigator.popTo(Screen.Dashboard)
                 navigator.navigate(Screen.WorkoutSummary(sessionId))
             }
@@ -226,39 +232,27 @@ fun AppNavigation(
         )
         Screen.Analytics -> AnalyticsScreen(
             onNavigateBack = { navigator.back() },
-            initialSection = analyticsSection,
+            initialSection = homeState.analyticsSection,
             isDarkTheme = settingsManager.isDarkTheme(context)
+        )
+        is Screen.LegalDoc -> LegalDocScreen(
+            documentType = LegalDocumentType.fromKey(screen.doc) ?: LegalDocumentType.TERMS,
+            onBackClick = { navigator.back() }
         )
         Screen.Help -> HelpScreen(
             onNavigateBack = { navigator.back() },
             isDarkTheme = settingsManager.isDarkTheme(context),
             // The tab Help was opened from lists its questions first
-            focusPage = dashboardPage,
+            focusPage = homeState.dashboardPage,
             onReplayTutorial = { 
                 // The tutorial spotlights Home elements
-                dashboardPage = DASHBOARD_PAGE_HOME
+                homeState.dashboardPage = DASHBOARD_PAGE_HOME
                 navigator.popTo(Screen.Dashboard)
-                shouldShowTutorial = true
+                homeState.shouldShowTutorial = true
             }
         )
     }
     }
-    }
-
-    // Show terms dialog overlay if user hasn't agreed yet
-    if (showTermsDialog) {
-        TermsOfUseDialog(
-            settingsManager = settingsManager,
-            onTermsAgreed = { 
-                hasAgreedToTerms = true
-                showTermsDialog = false
-                // After terms are agreed, check if tutorial should be shown
-                val hasCompleted = settingsManager.hasCompletedTutorial()
-                if (!hasCompleted) {
-                    shouldShowTutorial = true
-                }
-            }
-        )
     }
 }
 
@@ -269,3 +263,38 @@ fun DefaultPreview() {
         // Preview doesn't need settings manager
     }
 }
+
+/**
+ * UI state of the app shell that must outlive the theme-keyed rebuild in [AppContent]: the dashboard's
+ * tab and day, the analytics section and the tutorial trigger.
+ */
+@Stable
+class HomeUiState(
+    dashboardPage: Int = DASHBOARD_PAGE_HOME,
+    dashboardEpochDay: Long? = null,
+    analyticsSection: AnalyticsSection = AnalyticsSection.NUTRITION,
+    shouldShowTutorial: Boolean = false,
+    tutorialArmed: Boolean = false
+) {
+    var dashboardPage by mutableIntStateOf(dashboardPage)
+    var dashboardEpochDay by mutableStateOf(dashboardEpochDay)
+    var analyticsSection by mutableStateOf(analyticsSection)
+    var shouldShowTutorial by mutableStateOf(shouldShowTutorial)
+    /** True once the first-run tutorial has been offered in this install session. */
+    var tutorialArmed by mutableStateOf(tutorialArmed)
+
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.listSaver<HomeUiState, Any>(
+            save = { listOf(it.dashboardPage, it.dashboardEpochDay ?: Long.MIN_VALUE, it.analyticsSection.name, it.shouldShowTutorial, it.tutorialArmed) },
+            restore = {
+                HomeUiState(
+                    it[0] as Int, (it[1] as Long).takeIf { d -> d != Long.MIN_VALUE }, AnalyticsSection.valueOf(it[2] as String),
+                    it[3] as Boolean, it[4] as Boolean
+                )
+            }
+        )
+    }
+}
+
+@Composable
+fun rememberHomeUiState(): HomeUiState = rememberSaveable(saver = HomeUiState.Saver) { HomeUiState() }
