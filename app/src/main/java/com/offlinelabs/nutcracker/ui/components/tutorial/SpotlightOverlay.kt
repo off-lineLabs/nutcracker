@@ -70,7 +70,9 @@ fun SpotlightOverlay(
     modifier: Modifier = Modifier,
     /** Zero-based index and total, for the "2 of 7" counter and Back handling; the counter is hidden if [stepCount] <= 0. */
     stepIndex: Int = 0,
-    stepCount: Int = 0
+    stepCount: Int = 0,
+    /** True while the screen moves to the next step's target: the card hides right away. */
+    moving: Boolean = false
 ) {
     if (step == null) return
 
@@ -193,7 +195,7 @@ fun SpotlightOverlay(
                 if (wait > 0L) delay(wait)
                 settledKey = cardKey
             }
-            val cardSettled = settledKey == cardKey
+            val cardSettled = settledKey == cardKey && !moving
             val cardAlpha by animateFloatAsState(
                 targetValue = if (cardSettled) 1f else 0f,
                 animationSpec = if (cardSettled && !reducedMotion) tween(200) else snap(),
@@ -303,7 +305,10 @@ private fun TooltipCard(
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = colors.surface, contentColor = colors.onSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        // A shadow alone vanishes on the dark scrim: the outline keeps the card apart from the
+        // (dimmed) cards behind it in both themes
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             // Title, description and extra content scroll together; the buttons stay in view

@@ -130,7 +130,8 @@ fun <G> ListArrangementBar(
             selected = sort,
             optionLabel = { sortLabel(it) },
             onSelect = onSortChange,
-            modifier = Modifier.weight(1f)
+            // Sort options are long ("Last checked in"), Group ones short (None, Type, Gym)
+            modifier = Modifier.weight(if (groupings.size > 1) 1.4f else 1f)
         )
         if (sort.hasDirection) {
             IconButton(onClick = { onDescendingChange(!descending) }) {

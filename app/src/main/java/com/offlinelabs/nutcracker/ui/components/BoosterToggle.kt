@@ -13,8 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,8 +33,8 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
 
 /**
- * A calorie booster switch on Home (exercise, TEF). On is a filled circle with a check badge, off
- * an outlined circle, so the state doesn't depend on colour; the whole control is one switch for
+ * A calorie booster switch on Home (exercise, TEF). Both states have a ring; on fills a disc inside
+ * it, off leaves it empty, so the state doesn't depend on colour; the whole control is one switch for
  * TalkBack, named by [label] with an On/Off state. Below it, the kcal the booster adds.
  */
 @Composable
@@ -63,28 +61,17 @@ internal fun BoosterToggle(
                 stateDescription = stateText
             }
     ) {
+        // Always a ring, so it reads as a button; on fills a disc inside it (like a selected radio)
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .border(BorderStroke(2.dp, if (isEnabled) fillColor else scheme.outline), CircleShape)
+                .padding(5.dp)
                 .clip(CircleShape)
-                .then(
-                    if (isEnabled) Modifier.background(fillColor)
-                    else Modifier.border(BorderStroke(2.dp, scheme.outline), CircleShape)
-                ),
+                .then(if (isEnabled) Modifier.background(fillColor) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             icon(if (isEnabled) onFillColor else appTextSecondaryColor())
-            if (isEnabled) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = onFillColor,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 3.dp, end = 3.dp)
-                        .size(12.dp)
-                )
-            }
         }
 
         // Always reserve space for the kcal so nothing shifts when it appears

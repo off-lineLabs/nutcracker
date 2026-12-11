@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -215,45 +216,16 @@ private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
     }
 
     // Point the current step at its target once the target's position is known
-    LaunchedEffect(elementCoordinates, tutorialState.currentStepIndex, showHistorySpotlight) {
+    LaunchedEffect(elementCoordinates, tutorialState.currentStepIndex) {
         val currentStep = tutorialState.getCurrentStep()
         if (currentStep != null && elementCoordinates.isNotEmpty()) {
             val stepId = getStepIdFromIndex(tutorialState.currentStepIndex)
             val coordinates = elementCoordinates[stepId]
-            // The history step waits for its scroll to finish (showHistorySpotlight)
-            val shouldUpdate = coordinates != null && (stepId != "check_in_history" || showHistorySpotlight)
-            if (shouldUpdate && coordinates != null) {
+            if (coordinates != null) {
                 tutorialState.steps[tutorialState.currentStepIndex] = currentStep.copy(
                     targetOffset = coordinates.first,
                     targetSize = coordinates.second
                 )
-            }
-        }
-    }
-
-    // Scroll Home to the supplements and history steps
-    LaunchedEffect(tutorialState.currentStepIndex) {
-        when (getStepIdFromIndex(tutorialState.currentStepIndex)) {
-            "supplement_pill" -> {
-                // Supplements: centre them a little better
-                showHistorySpotlight = true
-                delay(100)
-                lazyListState.animateScrollToItem(2, scrollOffset = -100)
-            }
-            "check_in_history" -> {
-                // History: hide the spotlight during the scroll, show it once the layout settled
-                showHistorySpotlight = false
-                delay(100)
-                lazyListState.animateScrollToItem(3)
-                delay(500)
-                showHistorySpotlight = true
-            }
-            else -> {
-                showHistorySpotlight = true
-                // Going back from the supplements/history steps: bring the top of Home into view again
-                if (lazyListState.firstVisibleItemIndex != 0 || lazyListState.firstVisibleItemScrollOffset != 0) {
-                    lazyListState.animateScrollToItem(0)
-                }
             }
         }
     }
@@ -277,11 +249,13 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
                 currentStep.showDialog()
             } else {
                 val wasLastStep = tutorialState.currentStepIndex == tutorialState.steps.size - 1
-                tutorialState.nextStep()
                 if (wasLastStep) {
+                    tutorialState.nextStep()
                     coroutineScope.launch { lazyListState.scrollToItem(0) }
                     settingsManager?.setTutorialCompleted()
                     onTutorialCompleted()
+                } else {
+                    goToTutorialStep(tutorialState.currentStepIndex + 1)
                 }
             }
         },
@@ -291,10 +265,44 @@ private fun DashboardState.TutorialOverlay(onTutorialCompleted: () -> Unit) {
             settingsManager?.setTutorialCompleted()
             onTutorialCompleted()
         },
-        onPrevious = { tutorialState.previousStep() },
+        onPrevious = { if (tutorialState.currentStepIndex > 0) goToTutorialStep(tutorialState.currentStepIndex - 1) },
         stepIndex = tutorialState.currentStepIndex,
-        stepCount = tutorialState.steps.size
+        stepCount = tutorialState.steps.size,
+        moving = tutorialStepping
     )
+}
+
+/**
+ * Moves the tutorial to [index]: Home is scrolled to that step's target *first* (supplements,
+ * history, or back to the top), and the step is shown only once the scroll is done, with its
+ * target's fresh position. So the spotlight makes one slide to the right place instead of
+ * chasing the list while it scrolls. Taps during the scroll are ignored.
+ */
+private fun DashboardState.goToTutorialStep(index: Int) {
+    if (tutorialStepping) return
+    tutorialStepping = true
+    coroutineScope.launch {
+        try {
+            val stepId = getStepIdFromIndex(index)
+            val atTop = lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
+            val scrolled = when (stepId) {
+                "supplement_pill" -> { lazyListState.animateScrollToItem(2, scrollOffset = -100); true }
+                "check_in_history" -> { lazyListState.animateScrollToItem(3); true }
+                else -> if (!atTop) { lazyListState.animateScrollToItem(0); true } else false
+            }
+            // Let the targets report their positions after the scroll
+            if (scrolled) repeat(2) { withFrameNanos { } }
+            if (!tutorialState.isActive) return@launch
+            elementCoordinates[stepId]?.let { (offset, size) ->
+                tutorialState.steps.getOrNull(index)?.let { step ->
+                    tutorialState.steps[index] = step.copy(targetOffset = offset, targetSize = size)
+                }
+            }
+            if (index > tutorialState.currentStepIndex) tutorialState.nextStep() else tutorialState.previousStep()
+        } finally {
+            tutorialStepping = false
+        }
+    }
 }
 
 /** Tutorial step ids in order (the index is the step number). */

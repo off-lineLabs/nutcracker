@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -47,7 +48,9 @@ fun GymDropdown(
     onSelectGym: (Long) -> Unit,
     onAddGym: () -> Unit,
     onManageGyms: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Stretch the chip over the width it's given (caret at the end), e.g. beside the Routines button. */
+    fillWidth: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
     val clickLabel = stringResource(R.string.gym_dropdown_click_label)
@@ -56,6 +59,7 @@ fun GymDropdown(
         val chipShape = MaterialTheme.shapes.small
         Row(
             modifier = Modifier
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                 .clip(chipShape)
                 .border(1.dp, MaterialTheme.colorScheme.outline, chipShape)
                 .clickable(onClickLabel = clickLabel, role = Role.Button) { expanded = true }
@@ -64,6 +68,10 @@ fun GymDropdown(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val unit = selectedGym?.unit
+            Row(
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             Text(
                 text = selectedGym?.name ?: stringResource(R.string.gym_all_gyms),
                 style = MaterialTheme.typography.labelLarge,
@@ -82,6 +90,7 @@ fun GymDropdown(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false)
                 )
+            }
             }
             Icon(
                 imageVector = Icons.Filled.ArrowDropDown,

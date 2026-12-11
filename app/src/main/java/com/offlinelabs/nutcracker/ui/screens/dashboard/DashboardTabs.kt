@@ -180,9 +180,10 @@ private fun DashboardState.ExerciseTabHeader() {
             onSelectGym = { selectGym(it) },
             onAddGym = { gymDialogsState.showAdd = true },
             onManageGyms = { gymDialogsState.showManage = true },
-            modifier = Modifier.weight(1f, fill = false)
+            // The gym takes the space the Routines button doesn't need
+            modifier = Modifier.weight(1f),
+            fillWidth = true
         )
-        Spacer(Modifier.weight(1f))
         OutlinedButton(
             onClick = { showRoutines = true },
             modifier = Modifier.heightIn(min = 48.dp),

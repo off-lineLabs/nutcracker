@@ -578,7 +578,8 @@ internal class DashboardState(
     // ----- Tutorial -----
     val tutorialState = TutorialState()
     var elementCoordinates by mutableStateOf<Map<String, Pair<Offset, Size>>>(emptyMap())
-    var showHistorySpotlight by mutableStateOf(false)
+    /** True while the tutorial scrolls Home before showing the next step (taps are ignored meanwhile). */
+    var tutorialStepping by mutableStateOf(false)
 
     /**
      * Records where a tutorial target is. Positions change every frame while the pager is swiped;
