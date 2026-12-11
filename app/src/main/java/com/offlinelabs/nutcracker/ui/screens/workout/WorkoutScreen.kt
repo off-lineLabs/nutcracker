@@ -1013,10 +1013,15 @@ private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
     val primary = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
     val labelStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
     val buttonModifier = Modifier.height(72.dp)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     when (phaseCue(state)) {
         PhaseCue.ACTIVE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = actions.onDone,
+                onClick = {
+                    // Set completed (S-026); follows the system touch-feedback setting
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                    actions.onDone()
+                },
                 modifier = buttonModifier.weight(3f),
                 colors = primary,
                 contentPadding = PaddingValues(horizontal = 12.dp)

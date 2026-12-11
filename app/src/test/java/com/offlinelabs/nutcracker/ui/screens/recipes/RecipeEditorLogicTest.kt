@@ -30,4 +30,16 @@ class RecipeEditorLogicTest {
         val ingredient = RecipeIngredient(recipeId = 1, mealId = 1, quantity = 100.0, unit = ServingSizeUnit.GRAMS)
         assertEquals(RecipeNutrition(), recipeNutritionTotals(listOf(ingredient to null)))
     }
+
+    @Test
+    fun draftChange_isComparedWithWhatWasLoaded() {
+        val one = RecipeIngredient(recipeId = 1, mealId = 1, quantity = 100.0, unit = ServingSizeUnit.GRAMS)
+        val two = one.copy(mealId = 2)
+        assertEquals(false, isRecipeDraftChanged("", "", emptyList(), "", "", emptyList()))
+        assertEquals(true, isRecipeDraftChanged("Soup", "", emptyList(), "", "", emptyList()))
+        assertEquals(true, isRecipeDraftChanged("", "", listOf(one), "", "", emptyList()))
+        assertEquals(false, isRecipeDraftChanged("Soup", "x", listOf(one), "Soup", "x", listOf(one)))
+        assertEquals(true, isRecipeDraftChanged("Soup", "x", listOf(two), "Soup", "x", listOf(one)))
+        assertEquals(true, isRecipeDraftChanged("Soup", "y", listOf(one), "Soup", "x", listOf(one)))
+    }
 }

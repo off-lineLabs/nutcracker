@@ -39,6 +39,7 @@ fun AddMealDialog(
     FormDialog(
         title = stringResource(R.string.add_new_meal),
         onDismissRequest = onDismiss,
+        isDirty = state.isChanged || categoryIds.isNotEmpty(),
         actions = {
             Column(modifier = Modifier.fillMaxWidth()) {
             // Say what is missing instead of leaving the button silently disabled

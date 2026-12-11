@@ -54,6 +54,8 @@ import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import com.offlinelabs.nutcracker.ui.components.form.ConfirmDeleteDialog
+import com.offlinelabs.nutcracker.ui.components.form.DiscardChangesDialog
+import androidx.activity.compose.BackHandler
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.form.FormDialog
 import com.offlinelabs.nutcracker.ui.components.form.FormDialogActions
@@ -69,6 +71,15 @@ import com.offlinelabs.nutcracker.ui.navigation.Screen
 import com.offlinelabs.nutcracker.ui.screens.food.FoodFlowController
 import com.offlinelabs.nutcracker.ui.screens.food.ShowFoodFlowMessages
 import com.offlinelabs.nutcracker.ui.theme.FoodLogTheme
+
+/**
+ * True when the recipe draft differs from the values the editor started with (empty for a new
+ * recipe): name, description (blank = none) or the ingredient list. Used for the E-019 discard prompt.
+ */
+internal fun isRecipeDraftChanged(
+    name: String, description: String, draft: List<RecipeIngredient>,
+    baseName: String, baseDescription: String, baseDraft: List<RecipeIngredient>
+): Boolean = name != baseName || description != baseDescription || draft != baseDraft
 
 /** An ingredient as one string, so the editor's draft survives rotation (inverse: [decodeIngredient]). */
 internal fun encodeIngredient(ingredient: RecipeIngredient): String =
@@ -118,6 +129,11 @@ fun RecipeEditorScreen(recipeId: Long?, controller: FoodFlowController, navigato
     var draft by rememberSaveable(stateSaver = IngredientsSaver) { mutableStateOf(emptyList<RecipeIngredient>()) }
     // True once the stored recipe filled the form (a new recipe starts filled), so rotation doesn't reset it
     var initialized by rememberSaveable { mutableStateOf(recipeId == null) }
+    // What the form was filled with (empty for a new recipe); the draft is "dirty" when it differs
+    var baseName by rememberSaveable { mutableStateOf("") }
+    var baseDescription by rememberSaveable { mutableStateOf("") }
+    var baseDraft by rememberSaveable(stateSaver = IngredientsSaver) { mutableStateOf(emptyList<RecipeIngredient>()) }
+    var showDiscard by rememberSaveable { mutableStateOf(false) }
     var saving by rememberSaveable { mutableStateOf(false) }
     var showMealSelector by rememberSaveable { mutableStateOf(false) }
     var editingIndex by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -131,8 +147,26 @@ fun RecipeEditorScreen(recipeId: Long?, controller: FoodFlowController, navigato
             name = recipe.name
             description = recipe.description.orEmpty()
             draft = repository.getIngredientsByRecipeIdSync(recipeId).sortedBy { it.order }
+            baseName = name
+            baseDescription = description
+            baseDraft = draft
             initialized = true
         }
+    }
+
+    val isDirty = initialized && isRecipeDraftChanged(name, description, draft, baseName, baseDescription, baseDraft)
+    fun requestBack() {
+        if (isDirty && !saving) showDiscard = true else navigator.back()
+    }
+    BackHandler(enabled = isDirty && !saving) { showDiscard = true }
+    if (showDiscard) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscard = false },
+            onDiscard = {
+                showDiscard = false
+                navigator.back()
+            }
+        )
     }
 
     val ingredients = remember(draft, meals) {
@@ -187,7 +221,7 @@ fun RecipeEditorScreen(recipeId: Long?, controller: FoodFlowController, navigato
         topBar = {
             AppTopBar(
                 title = stringResource(if (recipeId != null) R.string.edit_recipe else R.string.create_recipe),
-                onBack = { navigator.back() }
+                onBack = { requestBack() }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

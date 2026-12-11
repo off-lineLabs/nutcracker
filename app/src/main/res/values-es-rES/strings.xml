@@ -599,6 +599,11 @@
     <string name="import_success_rate_label">Tasa de éxito:</string>
     <string name="import_duration_label">Duración:</string>
     <string name="import_failed_with_reason">No se pudo importar la copia de seguridad. Revisa el archivo e inténtalo de nuevo.</string>
+    <string name="import_row_failed">No se pudo importar este elemento. Se ha omitido.</string>
+    <string name="discard_changes_title">¿Descartar los cambios?</string>
+    <string name="discard_changes_message">Se perderán los cambios que has hecho.</string>
+    <string name="discard_changes_confirm">Descartar</string>
+    <string name="discard_changes_keep_editing">Seguir editando</string>
     <string name="import_mode_dialog_title">Importar copia de seguridad</string>
     <string name="import_mode_merge_title">Combinar (recomendado)</string>
     <string name="import_mode_merge_desc">Añade los elementos de la copia que aún no están en la app. No se borra nada.</string>

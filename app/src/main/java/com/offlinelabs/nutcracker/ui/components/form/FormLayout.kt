@@ -40,6 +40,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,8 @@ import com.offlinelabs.nutcracker.R
  *
  * @param actions usually a [FormDialogActions].
  * @param dismissOnClickOutside tapping the dimmed area calls [onDismissRequest].
+ * @param isDirty the form differs from its initial values: Back and tap-outside then ask "Discard
+ *   changes?" before calling [onDismissRequest]. Explicit Cancel buttons in [actions] are unaffected.
  */
 @Composable
 fun FormDialog(
@@ -69,10 +74,15 @@ fun FormDialog(
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     dismissOnClickOutside: Boolean = true,
+    isDirty: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
+    val currentIsDirty by rememberUpdatedState(isDirty)
+    val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     FormDialogWindow(
-        onDismissRequest = onDismissRequest,
+        // Back and tap-outside on a filled form ask first (E-019); Cancel stays an explicit close.
+        onDismissRequest = { if (currentIsDirty) askDiscard = true else currentOnDismiss() },
         dismissOnClickOutside = dismissOnClickOutside
     ) {
         FormDialogSurface(
@@ -81,6 +91,15 @@ fun FormDialog(
             // Swallow taps on the card so they don't reach the dismiss handler.
             modifier = modifier.pointerInput(Unit) { detectTapGestures { } },
             content = content
+        )
+    }
+    if (askDiscard) {
+        DiscardChangesDialog(
+            onKeepEditing = { askDiscard = false },
+            onDiscard = {
+                askDiscard = false
+                currentOnDismiss()
+            }
         )
     }
 }

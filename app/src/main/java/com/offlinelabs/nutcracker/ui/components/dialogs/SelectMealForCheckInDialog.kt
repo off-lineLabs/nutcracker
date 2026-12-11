@@ -490,7 +490,7 @@ private fun MealRow(
                         Text(
                             text = stringResource(R.string.nova_group_format, nova.group),
                             style = MaterialTheme.typography.bodySmall,
-                            color = novaColor(nova.group),
+                            color = com.offlinelabs.nutcracker.ui.theme.novaGroupColor(nova.group),
                             maxLines = 1
                         )
                     }
@@ -811,12 +811,3 @@ private fun MealThumbnail(meal: Meal, size: Dp = 40.dp) {
 
 /** Alpha of the accent tint behind a logged row (readable in light and dark). */
 private const val LOGGED_ROW_TINT_ALPHA = 0.12f
-
-/** NOVA 1 green … 4 red, as on the food details. */
-private fun novaColor(group: Int): Color = when (group) {
-    1 -> Color(0xFF4CAF50)
-    2 -> Color(0xFF8BC34A)
-    3 -> Color(0xFFFF9800)
-    4 -> Color(0xFFF44336)
-    else -> Color(0xFF9E9E9E)
-}

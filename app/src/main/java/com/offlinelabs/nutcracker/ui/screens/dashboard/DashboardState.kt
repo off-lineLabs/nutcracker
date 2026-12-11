@@ -129,6 +129,8 @@ internal class DashboardState(
     val externalExerciseService = app.externalExerciseService
     val exerciseImageService = app.exerciseImageService
     val snackbarHostState = SnackbarHostState()
+    /** Set by [rememberDashboardState]; used for the log confirmation haptic. */
+    var haptics: androidx.compose.ui.hapticfeedback.HapticFeedback? = null
 
     // ----- Data from the database -----
     var meals by mutableStateOf(emptyList<Meal>())
@@ -372,6 +374,8 @@ internal class DashboardState(
      * showing one is replaced, and a queued one is left to show.
      */
     fun showCheckInLoggedSnackbar(homeMessage: String) {
+        // Tactile confirmation of the log (S-026); respects the system touch-feedback setting
+        haptics?.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
         if (loggedSnackbarJob?.isActive == true) {
             if (loggedSnackbarShowing()) snackbarHostState.currentSnackbarData?.dismiss() else return
         }
@@ -617,6 +621,7 @@ internal fun rememberDashboardState(
         showAddPillDialog = rememberSaveable { mutableStateOf(false) },
         editingPillId = rememberSaveable { mutableStateOf<Long?>(null) }
     )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     return remember {
         DashboardState(
             context = context,
@@ -628,7 +633,7 @@ internal fun rememberDashboardState(
             saved = saved,
             initialDate = initialDate ?: LocalDate.now()
         )
-    }
+    }.also { it.haptics = haptics }
 }
 
 /** Keeps the dashboard's data in sync with the database (and the day shown). */

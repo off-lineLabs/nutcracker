@@ -590,12 +590,17 @@ internal fun SetStepBadge(
             }
     ) {
         // The circle stays 32 dp; the touch target around it is at least 48 dp (S-083)
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                    // Haptic only when the tap completes the set (S-026), not when un-ticking
+                    if (!done) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                    onClick()
+                }
                 .semantics { contentDescription = label }
         ) {
             Box(

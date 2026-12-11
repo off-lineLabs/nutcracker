@@ -321,4 +321,37 @@ class MealFormStateTest {
         val bad = newForm().apply { onValueChange(MealField.Carbs, "abc") }
         assertEquals(MealFormHint.FixErrors, bad.hint)
     }
+
+    // ----- unsaved changes (E-019) -----
+
+    @Test
+    fun freshForms_areNotChanged() {
+        assertFalse(MealFormState(null, en).isChanged)
+        assertFalse(MealFormState(meal, en).isChanged)
+    }
+
+    @Test
+    fun typing_marksChanged_andRevertingClearsIt() {
+        val state = MealFormState(null, en)
+        state.onValueChange(MealField.Name, "Soup")
+        assertTrue(state.isChanged)
+        state.onValueChange(MealField.Name, "")
+        assertFalse(state.isChanged)
+    }
+
+    @Test
+    fun unitChange_marksChanged() {
+        val state = MealFormState(null, en)
+        state.onUnitChange(ServingSizeUnit.MILLILITERS)
+        assertTrue(state.isChanged)
+    }
+
+    @Test
+    fun editing_changedValueIsChanged_sameValueIsNot() {
+        val state = MealFormState(meal, en)
+        state.onValueChange(MealField.Calories, "251")
+        assertTrue(state.isChanged)
+        state.onValueChange(MealField.Calories, "250")
+        assertFalse(state.isChanged)
+    }
 }

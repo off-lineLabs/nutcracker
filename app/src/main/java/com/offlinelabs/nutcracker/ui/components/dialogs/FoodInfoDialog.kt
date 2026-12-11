@@ -35,6 +35,8 @@ import com.offlinelabs.nutcracker.data.model.Nutriscore
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
+import com.offlinelabs.nutcracker.ui.theme.novaGroupColor
+import com.offlinelabs.nutcracker.ui.theme.scoreGradeColor
 import com.offlinelabs.nutcracker.ui.theme.getContrastingIconColor
 import com.offlinelabs.nutcracker.ui.theme.generateThemedColorShade
 
@@ -335,13 +337,7 @@ private fun ClassificationCard(
                     label = stringResource(R.string.nova_classification),
                     value = novaClassification.group.toString(),
                     description = novaClassification.description,
-                    color = when (novaClassification.group) {
-                        1 -> Color(0xFF2E7D32) // Dark Green
-                        2 -> Color(0xFF4CAF50) // Green
-                        3 -> Color(0xFFFF6F00) // Dark Orange
-                        4 -> Color(0xFFD32F2F) // Dark Red
-                        else -> Color(0xFF616161) // Dark Gray
-                    }
+                    color = novaGroupColor(novaClassification.group)
                 )
             }
             
@@ -351,14 +347,7 @@ private fun ClassificationCard(
                     label = score.displayName,
                     value = score.grade,
                     description = stringResource(R.string.environmental_impact_score),
-                    color = when (score.grade.uppercase()) {
-                        "A" -> Color(0xFF2E7D32) // Dark Green
-                        "B" -> Color(0xFF4CAF50) // Green
-                        "C" -> Color(0xFFF57F17) // Dark Yellow
-                        "D" -> Color(0xFFFF6F00) // Dark Orange
-                        "E" -> Color(0xFFD32F2F) // Dark Red
-                        else -> Color(0xFF616161) // Dark Gray
-                    }
+                    color = scoreGradeColor(score.grade)
                 )
             }
             
@@ -368,14 +357,7 @@ private fun ClassificationCard(
                     label = score.displayName,
                     value = score.grade,
                     description = stringResource(R.string.nutritional_quality_score),
-                    color = when (score.grade.uppercase()) {
-                        "A" -> Color(0xFF2E7D32) // Dark Green
-                        "B" -> Color(0xFF4CAF50) // Green
-                        "C" -> Color(0xFFF57F17) // Dark Yellow
-                        "D" -> Color(0xFFFF6F00) // Dark Orange
-                        "E" -> Color(0xFFD32F2F) // Dark Red
-                        else -> Color(0xFF616161) // Dark Gray
-                    }
+                    color = scoreGradeColor(score.grade)
                 )
             }
         }

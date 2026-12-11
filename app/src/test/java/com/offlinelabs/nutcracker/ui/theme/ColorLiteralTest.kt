@@ -13,16 +13,11 @@ import java.io.File
 class ColorLiteralTest {
 
     /** Relative path under `src/main/java/com/offlinelabs/nutcracker/` -> max literal count. */
-    private val literalAllowlist = mapOf(
-        // NOVA / Nutri-Score / Eco-Score badge colours (S-054, NOVA restyle in a later batch)
-        "ui/components/dialogs/FoodInfoDialog.kt" to 17,
-        "ui/components/dialogs/UnifiedMealDetailsDialog.kt" to 17,
-        "ui/components/dialogs/SelectMealForCheckInDialog.kt" to 5,
-    )
+    private val literalAllowlist = emptyMap<String, Int>()
 
     /** Grey hex values allowed despite [greyHexes], with the reason. Paths relative as above. */
     private val greyAllowlist = mapOf(
-        // Calorie ring track is protected identity: kept exactly (S-039 may revisit)
+        // Calorie ring track in dark is protected brand identity; kept exactly (S-039 may revisit)
         "ui/theme/Color.kt" to setOf("374151")
     )
 

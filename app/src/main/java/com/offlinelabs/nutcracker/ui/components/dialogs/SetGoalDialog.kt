@@ -64,6 +64,7 @@ fun SetGoalDialog(
     FormDialog(
         title = stringResource(R.string.set_your_daily_goals),
         onDismissRequest = onDismiss,
+        isDirty = state.isChanged,
         actions = {
             FormDialogActions(
                 confirmText = stringResource(R.string.set_goals),
@@ -101,6 +102,12 @@ private class GoalFormState(goal: UserGoal, initialMode: GoalLinkMode = GoalLink
      * open), so typing "2500" doesn't lose the split while passing through "2" and "25".
      */
     private var anchor = Triple(goal.carbsGoal_g, goal.proteinGoal_g, goal.fatGoal_g)
+
+    private fun snapshot() = listOf<Any>(calories, carbs, protein, fat, fiber, salt, useTef)
+    private val initialSnapshot = snapshot()
+
+    /** True when a value differs from the goal the dialog opened with (E-019). */
+    val isChanged: Boolean get() = snapshot() != initialSnapshot
 
     fun actualKcal(): Int = actualKcalFromMacros(carbs, protein, fat, useTef)
 

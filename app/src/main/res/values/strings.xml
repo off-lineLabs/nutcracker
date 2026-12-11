@@ -672,6 +672,11 @@
     <string name="import_success_rate_label">Success rate:</string>
     <string name="import_duration_label">Duration:</string>
     <string name="import_failed_with_reason">Couldn\'t import the backup. Check the file and try again.</string>
+    <string name="import_row_failed">Couldn\'t import this item. It was skipped.</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_message">Your changes will be lost.</string>
+    <string name="discard_changes_confirm">Discard</string>
+    <string name="discard_changes_keep_editing">Keep editing</string>
     <string name="import_mode_dialog_title">Import backup</string>
     <string name="import_mode_merge_title">Merge (recommended)</string>
     <string name="import_mode_merge_desc">Add items from the backup that aren\'t already in the app. Nothing is deleted.</string>

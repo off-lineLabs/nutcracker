@@ -150,8 +150,10 @@ private fun ExerciseCheckInContent(
         mutableStateOf(editing?.let { parseStoredDateTime(it.logDateTime) } ?: defaultDateTime ?: Date())
     }
     var dateTimeValid by remember { mutableStateOf(true) }
+    // Values the form opened with: Back only asks to discard when one of them was edited (E-019)
+    val initialValues = remember { listOf(weight, reps, sets, notes, selectedDateTime) }
 
-    val exerciseType = remember(exercise) { ExerciseCategoryMapper.getExerciseType(exercise.category) }
+    val exerciseType =remember(exercise) { ExerciseCategoryMapper.getExerciseType(exercise.category) }
 
     // Calculate calories burned
     val caloriesBurned = remember(reps, sets, exercise) {
@@ -169,6 +171,7 @@ private fun ExerciseCheckInContent(
     FormDialog(
         title = stringResource(R.string.check_in_exercise_title, exercise.name),
         onDismissRequest = onDismiss,
+        isDirty = listOf(weight, reps, sets, notes, selectedDateTime) != initialValues,
         actions = {
             FormDialogActions(
                 confirmText = stringResource(if (isEditMode) R.string.update else R.string.check_in),
@@ -359,6 +362,10 @@ private fun MealCheckInContent(
         mutableStateOf(editing?.let { parseStoredDateTime(it.checkInDateTime) } ?: defaultDateTime ?: Date())
     }
     var dateTimeValid by remember { mutableStateOf(true) }
+    // Values the form opened with: Back only asks to discard when one of them was edited (E-019)
+    val initialServing = remember { servingSize }
+    val initialNotes = remember { notes }
+    val initialDateTime = remember { selectedDateTime }
 
     val baseServing = meal.servingSize_value
 
@@ -394,6 +401,7 @@ private fun MealCheckInContent(
     FormDialog(
         title = if (isEditMode) stringResource(R.string.edit_check_in_title) else stringResource(R.string.check_in_meal_title, meal.name),
         onDismissRequest = onDismiss,
+        isDirty = servingSize != initialServing || notes != initialNotes || selectedDateTime != initialDateTime,
         actions = {
             FormDialogActions(
                 confirmText = stringResource(if (isEditMode) R.string.update else R.string.check_in),

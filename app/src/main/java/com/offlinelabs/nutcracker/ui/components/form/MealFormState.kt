@@ -180,6 +180,18 @@ class MealFormState(
 
     val isValid: Boolean get() = MealField.entries.all { error(it) == null }
 
+    /**
+     * True when any field or the unit differs from what the form started with (E-019): the empty
+     * form with quantity "100 g" for a new meal, the meal's own values when editing. Typing
+     * something and deleting it again isn't a change.
+     */
+    val isChanged: Boolean
+        get() {
+            val initial = if (original == null) mapOf(MealField.Quantity to DEFAULT_QUANTITY) else prefilledTexts
+            val initialUnit = original?.servingSize_unit ?: ServingSizeUnit.GRAMS
+            return unit != initialUnit || MealField.entries.any { text(it) != initial[it].orEmpty() }
+        }
+
     /** What is stopping the form from being submitted, or null when it is valid. */
     val hint: MealFormHint?
         get() {

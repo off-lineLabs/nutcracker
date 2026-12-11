@@ -117,6 +117,9 @@ fun SupplementDialog(
     FormDialog(
         title = title,
         onDismissRequest = onDismiss,
+        isDirty = SupplementLogic.isChanged(
+            initial?.name.orEmpty(), initial?.iconKey, initial?.reminderMinutes, name, iconKey, reminder
+        ),
         actions = {
             FormDialogActions(
                 confirmText = stringResource(R.string.save),
