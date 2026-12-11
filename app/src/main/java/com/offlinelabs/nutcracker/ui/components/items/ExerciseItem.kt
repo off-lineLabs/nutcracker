@@ -95,9 +95,13 @@ fun ExerciseItem(
                 ) {
                     // Each set's weight × reps, in order
                     Text(
-                        text = sets.sortedBy { it.setIndex }.joinToString(" · ") {
-                            "${com.offlinelabs.nutcracker.ui.components.formatWheelValue(it.weight)}×${it.reps}"
-                        } + " " + stringResource(R.string.kg_unit),
+                        text = stringResource(
+                            R.string.value_unit_format,
+                            sets.sortedBy { it.setIndex }.joinToString(" · ") {
+                                "${com.offlinelabs.nutcracker.ui.components.formatWheelValue(it.weight)}×${it.reps}"
+                            },
+                            stringResource(R.string.kg_unit)
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = appTextSecondaryColor()
@@ -108,7 +112,7 @@ fun ExerciseItem(
                     // Sets (for non-cardio exercises) - First
                     if (exerciseType != ExerciseType.CARDIO) {
                         Text(
-                            text = "${exerciseEntry.sets} ${stringResource(R.string.sets_unit)}",
+                            text = stringResource(R.string.value_unit_format, exerciseEntry.sets.toString(), stringResource(R.string.sets_unit)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appTextSecondaryColor()
                         )
@@ -117,8 +121,8 @@ fun ExerciseItem(
                     // Reps - Second
                     Text(
                         text = when (exerciseType) {
-                            ExerciseType.CARDIO -> "${exerciseEntry.reps} ${stringResource(R.string.min_unit)}"
-                            else -> "${exerciseEntry.reps} ${stringResource(R.string.reps_unit)}"
+                            ExerciseType.CARDIO -> stringResource(R.string.value_unit_format, exerciseEntry.reps.toString(), stringResource(R.string.min_unit))
+                            else -> stringResource(R.string.value_unit_format, exerciseEntry.reps.toString(), stringResource(R.string.reps_unit))
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = appTextSecondaryColor()
@@ -127,7 +131,7 @@ fun ExerciseItem(
                     // Weight (for strength exercises) - Last, with bold highlighting
                     if (exerciseType == ExerciseType.STRENGTH) {
                         Text(
-                            text = "${exerciseEntry.weight} ${stringResource(R.string.kg_unit)}",
+                            text = stringResource(R.string.value_unit_format, exerciseEntry.weight.toString(), stringResource(R.string.kg_unit)),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = appTextSecondaryColor() // Use secondary color with bold weight

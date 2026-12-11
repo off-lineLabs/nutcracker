@@ -252,7 +252,7 @@ private fun PreviewValueRow(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "$value $unit",
+            text = stringResource(R.string.value_unit_format, value, unit),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = colors.content,

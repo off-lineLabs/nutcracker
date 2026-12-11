@@ -701,9 +701,13 @@ private fun FoodLogList(
             }
             val details: @Composable () -> Unit = {
                 Text(
-                    text = time + " · " + stringResource(
-                        R.string.kcal_value_format,
-                        kotlin.math.round(meal.calories * log.servingSize).toLong().toString()
+                    text = stringResource(
+                        R.string.pair_dot_format,
+                        time,
+                        stringResource(
+                            R.string.kcal_value_format,
+                            kotlin.math.round(meal.calories * log.servingSize).toLong().toString()
+                        )
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

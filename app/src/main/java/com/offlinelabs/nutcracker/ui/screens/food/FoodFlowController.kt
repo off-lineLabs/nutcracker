@@ -177,7 +177,7 @@ class FoodFlowController(
                 AppLogger.exception("FoodFlow", "Failed to save searched food", e, mapOf("foodName" to foodInfo.name))
                 events.post(
                     FoodFlowEvent.Message(
-                        context.getString(R.string.failed_to_complete_action_with_reason, e.message.orEmpty())
+                        context.getString(R.string.failed_to_complete_action_with_reason)
                     )
                 )
             }

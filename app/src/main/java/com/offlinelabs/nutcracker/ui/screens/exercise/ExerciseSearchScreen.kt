@@ -339,7 +339,7 @@ private fun ExternalExerciseCard(exercise: ExternalExercise, service: ExternalEx
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "${exercise.category} • ${exercise.equipment ?: stringResource(R.string.search_no_equipment)}",
+                    text = stringResource(R.string.pair_dot_format, exercise.category, exercise.equipment ?: stringResource(R.string.search_no_equipment)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

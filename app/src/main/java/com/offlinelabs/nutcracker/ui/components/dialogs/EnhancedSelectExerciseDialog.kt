@@ -450,7 +450,7 @@ private fun SetList(
             val values: @Composable RowScope.() -> Unit = {
                 if (doneSet != null) {
                     Text(
-                        text = "${formatWheelValue(doneSet.weight)} $kg × ${doneSet.reps}",
+                        text = stringResource(R.string.set_weight_reps_format, formatWheelValue(doneSet.weight), kg, doneSet.reps),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface

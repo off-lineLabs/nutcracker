@@ -1309,7 +1309,7 @@ private fun WorkoutJumpSheet(
                     else -> null
                 }
                 val setsText = stringResource(R.string.workout_jump_sets, item.doneCount, item.targetSets)
-                val detail = if (status != null) setsText + " · " + stringResource(status) else setsText
+                val detail = if (status != null) stringResource(R.string.pair_dot_format, setsText, stringResource(status)) else setsText
                 val textColor = if (current) scheme.onPrimaryContainer else scheme.onSurface
                 Row(
                     Modifier

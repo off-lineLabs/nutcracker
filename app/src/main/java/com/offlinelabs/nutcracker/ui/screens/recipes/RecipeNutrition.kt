@@ -70,21 +70,21 @@ fun RecipeNutritionCard(nutrition: RecipeNutrition, modifier: Modifier = Modifie
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    text = "${stringResource(R.string.calories_label)}: ${stringResource(R.string.calories_value, nutrition.calories.toInt())}",
+                    text = stringResource(R.string.label_value_format, stringResource(R.string.calories_label), stringResource(R.string.calories_value, nutrition.calories.toInt())),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "${stringResource(R.string.protein_label)}: ${grams(nutrition.protein)}",
+                    text = stringResource(R.string.label_value_format, stringResource(R.string.protein_label), grams(nutrition.protein)),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    text = "${stringResource(R.string.carbs_g)}: ${grams(nutrition.carbs)}",
+                    text = stringResource(R.string.label_value_format, stringResource(R.string.carbs_g), grams(nutrition.carbs)),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "${stringResource(R.string.fat_g)}: ${grams(nutrition.fat)}",
+                    text = stringResource(R.string.label_value_format, stringResource(R.string.fat_g), grams(nutrition.fat)),
                     style = MaterialTheme.typography.bodySmall
                 )
             }

@@ -219,7 +219,7 @@ private fun DashboardState.deleteMealCheckInWithUndo(checkIn: MealCheckIn) {
                 "mealId" to checkIn.mealId,
                 "date" to checkIn.checkInDate
             ))
-            snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_meal))
+            snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_delete_check_in))
             return@launch
         }
         clearSnackbarsForUndo()

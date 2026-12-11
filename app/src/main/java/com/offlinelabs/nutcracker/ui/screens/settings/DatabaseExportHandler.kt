@@ -11,6 +11,7 @@ import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.AppDatabase
 import com.offlinelabs.nutcracker.data.export.DatabaseExportManager
 import com.offlinelabs.nutcracker.data.export.ExportSummary
+import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.launch
 
 /** What the user is told once an export has ended: a summary to share, or a plain-language failure. */
@@ -67,10 +68,14 @@ fun rememberDatabaseExportHandler(
                 outcome = try {
                     exportManager.exportDatabase(uri).fold(
                         onSuccess = { ExportOutcome(uri.toString(), it, null) },
-                        onFailure = { ExportOutcome(null, null, context.getString(R.string.export_failed_with_reason, it.message.orEmpty())) }
+                        onFailure = {
+                            AppLogger.exception("DatabaseExport", "Export failed", it)
+                            ExportOutcome(null, null, context.getString(R.string.export_failed_with_reason))
+                        }
                     )
                 } catch (e: Exception) {
-                    ExportOutcome(null, null, context.getString(R.string.export_failed_with_reason, e.message.orEmpty()))
+                    AppLogger.exception("DatabaseExport", "Export failed", e)
+                    ExportOutcome(null, null, context.getString(R.string.export_failed_with_reason))
                 } finally {
                     isExporting = false
                 }

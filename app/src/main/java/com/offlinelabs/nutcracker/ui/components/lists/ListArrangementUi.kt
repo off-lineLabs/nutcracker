@@ -90,7 +90,7 @@ fun groupTitleText(title: GroupTitle): String = when (title) {
     GroupTitle.NoNova -> stringResource(R.string.group_no_nova)
     is GroupTitle.GymName -> gymLabel(title.name, title.unit)
     GroupTitle.Shared -> stringResource(R.string.gym_shared_section)
-    is GroupTitle.RoutineName -> title.gym?.let { "${title.name} · ${gymLabel(it.name, it.unit)}" } ?: title.name
+    is GroupTitle.RoutineName -> title.gym?.let { stringResource(R.string.pair_dot_format, title.name, gymLabel(it.name, it.unit)) } ?: title.name
     GroupTitle.NoRoutine -> stringResource(R.string.group_no_routine)
     is GroupTitle.Muscle -> muscleLabel(title.muscle)
     GroupTitle.NoMuscle -> stringResource(R.string.group_no_muscle)

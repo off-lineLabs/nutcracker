@@ -193,7 +193,7 @@ private fun DashboardState.ExerciseTabHeader() {
             Spacer(Modifier.width(8.dp))
             val routinesLabel = stringResource(R.string.routines_button)
             Text(
-                text = if (listedRoutines.isEmpty()) routinesLabel else "$routinesLabel · ${listedRoutines.size}",
+                text = if (listedRoutines.isEmpty()) routinesLabel else stringResource(R.string.pair_dot_format, routinesLabel, listedRoutines.size.toString()),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -388,7 +388,7 @@ internal fun DashboardState.hideMeal(meal: Meal, onHidden: () -> Unit = {}) {
                 "mealName" to meal.name
             ))
             snackbarHostState.showSnackbar(
-                message = context.getString(R.string.failed_to_delete_meal_with_reason, e.message.orEmpty())
+                message = context.getString(R.string.failed_to_delete_meal_with_reason)
             )
             return@launch
         }
@@ -432,7 +432,7 @@ internal fun DashboardState.confirmDeleteExercise(exercise: Exercise, onDeleted:
                     "exerciseName" to exercise.name
                 ))
                 snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_delete_exercise_with_reason, e.message.orEmpty())
+                    message = context.getString(R.string.failed_to_delete_exercise_with_reason)
                 )
             }
         }

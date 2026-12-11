@@ -86,7 +86,7 @@ fun MealItem(meal: Meal, onMealClick: (Meal) -> Unit) {
                 ) {
                     // Serving size (moved from nutrition column)
                     Text(
-                        text = "${meal.servingSize_value.toInt()} ${stringResource(meal.servingSize_unit.abbreviationResId)}",
+                        text = stringResource(R.string.value_unit_format, meal.servingSize_value.toInt().toString(), stringResource(meal.servingSize_unit.abbreviationResId)),
                         style = MaterialTheme.typography.bodySmall,
                         color = contrastingTextColor.copy(alpha = 0.7f)
                     )

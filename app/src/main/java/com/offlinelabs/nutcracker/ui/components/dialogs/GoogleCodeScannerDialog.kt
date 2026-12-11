@@ -143,7 +143,7 @@ fun GoogleCodeScannerDialog(
                     }
                 } else if (errorMessage != null) {
                     Text(
-                        text = stringResource(R.string.error_with_reason, errorMessage.orEmpty()),
+                        text = errorMessage.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center
@@ -227,7 +227,7 @@ private fun startScanning(
         }
         .addOnFailureListener { e ->
             AppLogger.e("GoogleCodeScanner", "Module installation failed", e)
-            onResult(null, context.getString(R.string.failed_to_install_scanner_modules_with_reason, e.message.orEmpty()))
+            onResult(null, context.getString(R.string.failed_to_install_scanner_modules_with_reason))
         }
 }
 
@@ -250,7 +250,7 @@ private fun performScan(
         }
         .addOnFailureListener { e ->
             AppLogger.e("GoogleCodeScanner", "Barcode scan failed", e)
-            onResult(null, context.getString(R.string.scan_failed_with_reason, e.message.orEmpty()))
+            onResult(null, context.getString(R.string.scan_failed_with_reason))
         }
         .addOnCanceledListener {
             AppLogger.d("GoogleCodeScanner", "Barcode scan canceled by user")

@@ -417,8 +417,7 @@ internal class DashboardState(
                 AppLogger.exception("DashboardScreen", "Failed to save pill", e, mapOf("pillId" to pill.id.toString()))
                 snackbarHostState.showSnackbar(
                     message = context.getString(
-                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason,
-                        e.message.orEmpty()
+                        if (isNew) R.string.failed_to_add_pill_with_reason else R.string.failed_to_update_pill_with_reason
                     )
                 )
             }
@@ -439,7 +438,7 @@ internal class DashboardState(
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to delete pill", e, mapOf("pillId" to pill.id.toString()))
                 snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_delete_pill_with_reason, e.message.orEmpty())
+                    message = context.getString(R.string.failed_to_delete_pill_with_reason)
                 )
             }
         }

@@ -153,7 +153,7 @@ private fun DashboardState.BarcodeScanDialogHost() {
                         onFailure = { error ->
                             AppLogger.exception("DashboardScreen", "Failed to fetch food info", error, mapOf("barcode" to barcode))
                             snackbarHostState.showSnackbar(
-                                message = context.getString(R.string.failed_to_fetch_food_info_with_reason, error.message.orEmpty())
+                                message = context.getString(R.string.failed_to_fetch_food_info_with_reason)
                             )
                         }
                     )
@@ -213,7 +213,7 @@ private fun DashboardState.ServingSizeDialogHost(foodInfo: FoodInfo) {
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to save scanned food", e, mapOf("foodName" to foodInfo.name))
                 snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.failed_to_complete_action_with_reason, e.message.orEmpty())
+                    message = context.getString(R.string.failed_to_complete_action_with_reason)
                 )
             }
         }
@@ -284,7 +284,7 @@ private fun DashboardState.EditMealDefinitionDialogHost(meal: Meal) {
                         "mealName" to updatedMeal.name
                     ))
                     snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.failed_to_update_meal_with_reason, e.message.orEmpty())
+                        message = context.getString(R.string.failed_to_update_meal_with_reason)
                     )
                 }
             }

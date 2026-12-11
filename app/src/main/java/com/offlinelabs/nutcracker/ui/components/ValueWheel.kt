@@ -125,7 +125,7 @@ fun ValuePicker(
     val increaseLabel = stringResource(R.string.increase)
     val decreaseLabel = stringResource(R.string.decrease)
     val openLabel = stringResource(R.string.value_picker_open_action)
-    val valueText = if (unit != null) "${formatWheelValue(value)} $unit" else formatWheelValue(value)
+    val valueText = if (unit != null) stringResource(R.string.value_unit_format, formatWheelValue(value), unit) else formatWheelValue(value)
     val setTo: (Double) -> Unit = { target ->
         if (target != currentValue) {
             currentOnChange(target)
@@ -163,7 +163,7 @@ fun ValuePicker(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(
-                    text = if (inlineUnit && unit != null) "${formatWheelValue(value)} $unit" else formatWheelValue(value),
+                    text = if (inlineUnit && unit != null) stringResource(R.string.value_unit_format, formatWheelValue(value), unit) else formatWheelValue(value),
                     style = if (inlineUnit) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

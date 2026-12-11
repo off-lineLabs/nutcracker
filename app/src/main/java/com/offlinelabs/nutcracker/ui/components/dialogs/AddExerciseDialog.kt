@@ -231,7 +231,7 @@ private fun RoutinePicker(
                 androidx.compose.material3.FilterChip(
                     selected = isSelected,
                     onClick = { onSelectedChange(if (isSelected) selected - routine.id else selected + routine.id) },
-                    label = { Text(if (gymName != null) "${routine.name} · $gymName" else routine.name) },
+                    label = { Text(if (gymName != null) stringResource(R.string.pair_dot_format, routine.name, gymName) else routine.name) },
                     leadingIcon = if (isSelected) {
                         { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     } else {

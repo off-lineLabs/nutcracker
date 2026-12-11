@@ -58,7 +58,7 @@ fun RecipeIngredientItem(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${ingredient.quantity} ${stringResource(ingredient.unit.abbreviationResId)}",
+                    text = stringResource(R.string.value_unit_format, ingredient.quantity.toString(), stringResource(ingredient.unit.abbreviationResId)),
                     style = MaterialTheme.typography.bodySmall,
                     color = contrastingTextColor.copy(alpha = 0.7f)
                 )

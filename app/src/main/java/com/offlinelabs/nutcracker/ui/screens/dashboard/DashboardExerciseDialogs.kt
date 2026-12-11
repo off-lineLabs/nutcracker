@@ -164,7 +164,7 @@ private fun DashboardState.AddExerciseDialogHost() {
                 }
             } catch (e: Exception) {
                 AppLogger.exception("DashboardScreen", "Failed to save imported exercise", e)
-                snackbarHostState.showSnackbar(message = context.getString(errorMessageRes, e.message.orEmpty()))
+                snackbarHostState.showSnackbar(message = context.getString(errorMessageRes))
             }
         }
         showAddExerciseDialog = false

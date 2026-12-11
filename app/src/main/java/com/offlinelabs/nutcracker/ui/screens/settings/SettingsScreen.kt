@@ -398,6 +398,7 @@ private fun DatabaseSettings(exportHandler: DatabaseExportHandler, database: App
                             showResultDialog = true
                         },
                         onFailure = { error ->
+                            com.offlinelabs.nutcracker.util.logger.AppLogger.exception("SettingsScreen", "Import failed", error)
                             importResult = com.offlinelabs.nutcracker.data.import.ImportResult(
                                 isSuccess = false,
                                 totalRecordsProcessed = 0,
@@ -409,7 +410,7 @@ private fun DatabaseSettings(exportHandler: DatabaseExportHandler, database: App
                                         tableName = "import",
                                         rowNumber = 0,
                                         fieldName = null,
-                                        errorMessage = context.getString(R.string.import_failed_with_reason, error.message.orEmpty()),
+                                        errorMessage = context.getString(R.string.import_failed_with_reason),
                                         severity = com.offlinelabs.nutcracker.data.import.ErrorSeverity.FATAL
                                     )
                                 ),
