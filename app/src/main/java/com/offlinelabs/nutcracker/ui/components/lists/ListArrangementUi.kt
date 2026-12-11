@@ -119,6 +119,19 @@ fun <G> ListArrangementBar(
     onGroupingChange: (G) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Each field gets width in proportion to what it shows (its text plus the field's padding and
+    // arrow), so a short choice doesn't take room a long one needs
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val valueStyle = MaterialTheme.typography.bodyMedium
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sortText = sortLabel(sort)
+    val groupText = groupingLabel(grouping)
+    val sortWeight = remember(sortText, groupText, valueStyle, density) {
+        val chrome = with(density) { 64.dp.toPx() }
+        val sortNeed = measurer.measure(sortText, valueStyle).size.width + chrome
+        val groupNeed = measurer.measure(groupText, valueStyle).size.width + chrome
+        (sortNeed / groupNeed).coerceIn(0.6f, 1.8f)
+    }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -130,8 +143,7 @@ fun <G> ListArrangementBar(
             selected = sort,
             optionLabel = { sortLabel(it) },
             onSelect = onSortChange,
-            // Sort options are long ("Last checked in"), Group ones short (None, Type, Gym)
-            modifier = Modifier.weight(if (groupings.size > 1) 1.4f else 1f)
+            modifier = Modifier.weight(if (groupings.size > 1) sortWeight else 1f)
         )
         if (sort.hasDirection) {
             IconButton(onClick = { onDescendingChange(!descending) }) {

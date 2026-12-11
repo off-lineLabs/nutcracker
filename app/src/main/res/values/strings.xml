@@ -787,14 +787,15 @@
     <string name="group_nova">NOVA</string>
     <string name="group_gym">Gym</string>
     <string name="group_routine">Routine</string>
-    <string name="group_muscle">Muscle group</string>
-    <string name="group_exercise_type">Exercise type</string>
+    <!-- Options of the "Group" field: short, the field label already says "Group" -->
+    <string name="group_muscle">Muscle</string>
+    <string name="group_exercise_type">Type</string>
     <string name="group_nova_number">NOVA %1$d</string>
     <string name="group_no_nova">No NOVA</string>
     <string name="group_no_routine">No routine</string>
     <string name="group_no_muscle">No muscle group</string>
     <string name="reorder_handle_description">Reorder %1$s</string>
-    <string name="group_meal_type">Meal type</string>
+    <string name="group_meal_type">Meal</string>
     <string name="group_no_meal_type">No meal type</string>
     <string name="meal_categories_label">Meal types</string>
     <string name="meal_categories_manage">Edit meal types</string>

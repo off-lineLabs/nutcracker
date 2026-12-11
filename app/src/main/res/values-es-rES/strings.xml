@@ -714,14 +714,14 @@
     <string name="group_nova">NOVA</string>
     <string name="group_gym">Gimnasio</string>
     <string name="group_routine">Rutina</string>
-    <string name="group_muscle">Grupo muscular</string>
-    <string name="group_exercise_type">Tipo de ejercicio</string>
+    <string name="group_muscle">Músculo</string>
+    <string name="group_exercise_type">Tipo</string>
     <string name="group_nova_number">NOVA %1$d</string>
     <string name="group_no_nova">Sin NOVA</string>
     <string name="group_no_routine">Sin rutina</string>
     <string name="group_no_muscle">Sin grupo muscular</string>
     <string name="reorder_handle_description">Reordenar %1$s</string>
-    <string name="group_meal_type">Tipo de comida</string>
+    <string name="group_meal_type">Comida</string>
     <string name="group_no_meal_type">Sin tipo de comida</string>
     <string name="meal_categories_label">Tipos de comida</string>
     <string name="meal_categories_manage">Editar tipos de comida</string>
