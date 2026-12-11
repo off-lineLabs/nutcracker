@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-11
+
+### Added
+- A light theme rebuilt around the brand: warm ivory pages with navy text and deep gold and red accents, every text and outline checked for contrast in both themes
+- A workout summary when you finish: duration, exercises, sets, total volume, calories burned and any new personal bests
+- An "Add food" button on the Food tab that opens one sheet with Scan barcode, Search, Type it in and From a recipe; the Exercise tab gets a matching "Add exercise" button
+- Food search, recipes, exercise search and the terms and privacy pages open as full screens, with Back returning to where you were (search results are kept)
+- Undo after deleting a check-in, hiding a food, removing a set or a supplement check-in
+- "Discard changes?" when you leave a form you've edited with Back or by tapping outside
+- Friendly empty states with one clear action on the Food, Exercise, History and Recipes lists
+- Screen transitions and the Android back-swipe preview
+
+### Changed
+- One look across the app: shared dialogs, top bars, date and time pickers, section headers and menus; Inter for all text with even-width numbers
+- The dark theme's buttons, selections and progress use a steel-blue accent that stands out on navy
+- Food and Exercise lists: the name runs across the whole row, every row has the same height, the calories sit under the amount and the time you checked in under the box
+- Home: recent check-ins are more compact (time under the icon, name and one line of details, a small gym label above exercises from the same gym), the bonus toggles show their state with a ring and fill, and an "Over by N" label appears on the ring
+- One set of icons for exercise types (a runner for cardio), and a flat tinted tile for exercises without a photo
+- Terms come first on a full screen, then the tutorial; the tutorial's card no longer jumps and the spotlight moves in one smooth step
+- The gym selector uses the free width next to Routines; Sort and Group fields fit their text
+- Clearer wording in English, Portuguese and Spanish: one term per action, sentence case, errors without technical details
+- Larger touch targets, labels for TalkBack on the value wheel, thumbwheel, chips and toggles, and reorder by tapping the drag handle
+
+### Fixed
+- The time picker (supplement reminder, check-in time) crashed when opened
+- Food checked in from search could land on today instead of the day you were viewing
+- The calendar could pick the day before in time zones behind UTC
+- Changing the theme restarted the tutorial and jumped Home back to today
+- "1 sets" and other plurals; text cut off in the Sort field and the bonus calories
+
 ## [2.2.0] - 2026-12-07
 
 ### Added
