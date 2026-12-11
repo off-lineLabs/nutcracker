@@ -20,6 +20,9 @@ import com.offlinelabs.nutcracker.data.dao.DailyNutritionEntry
 import com.offlinelabs.nutcracker.data.dao.DailyExerciseEntry
 import com.offlinelabs.nutcracker.ui.components.items.CheckInItem
 import com.offlinelabs.nutcracker.ui.components.items.ExerciseItem
+import com.offlinelabs.nutcracker.ui.components.items.HistoryRowTextInset
+import com.offlinelabs.nutcracker.data.gymLabel
+import com.offlinelabs.nutcracker.ui.theme.appTextSecondaryColor
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -132,7 +135,18 @@ fun FilterableHistoryView(
             )
         } else {
             Column {
-                historyVisibleItems(filteredItems, showAll).forEach { item ->
+                val visibleItems = historyVisibleItems(filteredItems, showAll)
+                val gymLabels = gymRunLabels(visibleItems)
+                visibleItems.forEachIndexed { index, item ->
+                    gymLabels[index]?.let { (gymName, gymUnit) ->
+                        Text(
+                            text = gymLabel(gymName, gymUnit),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = appTextSecondaryColor(),
+                            modifier = Modifier
+                                .padding(start = HistoryRowTextInset, top = 4.dp)
+                        )
+                    }
                     when (item) {
                         is HistoryItem.MealItem -> {
                             CheckInItem(
@@ -161,6 +175,22 @@ fun FilterableHistoryView(
             }
         }
     }
+}
+
+/**
+ * Gym labels for the list: the index of the first row of each run of consecutive exercises of the
+ * same gym (name and unit) maps to that gym. Shared exercises (no gym) and meals break a run and get no label.
+ */
+internal fun gymRunLabels(items: List<HistoryItem>): Map<Int, Pair<String, String?>> {
+    val labels = mutableMapOf<Int, Pair<String, String?>>()
+    var current: Pair<String, String?>? = null
+    items.forEachIndexed { index, item ->
+        val entry = (item as? HistoryItem.ExerciseItem)?.entry
+        val gym = entry?.gymName?.let { it to entry.gymUnit }
+        if (gym != null && gym != current) labels[index] = gym
+        current = gym
+    }
+    return labels
 }
 
 /** How many history rows are listed before "Show all N". */

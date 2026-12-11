@@ -787,6 +787,11 @@
         <item quantity="many">%1$d ejercicios</item>
         <item quantity="other">%1$d ejercicios</item>
     </plurals>
+    <plurals name="exercise_sets_count">
+        <item quantity="one">%1$d serie</item>
+        <item quantity="many">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
     <string name="settings_scroll_hand_title">Mano para desplazarte</string>
     <string name="settings_scroll_hand_explanation">¿Con qué pulgar desplazas las listas de comida y ejercicio? Las ruedas de números y las casillas de registro van al otro lado, para no cambiarlas sin querer al desplazarte.</string>
     <string name="settings_scroll_hand_right">Mano derecha (controles a la izquierda)</string>
