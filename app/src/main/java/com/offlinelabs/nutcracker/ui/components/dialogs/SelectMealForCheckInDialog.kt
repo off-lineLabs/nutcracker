@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
+import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
@@ -405,6 +407,19 @@ private fun MealRow(
             }
         ),
         onClick = onClick,
+        title = {
+            Text(
+                text = meal.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(if (hidden) HIDDEN_ROW_ALPHA else 1f)
+            )
+        },
+        // The tallest thing on line 2: the amount box with the kcal under it
+        lineMinHeight = MealLineMinHeight,
         controls = {
             val box: @Composable () -> Unit = {
                 LogCheckBox(
@@ -452,69 +467,72 @@ private fun MealRow(
                     )
                 }
             }
+            // The kcal sit centred under the amount box
+            val amountWithKcal: @Composable () -> Unit = {
+                // Fixed to the box width: a wider kcal text (large font) spills into the gaps
+                // instead of shifting the box out of line with the other rows
+                Column(modifier = Modifier.width(MealAmountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+                    amount()
+                    Text(
+                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentWidth(unbounded = true).alpha(if (hidden) HIDDEN_ROW_ALPHA else 1f)
+                    )
+                }
+            }
             if (controlsFirst) {
                 box()
-                amount()
+                amountWithKcal()
             } else {
-                amount()
+                amountWithKcal()
                 box()
             }
         }
     ) {
         val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
         Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 48.dp) }
-        // Name on one line across the row; kcal and NOVA under it, with the eye and chevron beside them
-        Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+        // NOVA right of the photo; its slot is always reserved (the text is drawn invisible when
+        // the food has none) so the eye and chevron don't move between rows
+        val nova = meal.novaClassification?.takeIf { it.group in 1..4 }
+        Box(Modifier.height(QuickTouchSize).alpha(fade), contentAlignment = Alignment.CenterStart) {
             Text(
-                text = meal.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = stringResource(R.string.nova_group_format, nova?.group ?: 4),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (nova != null) com.offlinelabs.nutcracker.ui.theme.novaGroupColor(nova.group) else Color.Transparent,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alpha(fade)
+                softWrap = false,
+                modifier = if (nova != null) Modifier else Modifier.clearAndSetSemantics {}
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Right under the name; the eye and chevron sit a little lower, centred on their touch area
-                Column(modifier = Modifier.weight(1f).align(Alignment.Top).alpha(fade)) {
-                    Text(
-                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+        }
+        Spacer(Modifier.weight(1f))
+        if (onRestore != null) {
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onRestore, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        Icons.Filled.Visibility,
+                        contentDescription = stringResource(R.string.restore_food, meal.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // Only real NOVA groups (1–4); some imported foods carry a 0
-                    meal.novaClassification?.takeIf { it.group in 1..4 }?.let { nova ->
-                        Text(
-                            text = stringResource(R.string.nova_group_format, nova.group),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = com.offlinelabs.nutcracker.ui.theme.novaGroupColor(nova.group),
-                            maxLines = 1
-                        )
-                    }
                 }
-                if (onRestore != null) {
-                    IconButton(onClick = onRestore, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
-                        Icon(
-                            Icons.Filled.Visibility,
-                            contentDescription = stringResource(R.string.restore_food, meal.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (logged) {
-                    val rotation by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        label = "chevron"
+            }
+        }
+        if (logged) {
+            val rotation by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chevron"
+            )
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation }
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(if (expanded) R.string.hide_food_logs else R.string.show_food_logs, meal.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                        )
-                    }
                 }
             }
         }
@@ -590,6 +608,9 @@ private const val HIDDEN_ROW_ALPHA = 0.5f
 
 /** Width of a row's amount box (wheel or total). */
 private val MealAmountWidth = 60.dp
+
+/** Line 2 of a food row: the 48dp amount box with its kcal line under it. */
+private val MealLineMinHeight = 64.dp
 
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
 import com.offlinelabs.nutcracker.ui.components.lists.QuickControls
+import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
 import com.offlinelabs.nutcracker.ui.components.lists.listSidePadding
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -363,6 +364,7 @@ private fun MainExerciseSelectionContent(
                                 expandable = isStrength,
                                 expanded = expanded,
                                 onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
+                                time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId),
                                 onClick = { onSelectExercise(exercise) },
                                 onEdit = { openRowKey = null; onEditExercise(exercise) },
                                 onDelete = { openRowKey = null; onDeleteExercise(exercise) }
@@ -651,6 +653,8 @@ private fun ExerciseRow(
     expandable: Boolean,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    /** "HH:mm" (with "…" for several) of the day's first check-in, shown under the box. */
+    time: String?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -697,12 +701,23 @@ private fun ExerciseRow(
             CustomAccessibilityAction(stringResource(R.string.delete)) { onDelete(); true }
         ),
         onClick = onClick,
+        title = {
+            Text(
+                text = exercise.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = textColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        },
         controls = {
             QuickControls(
                 controlsFirst = controlsFirst,
                 state = tick,
                 onClick = onTickClick,
-                checkLabel = stringResource(if (tick == ToggleableState.On) R.string.quick_remove_check_in else R.string.quick_check_in, exercise.name)
+                checkLabel = stringResource(if (tick == ToggleableState.On) R.string.quick_remove_check_in else R.string.quick_check_in, exercise.name),
+                time = time
             ) {
                 // Only the chosen values show; a tap opens the wheel
                 ValuePicker(
@@ -726,40 +741,35 @@ private fun ExerciseRow(
             }
         }
     ) {
-        // The name takes the full width above the picture and the max weight
-        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(
-                text = exercise.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = textColor,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+            ExerciseImageIcon(exercise = exercise, size = 40.dp, showShadow = true)
+        }
+        Box(Modifier.height(QuickTouchSize).weight(1f), contentAlignment = Alignment.CenterStart) {
+            // A max weight only means something for weighted exercises (not cardio or bodyweight)
+            if (com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper.getExerciseType(exercise.category) ==
+                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH
+            ) Text(
+                text = stringResource(R.string.max_weight_display, com.offlinelabs.nutcracker.ui.components.form.formatDecimal(maxWeight ?: 0.0)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp)
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                ExerciseImageIcon(exercise = exercise, size = 40.dp, showShadow = true)
-                Text(
-                    text = stringResource(R.string.max_weight_display, com.offlinelabs.nutcracker.ui.components.form.formatDecimal(maxWeight ?: 0.0)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp).weight(1f)
-                )
-                if (expandable) {
-                    val rotation by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (expanded) 180f else 0f,
-                        label = "chevron"
+        }
+        if (expandable) {
+            val rotation by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                label = "chevron"
+            )
+            Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = stringResource(if (expanded) R.string.hide_sets else R.string.show_sets, exercise.name),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation }
                     )
-                    IconButton(onClick = onToggleExpanded, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.ExpandMore,
-                            contentDescription = stringResource(if (expanded) R.string.hide_sets else R.string.show_sets, exercise.name),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = rotation }
-                        )
-                    }
                 }
             }
         }
     }
 }
-

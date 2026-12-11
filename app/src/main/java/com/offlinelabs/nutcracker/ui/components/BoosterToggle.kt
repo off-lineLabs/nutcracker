@@ -89,11 +89,11 @@ internal fun BoosterToggle(
 
         // Always reserve space for the kcal so nothing shifts when it appears
         Box(
-            // Wide enough for "+1250 kcal" with room for the clip's corners; at most 76 dp so it
+            // Wide enough for "+1250 kcal" (and "+355 kcal" at 1.3x font) with room for the clip's corners; at most 84 dp so it
             // never reaches the ring on a 360 dp screen (longer text wraps to a second line)
             modifier = Modifier
                 .heightIn(min = 24.dp)
-                .widthIn(min = 48.dp, max = 76.dp)
+                .widthIn(min = 48.dp, max = 84.dp)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -104,6 +104,7 @@ internal fun BoosterToggle(
                         "${if (calories >= 0) "+" else ""}${calories.toInt()}"
                     ),
                     fontSize = 12.sp,
+                    lineHeight = 14.sp,
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isEnabled) textColor else appTextSecondaryColor()

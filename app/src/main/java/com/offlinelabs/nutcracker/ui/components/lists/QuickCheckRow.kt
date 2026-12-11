@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,6 +16,10 @@ import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,15 +33,22 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
+
+/** Height of the row's touch targets (check-in box, eye, chevron). */
+val QuickTouchSize = 48.dp
+
+/** Default minimum height of a row's second line: the check-in box. */
+val QuickLineMinHeight = QuickTouchSize
 
 /** Width of one swipe-panel button. */
 val SwipeActionWidth = 64.dp
 
 /**
- * A full-width row of the Food / Exercise tab: [content] (image, name, details) and [controls]
+ * A full-width row of the Food / Exercise tab: the [title] (name) on its own line, then [content] (image, details) and [controls]
  * (number wheels and the check-in box). With [controlsFirst] the controls go on the left, away
  * from a right thumb scrolling the list. Tap opens the item; swipe left reveals [actions]
  * ([actionCount] buttons of [SwipeActionWidth]), or swipe right with [revealFromLeft] (the Food
@@ -54,6 +67,10 @@ fun QuickCheckRow(
     highlight: Color? = null,
     /** The swipe [actions] as accessibility actions (the panel is hidden from TalkBack while closed). */
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    /** Line 1: the item's name across the full row, one line. */
+    title: @Composable () -> Unit,
+    /** Minimum height of line 2 (controls and content): the tallest thing on it, so all rows match. */
+    lineMinHeight: Dp = QuickLineMinHeight,
     controls: @Composable RowScope.() -> Unit,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -69,7 +86,7 @@ fun QuickCheckRow(
         revealFromLeft = revealFromLeft,
         actions = actions
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (highlight != null) Modifier.background(highlight) else Modifier)
@@ -80,16 +97,22 @@ fun QuickCheckRow(
                 // While open, a tap closes the row instead of opening the item
                 .clickable { if (open) onOpenChange(false) else onClick() }
                 .then(if (rowActions.isEmpty()) Modifier else Modifier.semantics { customActions = rowActions })
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
-            if (controlsFirst) {
-                controls()
-                content()
-            } else {
-                content()
-                controls()
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { title() }
+            // Line 2 has a fixed minimum height and its children start at the top, so every row is as tall
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = lineMinHeight),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (controlsFirst) {
+                    controls()
+                    content()
+                } else {
+                    content()
+                    controls()
+                }
             }
         }
     }
@@ -105,12 +128,14 @@ fun RowScope.QuickControls(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     checkLabel: String,
+    time: String? = null,
     wheels: @Composable RowScope.() -> Unit
 ) = QuickControls(
     controlsFirst = controlsFirst,
     state = ToggleableState(checked),
     onClick = { onCheckedChange(!checked) },
     checkLabel = checkLabel,
+    time = time,
     wheels = wheels
 )
 
@@ -121,9 +146,10 @@ fun RowScope.QuickControls(
     state: ToggleableState,
     onClick: () -> Unit,
     checkLabel: String,
+    time: String? = null,
     wheels: @Composable RowScope.() -> Unit
 ) {
-    val box: @Composable () -> Unit = { CheckInBox(state, onClick, checkLabel) }
+    val box: @Composable () -> Unit = { CheckInBox(state, onClick, checkLabel, time) }
     if (controlsFirst) {
         box()
         wheels()
@@ -133,20 +159,39 @@ fun RowScope.QuickControls(
     }
 }
 
-/** The rows' check-in box in the accent colour: unticked, partly done (a dash) or ticked. */
+/**
+ * The rows' check-in box in the accent colour: unticked, partly done (a dash) or ticked. A [time]
+ * is shown in small text just under the box, in its touch area (left out of the accessibility tree).
+ */
 @Composable
-fun CheckInBox(state: ToggleableState, onClick: () -> Unit, label: String) {
+fun CheckInBox(state: ToggleableState, onClick: () -> Unit, label: String, time: String? = null) {
     val colors = FormDefaults.colors()
-    TriStateCheckbox(
-        state = state,
-        onClick = onClick,
-        colors = CheckboxDefaults.colors(
-            checkedColor = colors.accent,
-            checkmarkColor = colors.onAccent,
-            uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        modifier = Modifier.semantics { contentDescription = label }
-    )
+    Box(contentAlignment = Alignment.Center) {
+        TriStateCheckbox(
+            state = state,
+            onClick = onClick,
+            colors = CheckboxDefaults.colors(
+                checkedColor = colors.accent,
+                checkmarkColor = colors.onAccent,
+                uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            modifier = Modifier.semantics { contentDescription = label }
+        )
+        if (time != null) {
+            Text(
+                text = time,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                lineHeight = 10.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 2.dp)
+                    .clearAndSetSemantics {}
+            )
+        }
+    }
 }
 
 /** One button of the swipe panel: an icon on a coloured square. */
