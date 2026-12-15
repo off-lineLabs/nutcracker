@@ -75,6 +75,24 @@ interface ExerciseLogDao {
     @Query("SELECT * FROM exercise_sets ORDER BY id ASC")
     suspend fun getAllSetsSync(): List<ExerciseSet>
 
+    @Query("SELECT * FROM exercise_sets WHERE id = :id")
+    suspend fun getSetById(id: Long): ExerciseSet?
+
+    @Query("UPDATE exercise_sets SET reps = :reps, weight = :weight WHERE id = :id")
+    suspend fun updateSetValues(id: Long, reps: Int, weight: Double)
+
+    /**
+     * Changes the reps and weight of set [setId] in place (its id, index and time stay, so a workout
+     * phase keeps pointing at it) and recomputes its log's summary and kcal with [kcalPerSet].
+     * Does nothing when the set is gone.
+     */
+    @Transaction
+    suspend fun updateSet(setId: Long, reps: Int, weight: Double, kcalPerSet: Double) {
+        val set = getSetById(setId) ?: return
+        updateSetValues(setId, reps, weight)
+        refreshSummary(set.logId, kcalPerSet)
+    }
+
     @Query("DELETE FROM exercise_sets WHERE logId = :logId AND setIndex = :setIndex")
     suspend fun deleteSet(logId: Long, setIndex: Int)
 

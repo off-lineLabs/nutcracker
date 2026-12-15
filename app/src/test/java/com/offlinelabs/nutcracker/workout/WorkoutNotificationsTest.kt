@@ -23,7 +23,8 @@ class WorkoutNotificationsTest {
         reps = { "$it reps" },
         minutes = { "$it min" },
         kg = { "$it kg" },
-        join = { a, b -> "$a · $b" }
+        join = { a, b -> "$a · $b" },
+        paused = "Paused"
     )
 
     private val t0 = 1_000_000L
@@ -56,7 +57,7 @@ class WorkoutNotificationsTest {
         assertEquals("Push day", c.subText)
         assertEquals(t0 + 5_000, c.chronometerWhen)
         assertFalse(c.countDown)
-        assertEquals(listOf(WorkoutNotificationAction.DONE, WorkoutNotificationAction.REST), c.actions)
+        assertEquals(listOf(WorkoutNotificationAction.DONE, WorkoutNotificationAction.PAUSE), c.actions)
         assertEquals(WorkoutNotificationTone.ACTIVE, c.tone)
     }
 
@@ -86,7 +87,10 @@ class WorkoutNotificationsTest {
         assertEquals(s.restOverAt, c.chronometerWhen)
         assertEquals(t0 + 5_000 + 90_000, c.chronometerWhen)
         assertTrue(c.countDown)
-        assertEquals(listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.ADD_15), c.actions)
+        assertEquals(
+            listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.ADD_15, WorkoutNotificationAction.PAUSE),
+            c.actions
+        )
         assertEquals(WorkoutNotificationTone.REST, c.tone)
     }
 
@@ -97,8 +101,36 @@ class WorkoutNotificationsTest {
         assertEquals("Extra rest", c.title)
         assertEquals(s.restOverAt, c.chronometerWhen)
         assertFalse(c.countDown)
-        assertEquals(listOf(WorkoutNotificationAction.START), c.actions)
+        assertEquals(listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.PAUSE), c.actions)
         assertEquals(WorkoutNotificationTone.EXTRA_REST, c.tone)
+    }
+
+    @Test
+    fun pausedHasNoChronometer_saysPaused_andOffersResume() {
+        val rest = state(WorkoutPhaseKind.REST).copy(pausedAt = t0 + 20_000)
+        val c = WorkoutNotifications.content(rest, t0 + 500_000, strings)
+        assertEquals("Paused", c.title)
+        assertEquals("Resting · up next: Set 2 of 4 · Bench press", c.text)
+        assertNull(c.chronometerWhen)
+        assertEquals(listOf(WorkoutNotificationAction.RESUME), c.actions)
+        assertEquals(WorkoutNotificationTone.PAUSED, c.tone)
+        assertEquals("Paused", c.criticalText)
+
+        val active = WorkoutNotifications.content(state(WorkoutPhaseKind.ACTIVE).copy(pausedAt = t0 + 8_000), t0 + 99_000, strings)
+        assertEquals("Set 2 of 4 · Bench press · 8 reps · ${formatDecimal(62.5)} kg", active.text)
+        assertNull(active.chronometerWhen)
+
+        val complete = WorkoutNotifications.content(state(WorkoutPhaseKind.COMPLETE).copy(pausedAt = t0), t0, strings)
+        assertEquals("Routine complete", complete.text)
+        assertEquals(listOf(WorkoutNotificationAction.RESUME), complete.actions)
+    }
+
+    @Test
+    fun activeChronometerSkipsFinishedPauses() {
+        val s = state(WorkoutPhaseKind.ACTIVE).copy(phasePausedMillis = 30_000)
+        assertEquals(t0 + 35_000, WorkoutNotifications.content(s, t0 + 60_000, strings).chronometerWhen)
+        val rest = state(WorkoutPhaseKind.REST).copy(phasePausedMillis = 30_000)
+        assertEquals(t0 + 5_000 + 30_000 + 90_000, WorkoutNotifications.content(rest, t0 + 60_000, strings).chronometerWhen)
     }
 
     @Test

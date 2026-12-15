@@ -933,10 +933,13 @@
     <string name="workout_status_extra_rest">Extra rest</string>
     <string name="workout_routine_complete">Routine complete</string>
     <string name="workout_done">Done</string>
-    <string name="workout_rest_now">Rest</string>
+    <string name="workout_pause">Pause</string>
+    <string name="workout_paused">Paused</string>
     <string name="workout_start_set">Start</string>
     <string name="workout_set_with_name">%1$s · %2$s</string>
     <string name="workout_up_next">Up next: %1$s</string>
+    <string name="workout_last_done_row">Done: %1$s</string>
+    <string name="workout_next_row">Next: %1$s</string>
     <string name="workout_rest_minus">−15 s</string>
     <string name="workout_rest_plus">+15 s</string>
     <string name="workout_rest_minus_cd">Shorten rest by 15 seconds</string>

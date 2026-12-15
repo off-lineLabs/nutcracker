@@ -18,10 +18,10 @@ import com.offlinelabs.nutcracker.ui.theme.BrandNavyLight
 import com.offlinelabs.nutcracker.ui.theme.BrandRed
 
 /** The buttons the notification can show; each maps to one controller call in the service. */
-enum class WorkoutNotificationAction { DONE, REST, START, ADD_15 }
+enum class WorkoutNotificationAction { DONE, START, ADD_15, PAUSE, RESUME }
 
 /** Which colour the (pre-36) colourized notification gets. */
-enum class WorkoutNotificationTone { ACTIVE, REST, EXTRA_REST, COMPLETE }
+enum class WorkoutNotificationTone { ACTIVE, REST, EXTRA_REST, COMPLETE, PAUSED }
 
 /**
  * What the notification shows for a [WorkoutState]: pure data, so the mapping is unit-testable.
@@ -50,7 +50,8 @@ class WorkoutNotificationStrings(
     val reps: (Int) -> String,
     val minutes: (Int) -> String,
     val kg: (String) -> String,
-    val join: (String, String) -> String
+    val join: (String, String) -> String,
+    val paused: String
 ) {
     companion object {
         fun from(context: Context) = WorkoutNotificationStrings(
@@ -68,7 +69,8 @@ class WorkoutNotificationStrings(
             reps = { "$it ${context.getString(R.string.reps_unit)}" },
             minutes = { "$it ${context.getString(R.string.min_unit)}" },
             kg = { "$it ${context.getString(R.string.kg_unit)}" },
-            join = { a, b -> context.getString(R.string.workout_set_with_name, a, b) }
+            join = { a, b -> context.getString(R.string.workout_set_with_name, a, b) },
+            paused = context.getString(R.string.workout_paused)
         )
     }
 }
@@ -89,9 +91,10 @@ object WorkoutNotifications {
 
     private const val REQUEST_CONTENT = 1
     private const val REQUEST_DONE = 11
-    private const val REQUEST_REST = 12
     private const val REQUEST_START = 13
     private const val REQUEST_ADD_15 = 14
+    private const val REQUEST_PAUSE = 15
+    private const val REQUEST_RESUME = 16
 
     fun createChannel(context: Context) {
         // Alerts are played by the service, so the channel itself is silent
@@ -128,6 +131,22 @@ object WorkoutNotifications {
         val setTitle = if (item != null && label != null) strings.setTitle(label.number, label.total, item.name) else ""
         val values = valuesText(state, now, strings)
         return when {
+            // Frozen: no chronometer (it can't be stopped), just what is paused and Resume
+            state.isPaused -> WorkoutNotificationContent(
+                title = strings.paused,
+                text = when {
+                    state.phase == WorkoutPhaseKind.COMPLETE -> strings.complete
+                    state.phase == WorkoutPhaseKind.REST -> strings.resting(setTitle)
+                    values != null && setTitle.isNotEmpty() -> strings.join(setTitle, values)
+                    else -> setTitle.ifEmpty { null }
+                },
+                subText = state.routineName,
+                chronometerWhen = null,
+                countDown = false,
+                actions = listOf(WorkoutNotificationAction.RESUME),
+                tone = WorkoutNotificationTone.PAUSED,
+                criticalText = strings.paused
+            )
             state.phase == WorkoutPhaseKind.COMPLETE -> WorkoutNotificationContent(
                 title = strings.complete,
                 text = null,
@@ -142,9 +161,10 @@ object WorkoutNotifications {
                 title = setTitle,
                 text = values,
                 subText = state.routineName,
-                chronometerWhen = state.phaseStartedAt,
+                // Shifted by the phase's finished pauses, so the count-up skips them
+                chronometerWhen = state.phaseClockOrigin,
                 countDown = false,
-                actions = listOf(WorkoutNotificationAction.DONE, WorkoutNotificationAction.REST),
+                actions = listOf(WorkoutNotificationAction.DONE, WorkoutNotificationAction.PAUSE),
                 tone = WorkoutNotificationTone.ACTIVE,
                 criticalText = null
             )
@@ -154,7 +174,7 @@ object WorkoutNotifications {
                 subText = state.routineName,
                 chronometerWhen = state.restOverAt,
                 countDown = false,
-                actions = listOf(WorkoutNotificationAction.START),
+                actions = listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.PAUSE),
                 tone = WorkoutNotificationTone.EXTRA_REST,
                 criticalText = null
             )
@@ -164,7 +184,7 @@ object WorkoutNotifications {
                 subText = state.routineName,
                 chronometerWhen = state.restOverAt,
                 countDown = true,
-                actions = listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.ADD_15),
+                actions = listOf(WorkoutNotificationAction.START, WorkoutNotificationAction.ADD_15, WorkoutNotificationAction.PAUSE),
                 tone = WorkoutNotificationTone.REST,
                 criticalText = null
             )
@@ -205,7 +225,7 @@ object WorkoutNotifications {
         } else {
             builder.setColorized(true).setColor(
                 when (content.tone) {
-                    WorkoutNotificationTone.ACTIVE, WorkoutNotificationTone.COMPLETE -> COLOR_ACTIVE
+                    WorkoutNotificationTone.ACTIVE, WorkoutNotificationTone.COMPLETE, WorkoutNotificationTone.PAUSED -> COLOR_ACTIVE
                     WorkoutNotificationTone.REST -> COLOR_REST
                     WorkoutNotificationTone.EXTRA_REST -> COLOR_EXTRA_REST
                 }
@@ -227,18 +247,20 @@ object WorkoutNotifications {
     private fun actionLabel(context: Context, action: WorkoutNotificationAction): String = context.getString(
         when (action) {
             WorkoutNotificationAction.DONE -> R.string.workout_done
-            WorkoutNotificationAction.REST -> R.string.workout_rest_now
             WorkoutNotificationAction.START -> R.string.workout_start_set
             WorkoutNotificationAction.ADD_15 -> R.string.workout_rest_plus
+            WorkoutNotificationAction.PAUSE -> R.string.workout_pause
+            WorkoutNotificationAction.RESUME -> R.string.workout_resume
         }
     )
 
     private fun actionIntent(context: Context, action: WorkoutNotificationAction): PendingIntent {
         val (name, code) = when (action) {
             WorkoutNotificationAction.DONE -> WorkoutTimerService.ACTION_DONE to REQUEST_DONE
-            WorkoutNotificationAction.REST -> WorkoutTimerService.ACTION_REST to REQUEST_REST
             WorkoutNotificationAction.START -> WorkoutTimerService.ACTION_START to REQUEST_START
             WorkoutNotificationAction.ADD_15 -> WorkoutTimerService.ACTION_ADD_15 to REQUEST_ADD_15
+            WorkoutNotificationAction.PAUSE -> WorkoutTimerService.ACTION_PAUSE to REQUEST_PAUSE
+            WorkoutNotificationAction.RESUME -> WorkoutTimerService.ACTION_RESUME to REQUEST_RESUME
         }
         return PendingIntent.getService(
             context,

@@ -862,10 +862,13 @@
     <string name="workout_status_extra_rest">Descanso extra</string>
     <string name="workout_routine_complete">Rotina concluída</string>
     <string name="workout_done">Feito</string>
-    <string name="workout_rest_now">Descansar</string>
+    <string name="workout_pause">Pausar</string>
+    <string name="workout_paused">Pausado</string>
     <string name="workout_start_set">Iniciar</string>
     <string name="workout_set_with_name">%1$s · %2$s</string>
     <string name="workout_up_next">A seguir: %1$s</string>
+    <string name="workout_last_done_row">Feito: %1$s</string>
+    <string name="workout_next_row">A seguir: %1$s</string>
     <string name="workout_rest_minus">−15 s</string>
     <string name="workout_rest_plus">+15 s</string>
     <string name="workout_rest_minus_cd">Reduzir o descanso em 15 segundos</string>

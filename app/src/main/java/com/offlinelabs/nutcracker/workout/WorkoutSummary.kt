@@ -5,6 +5,7 @@ import com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.data.model.LoggedSession
+import com.offlinelabs.nutcracker.data.model.WorkoutPhase
 import com.offlinelabs.nutcracker.data.model.uniformSets
 import com.offlinelabs.nutcracker.data.repo.FoodLogRepository
 import kotlinx.coroutines.flow.first
@@ -123,6 +124,7 @@ suspend fun loadWorkoutSummary(repo: FoodLogRepository, sessionId: Long): Workou
     val dates = listOf(session.startedAt, end).map {
         Instant.ofEpochMilli(it).atOffset(offset).toLocalDate().toString()
     }.distinct()
+    val paused = WorkoutPhase.totalPausedMillis(repo.getWorkoutPhases(sessionId), end)
     val logs: List<LoggedSession> = repo.getRoutineLogsWithSets(session.routineId, dates)
     val routineName = repo.getRoutineById(session.routineId)?.name.orEmpty()
     val byExercise = logs.groupBy { it.log.exerciseId }
@@ -134,5 +136,6 @@ suspend fun loadWorkoutSummary(repo: FoodLogRepository, sessionId: Long): Workou
         val sets: List<ExerciseSet> = sessions.flatMap { it.sets.ifEmpty { uniformSets(it.log) } }
         SummaryExerciseInput(exerciseId, exercise.name, ExerciseCategoryMapper.getExerciseType(exercise.category), sets.map { SummarySet(it.weight, it.reps) })
     }
-    return buildWorkoutSummary(routineName, end - session.startedAt, logs.sumOf { it.log.caloriesBurned }, inputs, history)
+    // Paused time isn't workout time
+    return buildWorkoutSummary(routineName, end - session.startedAt - paused, logs.sumOf { it.log.caloriesBurned }, inputs, history)
 }

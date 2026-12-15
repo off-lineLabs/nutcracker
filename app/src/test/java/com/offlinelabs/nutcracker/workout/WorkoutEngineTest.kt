@@ -11,9 +11,15 @@ import com.offlinelabs.nutcracker.workout.WorkoutEffect.PlayRestOverAlert
 import com.offlinelabs.nutcracker.workout.WorkoutEffect.ScheduleRestTimeout
 import com.offlinelabs.nutcracker.workout.WorkoutEffect.SessionCompleted
 import com.offlinelabs.nutcracker.workout.WorkoutEffect.UpdateSession
+import com.offlinelabs.nutcracker.workout.WorkoutEffect.ClosePause
+import com.offlinelabs.nutcracker.workout.WorkoutEffect.OpenPause
+import com.offlinelabs.nutcracker.workout.WorkoutEffect.UpdateDoneSet
+import com.offlinelabs.nutcracker.workout.WorkoutEvent.AdjustLastDone
 import com.offlinelabs.nutcracker.workout.WorkoutEvent.Done
-import com.offlinelabs.nutcracker.workout.WorkoutEvent.RestNow
+import com.offlinelabs.nutcracker.workout.WorkoutEvent.EditLastDone
+import com.offlinelabs.nutcracker.workout.WorkoutEvent.Pause
 import com.offlinelabs.nutcracker.workout.WorkoutEvent.RestTimeout
+import com.offlinelabs.nutcracker.workout.WorkoutEvent.Resume
 import com.offlinelabs.nutcracker.workout.WorkoutEvent.StartNow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,8 +93,8 @@ class WorkoutEngineTest {
         assertEquals(WorkoutPhaseKind.ACTIVE, timeout.state.phase)
         assertEquals(sec(130), timeout.state.phaseStartedAt)
 
-        // RestNow then StartNow: a manual start
-        val rest = timeout.state.on(RestNow, sec(150)).state
+        // Done then StartNow: a manual start
+        val rest = timeout.state.on(Done, sec(150)).state
         val start = rest.on(StartNow, sec(160))
         assertTrue(ClosePhase(WorkoutPhase.END_MANUAL_START, sec(160)) in start.effects)
         assertTrue(CancelRestTimeout in start.effects)
@@ -120,18 +126,6 @@ class WorkoutEngineTest {
         val early = s.on(RestTimeout, sec(119))
         assertEquals(s, early.state)
         assertTrue(early.effects.isEmpty())
-    }
-
-    @Test
-    fun restNow_restsWithoutCheckingIn_andTheSameSetStaysPending() {
-        val s = begin(item(1)).on(WorkoutEvent.EditCurrent(12, null), sec(1)).state
-        val tr = s.on(RestNow, sec(20))
-        assertTrue(tr.effects.none { it is CheckInSet })
-        assertEquals(ClosePhase(WorkoutPhase.END_REST_NOW, sec(20)), tr.effects[0])
-        assertEquals(WorkoutPhaseKind.REST, tr.state.phase)
-        assertEquals(0, tr.state.currentSetIndex)
-        assertTrue(tr.state.items[0].doneSets.isEmpty())
-        assertEquals(12, tr.state.currentReps) // the edit is kept for the pending set
     }
 
     @Test
@@ -393,6 +387,196 @@ class WorkoutEngineTest {
     fun finish_cancelsTheTimer_andFinishesTheSession() {
         val tr = begin(item(1)).on(Done, sec(0)).state.on(WorkoutEvent.Finish, sec(10))
         assertEquals(listOf(CancelRestTimeout, WorkoutEffect.FinishSession(sec(10))), tr.effects)
+    }
+
+    // ----- Pause -----
+
+    @Test
+    fun pauseDuringActive_freezesTheSetAndWorkoutClocks_andCardioMinutes() {
+        val s = begin(item(1, type = ExerciseType.CARDIO, target = 1, prefills = listOf(SetPrefill(0.0, 20))))
+        val p = s.on(Pause, sec(90))
+        assertEquals(listOf(OpenPause(sec(90), 1, 0)), p.effects)
+        assertTrue(p.state.isPaused)
+        // Frozen at the pause, however late it is
+        assertEquals(90_000L, p.state.activeElapsedMillis(sec(1000)))
+        assertEquals(90_000L, p.state.workoutElapsedMillis(sec(1000)))
+        assertEquals(2, p.state.currentMinutes(sec(1000)))
+
+        val r = p.state.on(Resume, sec(600))
+        assertEquals(listOf(ClosePause(WorkoutPhase.END_RESUME, sec(600))), r.effects)
+        assertFalse(r.state.isPaused)
+        assertEquals(510_000L, r.state.pausedMillis)
+        assertEquals(510_000L, r.state.phasePausedMillis)
+        assertEquals(sec(510), r.state.phaseClockOrigin)
+        assertEquals(100_000L, r.state.activeElapsedMillis(sec(610)))
+        // Done stores the unpaused minutes: 100 s -> 2 min
+        assertEquals(CheckInSet(1, 0, 2, 0.0, sec(610)), r.state.on(Done, sec(610)).effects[0])
+    }
+
+    @Test
+    fun pauseDuringRest_keepsTheRemainingRest_noTimeoutWhilePaused_andResumeReschedules() {
+        val s = begin(item(1)).on(Done, sec(0)).state // rest over at 90
+        val p = s.on(Pause, sec(30))
+        assertEquals(listOf(CancelRestTimeout, OpenPause(sec(30), 1, 1)), p.effects)
+        assertEquals(60_000L, p.state.remainingRestMillis(sec(500)))
+        assertEquals(0L, p.state.extraRestMillis(sec(500)))
+        // A (stale) timeout while paused does nothing
+        val t = p.state.on(RestTimeout, sec(500))
+        assertEquals(p.state, t.state)
+        assertTrue(t.effects.isEmpty())
+
+        val r = p.state.on(Resume, sec(200))
+        assertEquals(sec(260), r.state.restOverAt)
+        assertEquals(listOf(ClosePause(WorkoutPhase.END_RESUME, sec(200)), ScheduleRestTimeout(sec(260))), r.effects)
+        assertEquals(60_000L, r.state.remainingRestMillis(sec(200)))
+        assertTrue(r.state.on(RestTimeout, sec(259)).effects.isEmpty())
+        val over = r.state.on(RestTimeout, sec(260))
+        assertTrue(over.state.isExtraRest)
+        assertEquals(listOf(PlayRestOverAlert), over.effects)
+        assertEquals(5_000L, over.state.extraRestMillis(sec(265)))
+    }
+
+    @Test
+    fun pause_onARestAlreadyOver_timesItOutFirst() {
+        val s = begin(item(1), autoStart = true).on(Done, sec(0)).state
+        val p = s.on(Pause, sec(91))
+        assertEquals(
+            listOf(
+                ClosePhase(WorkoutPhase.END_AUTO_START, sec(90)),
+                OpenPhase(WorkoutPhase.TYPE_ACTIVE, 1, 1, sec(90)),
+                PlayRestOverAlert,
+                OpenPause(sec(91), 1, 1)
+            ),
+            p.effects
+        )
+        assertEquals(WorkoutPhaseKind.ACTIVE, p.state.phase)
+        assertTrue(p.state.isPaused)
+        // Extra rest (auto-start off): no timer to cancel
+        val extra = begin(item(1)).on(Done, sec(0)).state.on(RestTimeout, sec(90)).state
+        assertEquals(listOf(OpenPause(sec(100), 1, 1)), extra.on(Pause, sec(100)).effects)
+        assertEquals(10_000L, extra.on(Pause, sec(100)).state.extraRestMillis(sec(999)))
+    }
+
+    @Test
+    fun workoutElapsed_excludesEveryPause_andPhasePausedResetsWithThePhase() {
+        var s = begin(item(1))
+        s = s.on(Pause, sec(60)).state.on(Resume, sec(100)).state // 40 s in the set
+        s = s.on(Done, sec(130)).state                            // rest from 130
+        assertEquals(0L, s.phasePausedMillis)
+        s = s.on(Pause, sec(140)).state
+        assertEquals(100_000L, s.workoutElapsedMillis(sec(999)))
+        s = s.on(Resume, sec(200)).state                         // 60 s in the rest
+        assertEquals(100_000L, s.pausedMillis)
+        assertEquals(60_000L, s.phasePausedMillis)
+        assertEquals(110_000L, s.workoutElapsedMillis(sec(210)))
+        assertEquals(sec(130 + 60 + 90), s.restOverAt)
+        assertEquals(20_000L, s.phaseElapsedMillis(sec(210)))
+    }
+
+    @Test
+    fun whilePaused_onlyResumeFinishEditsAndSettingsDoAnything() {
+        val p = begin(item(1), item(2)).on(Pause, sec(10)).state
+        listOf(Done, StartNow, WorkoutEvent.Skip, WorkoutEvent.JumpTo(2), RestTimeout, Pause).forEach {
+            assertEquals(Transition(p), p.on(it, sec(20)))
+        }
+        assertEquals(12, p.on(WorkoutEvent.EditCurrent(12, null), sec(20)).state.currentReps)
+        assertEquals(9, p.on(WorkoutEvent.AdjustCurrent(1, 0.0), sec(20)).state.currentReps)
+        assertEquals(listOf(WorkoutEffect.PersistRestSeconds(120)), p.on(WorkoutEvent.SetRest(120), sec(20)).effects)
+        // Finish closes the pause too
+        assertEquals(
+            listOf(CancelRestTimeout, ClosePause(WorkoutPhase.END_FINISH, sec(30)), WorkoutEffect.FinishSession(sec(30))),
+            p.on(WorkoutEvent.Finish, sec(30)).effects
+        )
+        // Resume without a pause does nothing
+        val running = begin(item(1))
+        assertEquals(Transition(running), running.on(Resume, sec(5)))
+    }
+
+    @Test
+    fun restShortenedWhilePaused_timesOutAtResume_notInThePast() {
+        val p = begin(item(1), autoStart = true).on(Done, sec(0)).state.on(Pause, sec(60)).state
+        val shorter = p.on(WorkoutEvent.SetRest(30), sec(70))
+        assertEquals(listOf(WorkoutEffect.PersistRestSeconds(30), WorkoutEffect.UpdateRestPlanned(30)), shorter.effects)
+        assertEquals(WorkoutPhaseKind.REST, shorter.state.phase)
+        assertEquals(0L, shorter.state.remainingRestMillis(sec(80)))
+        val r = shorter.state.on(Resume, sec(100))
+        assertEquals(
+            listOf(
+                ClosePause(WorkoutPhase.END_RESUME, sec(100)),
+                ClosePhase(WorkoutPhase.END_AUTO_START, sec(100)),
+                OpenPhase(WorkoutPhase.TYPE_ACTIVE, 1, 1, sec(100)),
+                PlayRestOverAlert
+            ),
+            r.effects
+        )
+        assertEquals(sec(100), r.state.phaseStartedAt)
+        assertEquals(0L, r.state.phasePausedMillis)
+        // Turning auto-start on in a paused extra rest only stores it
+        val extra = begin(item(1)).on(Done, sec(0)).state.on(RestTimeout, sec(90)).state.on(Pause, sec(95)).state
+        val on = extra.on(WorkoutEvent.SetAutoStart(true), sec(96))
+        assertEquals(listOf(WorkoutEffect.PersistAutoStart(true)), on.effects)
+        assertEquals(WorkoutPhaseKind.REST, on.state.phase)
+    }
+
+    @Test
+    fun existingFlow_withoutPauses_hasNoPauseTime() {
+        val s = begin(item(1)).on(Done, sec(30)).state
+        assertEquals(0L, s.pausedMillis)
+        assertEquals(sec(120), s.restOverAt)
+        assertEquals(50_000L, s.workoutElapsedMillis(sec(50)))
+    }
+
+    // ----- Editing the last done set -----
+
+    @Test
+    fun editLastDone_updatesTheDoneSet_andEmitsTheUpdate_clamped() {
+        var s = begin(item(1)).on(Done, sec(10)).state.withCheckedInSet(1, 0, 0, 77)
+        val last = s.lastDoneSet!!
+        assertEquals(1, last.number)
+        assertEquals(3, last.total)
+        assertEquals(DoneSet(0, 8, 50.0, sec(10), 77), last.set)
+
+        val e = s.on(EditLastDone(10, 52.5), sec(20))
+        assertEquals(listOf(UpdateDoneSet(1, 0, 77, 10, 52.5)), e.effects)
+        assertEquals(DoneSet(0, 10, 52.5, sec(10), 77), e.state.items[0].doneSets.single())
+        s = e.state
+        // Steps add up from the edited values, clamped at 0
+        s = s.on(AdjustLastDone(2, 2.5), sec(21)).state
+        assertEquals(DoneSet(0, 12, 55.0, sec(10), 77), s.lastDoneSet!!.set)
+        val a = s.on(AdjustLastDone(-20, -100.0), sec(22))
+        assertEquals(listOf(UpdateDoneSet(1, 0, 77, 0, 0.0)), a.effects)
+        // No change: no write
+        assertTrue(a.state.on(AdjustLastDone(-1, 0.0), sec(23)).effects.isEmpty())
+        // The next set's values are untouched
+        assertEquals(8, a.state.currentReps)
+        assertEquals(50.0, a.state.currentWeight, 0.0)
+        // Still editable while paused
+        assertEquals(1, a.state.on(Pause, sec(24)).state.on(EditLastDone(5, null), sec(25)).effects.size)
+        // Starting the next set ends it
+        val next = a.state.on(StartNow, sec(30)).state
+        assertNull(next.lastDoneSet)
+        assertTrue(next.on(EditLastDone(5, null), sec(31)).effects.isEmpty())
+    }
+
+    @Test
+    fun editLastDone_cardioAtLeastOneMinute_bodyweightNoWeight_andOnceComplete() {
+        val cardio = begin(item(1, type = ExerciseType.CARDIO, target = 1, prefills = listOf(SetPrefill(0.0, 20)))).on(Done, sec(125)).state
+        assertEquals(WorkoutPhaseKind.COMPLETE, cardio.phase)
+        assertEquals(listOf(UpdateDoneSet(1, 0, null, 1, 0.0)), cardio.on(AdjustLastDone(-10, 5.0), sec(130)).effects)
+
+        val body = begin(item(1, type = ExerciseType.BODYWEIGHT, prefills = List(3) { SetPrefill(0.0, 15) })).on(Done, sec(9)).state
+        assertEquals(listOf(UpdateDoneSet(1, 0, null, 20, 0.0)), body.on(EditLastDone(20, 30.0), sec(10)).effects)
+
+        // Skipping away (or jumping) ends it too
+        val skipped = begin(item(1), item(2)).on(Done, sec(5)).state.on(WorkoutEvent.Skip, sec(6)).state
+        assertNull(skipped.lastDone)
+    }
+
+    @Test
+    fun lastDone_followsTheStoredSetIndex_whenTheStoreMovedIt() {
+        val s = begin(item(1)).on(Done, sec(10)).state.withCheckedInSet(1, 0, 3, 77)
+        assertEquals(DoneRef(1, 3), s.lastDone)
+        assertEquals(77L, s.lastDoneSet!!.set.setId)
     }
 
     @Test

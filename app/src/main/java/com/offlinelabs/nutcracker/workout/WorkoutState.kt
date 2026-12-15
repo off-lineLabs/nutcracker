@@ -42,6 +42,15 @@ data class DoneSet(
 /** "Set [number] of [total]" for the current set. */
 data class SetLabel(val number: Int, val total: Int)
 
+/** Points at a done set: the one with [setIndex] in [exerciseId]'s [WorkoutItem.doneSets]. */
+data class DoneRef(val exerciseId: Long, val setIndex: Int)
+
+/**
+ * The most recently done set, for "Done: [item] name · Set [number] of [total]" with editable values.
+ * [set] holds the values as edited; for cardio its reps are minutes.
+ */
+data class LastDoneSet(val item: WorkoutItem, val set: DoneSet, val number: Int, val total: Int)
+
 /** One exercise of the routine, in routine order. */
 data class WorkoutItem(
     val exerciseId: Long,
@@ -97,13 +106,59 @@ data class WorkoutState(
     val editWeight: Double? = null,
     /** Skipped exercise ids, in skip order. */
     val skippedIds: List<Long> = emptyList(),
-    val settings: WorkoutRuntimeSettings
+    val settings: WorkoutRuntimeSettings,
+    /**
+     * When the running pause began; null when not paused. While paused every clock below is frozen
+     * at this instant (see [effectiveNow]).
+     */
+    val pausedAt: Long? = null,
+    /** Length of the session's finished pauses (the running one is not included). */
+    val pausedMillis: Long = 0L,
+    /** Length of the finished pauses since [phaseStartedAt] (reset when the phase changes). */
+    val phasePausedMillis: Long = 0L,
+    /**
+     * The set the last Done checked in, while it can still be edited ([lastDoneSet]): set by Done,
+     * cleared when the next phase starts (Start, auto-start, jump, skip). Kept through rest, extra
+     * rest, COMPLETE and pauses.
+     */
+    val lastDone: DoneRef? = null
 ) {
-    /** When the running rest's countdown reaches 0; null unless resting. */
+    val isPaused: Boolean get() = pausedAt != null
+
+    /** [now], or the instant the workout was paused: what every elapsed/remaining time is measured at. */
+    fun effectiveNow(now: Long): Long = pausedAt ?: now
+
+    /** Workout time: since the session started, without paused time (frozen while paused). */
+    fun workoutElapsedMillis(now: Long): Long =
+        (effectiveNow(now) - sessionStartedAt - pausedMillis).coerceAtLeast(0L)
+
+    /**
+     * Where a count-up of the current phase would start if it had never been paused:
+     * `now - phaseClockOrigin` is the phase's unpaused elapsed time (for a system chronometer when not paused).
+     */
+    val phaseClockOrigin: Long get() = phaseStartedAt + phasePausedMillis
+
+    /** Unpaused time spent in the current phase (any phase; frozen while paused). */
+    fun phaseElapsedMillis(now: Long): Long = (effectiveNow(now) - phaseClockOrigin).coerceAtLeast(0L)
+
+    /**
+     * When the running rest's countdown reaches 0; null unless resting. Finished pauses push it back;
+     * while paused it is not reached (compare with [effectiveNow], or use [remainingRestMillis]).
+     */
     val restOverAt: Long?
-        get() = if (phase == WorkoutPhaseKind.REST) phaseStartedAt + restPlannedSeconds * 1000L else null
+        get() = if (phase == WorkoutPhaseKind.REST) phaseClockOrigin + restPlannedSeconds * 1000L else null
 
     val isComplete: Boolean get() = phase == WorkoutPhaseKind.COMPLETE
+
+    /** The most recently done set while it can be edited (see [lastDone]); null otherwise. */
+    val lastDoneSet: LastDoneSet?
+        get() {
+            val ref = lastDone ?: return null
+            val item = items.firstOrNull { it.exerciseId == ref.exerciseId } ?: return null
+            val position = item.doneSets.indexOfFirst { it.setIndex == ref.setIndex }
+            if (position < 0) return null
+            return LastDoneSet(item, item.doneSets[position], position + 1, maxOf(item.targetSets, item.doneCount))
+        }
 
     /** The exercise being done (ACTIVE) or rested for (REST); null when COMPLETE. */
     val currentItem: WorkoutItem?
@@ -125,18 +180,18 @@ data class WorkoutState(
     val currentWeight: Double
         get() = if (currentItem?.type == ExerciseType.STRENGTH) editWeight ?: currentPrefill?.weight ?: 0.0 else 0.0
 
-    /** Elapsed time of the running ACTIVE phase (0 otherwise). */
+    /** Unpaused elapsed time of the running ACTIVE phase (0 otherwise; frozen while paused). */
     fun activeElapsedMillis(now: Long): Long =
-        if (phase == WorkoutPhaseKind.ACTIVE) (now - phaseStartedAt).coerceAtLeast(0L) else 0L
+        if (phase == WorkoutPhaseKind.ACTIVE) phaseElapsedMillis(now) else 0L
 
     /** Minutes a cardio Done stores: the edit, else ceil(elapsed active / 60 s), at least 1. */
     fun currentMinutes(now: Long): Int = editReps ?: cardioMinutes(activeElapsedMillis(now) / 1000L)
 
-    /** Countdown left (0 when not resting or over). */
-    fun remainingRestMillis(now: Long): Long = restOverAt?.let { (it - now).coerceAtLeast(0L) } ?: 0L
+    /** Countdown left (0 when not resting or over; frozen while paused). */
+    fun remainingRestMillis(now: Long): Long = restOverAt?.let { (it - effectiveNow(now)).coerceAtLeast(0L) } ?: 0L
 
-    /** Rest beyond the planned time (0 when not resting or not over yet). */
-    fun extraRestMillis(now: Long): Long = restOverAt?.let { (now - it).coerceAtLeast(0L) } ?: 0L
+    /** Rest beyond the planned time (0 when not resting or not over yet; frozen while paused). */
+    fun extraRestMillis(now: Long): Long = restOverAt?.let { (effectiveNow(now) - it).coerceAtLeast(0L) } ?: 0L
 
     fun isSkipped(exerciseId: Long): Boolean = exerciseId in skippedIds
 
@@ -175,7 +230,9 @@ data class WorkoutState(
             }
             item.copy(doneSets = sets.sortedWith(DONE_SET_ORDER))
         }
-        return copy(items = items2)
+        val ref = lastDone?.takeIf { it.exerciseId == exerciseId && it.setIndex == engineSetIndex }
+            ?.copy(setIndex = storedSetIndex) ?: lastDone
+        return copy(items = items2, lastDone = ref)
     }
 }
 
