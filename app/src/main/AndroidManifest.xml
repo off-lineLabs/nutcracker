@@ -4,6 +4,8 @@
 
     <!-- Internet permission for fetching exercise data -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells "no internet connection" apart from "server busy" in food lookups -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     
     <!-- Camera permission for barcode scanning -->
     <uses-permission android:name="android.permission.CAMERA" />

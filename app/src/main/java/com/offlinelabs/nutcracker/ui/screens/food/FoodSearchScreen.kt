@@ -45,6 +45,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,6 +88,10 @@ import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
 import com.offlinelabs.nutcracker.data.model.Product
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
 import com.offlinelabs.nutcracker.data.model.getLocalizedProductName
+import com.offlinelabs.nutcracker.data.network.NetworkStatus
+import com.offlinelabs.nutcracker.data.service.FoodLookupError
+import com.offlinelabs.nutcracker.data.service.FoodLookupErrorClassifier
+import com.offlinelabs.nutcracker.data.service.FoodSearchThrottle
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsService
 import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.ui.components.dialogs.FoodInfoDialog
@@ -95,10 +101,10 @@ import com.offlinelabs.nutcracker.ui.navigation.AppNavigator
 import com.offlinelabs.nutcracker.ui.navigation.Screen
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private const val FIRST_PAGE_SIZE = 10
-private const val MORE_PAGE_SIZE = 20
+private const val PAGE_SIZE = 10
 
 /**
  * What the search screen shows. The query and the filter are saved across rotation; the results
@@ -113,7 +119,8 @@ internal class FoodSearchState(query: String = "", wholeFoodsOnly: Boolean = fal
     var isLoading by mutableStateOf(false)
     var isLoadingMore by mutableStateOf(false)
     var hasSearched by mutableStateOf(false)
-    var failed by mutableStateOf(false)
+    /** Why the last search failed (never [FoodLookupError.NotFound]: that is an empty result). */
+    var error by mutableStateOf<FoodLookupError?>(null)
 
     /** Bumped by Retry so the search runs again for the same query. */
     var retryTick by mutableIntStateOf(0)
@@ -133,40 +140,42 @@ private fun AppLanguage.searchCode(): String = when (this) {
 }
 
 /**
- * Runs the debounced search for [state]'s query: the first page at once, then up to two more pages
- * in the background. Cancelled (with its background pages) when the query or filter changes.
+ * Runs the debounced search for [state]'s query: the first page after a pause in typing, then
+ * further pages only when the user scrolls near the end of the list (up to [FoodSearchThrottle.MAX_PAGES]),
+ * so a query doesn't fire several requests at a rate-limited server. Cancelled (with any paging)
+ * when the query or filter changes.
  */
 @Composable
-private fun SearchEffect(state: FoodSearchState, service: OpenFoodFactsService, language: AppLanguage, offline: Boolean) {
+private fun SearchEffect(
+    state: FoodSearchState,
+    service: OpenFoodFactsService,
+    language: AppLanguage,
+    offline: Boolean,
+    listState: LazyListState
+) {
+    val context = LocalContext.current
     LaunchedEffect(state.query, state.wholeFoodsOnly, state.retryTick, offline) {
-        if (offline) {
-            // Fully offline mode: no search is attempted; the screen shows a notice instead
+        if (offline || state.query.isBlank()) {
+            // Fully offline mode shows a notice instead of searching
             state.results = emptyList()
             state.hasSearched = false
-            state.failed = false
+            state.error = null
             state.isLoading = false
             state.isLoadingMore = false
             return@LaunchedEffect
         }
-        if (state.query.isBlank()) {
-            state.results = emptyList()
-            state.hasSearched = false
-            state.failed = false
-            state.isLoading = false
-            state.isLoadingMore = false
-            return@LaunchedEffect
-        }
-        if (state.query.length < 2) return@LaunchedEffect
-        delay(500) // debounce
+        if (!FoodSearchThrottle.isSearchable(state.query)) return@LaunchedEffect
+        delay(FoodSearchThrottle.DEBOUNCE_MS)
+        val query = state.query.trim()
         state.isLoading = true
         state.isLoadingMore = false
-        state.failed = false
+        state.error = null
         state.results = emptyList()
-        var firstPageFull = false
+        var lastPageFull = false
         try {
             service.searchProducts(
-                searchTerms = state.query,
-                pageSize = FIRST_PAGE_SIZE,
+                searchTerms = query,
+                pageSize = PAGE_SIZE,
                 languageCode = language.searchCode(),
                 wholeFoodsOnly = state.wholeFoodsOnly,
                 requireCompleteNutrition = true
@@ -174,46 +183,48 @@ private fun SearchEffect(state: FoodSearchState, service: OpenFoodFactsService, 
                 onSuccess = { response ->
                     val products = response.products.filter { it.productName != null }
                     state.results = products
-                    firstPageFull = products.size >= FIRST_PAGE_SIZE
+                    lastPageFull = products.size >= PAGE_SIZE
                 },
                 onFailure = { error ->
-                    AppLogger.exception("FoodSearch", "Food search failed", error, mapOf("query" to state.query))
-                    state.failed = true
+                    AppLogger.exception("FoodSearch", "Food search failed", error, mapOf("query" to query))
+                    state.error = FoodLookupErrorClassifier.classify(error, NetworkStatus.hasInternet(context))
+                        .takeIf { it != FoodLookupError.NotFound } ?: FoodLookupError.Other
                 }
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.exception("FoodSearch", "Food search failed", e, mapOf("query" to state.query))
-            state.failed = true
+            AppLogger.exception("FoodSearch", "Food search failed", e, mapOf("query" to query))
+            state.error = FoodLookupErrorClassifier.classify(e, NetworkStatus.hasInternet(context))
         } finally {
             state.hasSearched = true
             state.isLoading = false
         }
 
-        if (!firstPageFull) return@LaunchedEffect
-        // More pages in the background; a failure here is silent because the first page is shown
-        state.isLoadingMore = true
+        // Further pages on demand; a failure here is silent because the first page is shown
+        var loadedPages = 1
         try {
-            for (page in 2..3) {
+            while (FoodSearchThrottle.canLoadMore(lastPageFull, loadedPages)) {
+                snapshotFlow {
+                    val info = listState.layoutInfo
+                    FoodSearchThrottle.isNearEnd(info.visibleItemsInfo.lastOrNull()?.index ?: -1, info.totalItemsCount)
+                }.first { it }
+                state.isLoadingMore = true
                 val more = service.searchProducts(
-                    searchTerms = state.query,
-                    pageSize = MORE_PAGE_SIZE,
+                    searchTerms = query,
+                    pageSize = PAGE_SIZE,
                     languageCode = language.searchCode(),
                     wholeFoodsOnly = state.wholeFoodsOnly,
-                    requireCompleteNutrition = true
-                ).getOrNull()?.products?.filter { it.productName != null }.orEmpty()
-                if (more.isEmpty()) break
-                // Append new products, avoiding duplicates
+                    requireCompleteNutrition = true,
+                    page = loadedPages + 1
+                ).getOrNull()?.products?.filter { it.productName != null } ?: break
+                loadedPages++
+                lastPageFull = more.size >= PAGE_SIZE
                 val existing = state.results.mapNotNull { it.productName }.toSet()
                 state.results = state.results + more.filter { it.productName !in existing }
-                if (more.size < MORE_PAGE_SIZE) break
+                state.isLoadingMore = false
                 delay(300) // be gentle with the API
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Keep the pages already shown
         } finally {
             state.isLoadingMore = false
         }
@@ -245,7 +256,7 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
     val processErrorText = stringResource(R.string.unable_to_process_food_info)
 
     val offline = app.settingsManager.offlineMode
-    SearchEffect(state, app.openFoodFactsService, language, offline)
+    SearchEffect(state, app.openFoodFactsService, language, offline, listState)
     ShowFoodFlowMessages(controller, snackbarHostState)
 
     Scaffold(
@@ -320,14 +331,14 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                     )
                 }
 
-                state.failed -> CenteredMessage {
+                state.error != null -> CenteredMessage {
                     Icon(
                         Icons.Filled.Error, contentDescription = null,
                         tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp)
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = stringResource(R.string.search_error_friendly),
+                        text = stringResource(lookupErrorMessage(state.error)),
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center
                     )
@@ -342,6 +353,13 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                     )
                     Spacer(Modifier.height(16.dp))
                     NoResultsText()
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.search_no_results_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
                 state.results.isNotEmpty() -> LazyColumn(

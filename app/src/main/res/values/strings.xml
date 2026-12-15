@@ -654,7 +654,7 @@
     <string name="failed_to_delete_pill_with_reason">Couldn\'t delete the supplement. Try again.</string>
     <string name="unable_to_process_food_info">Couldn\'t read this food\'s information</string>
     <string name="food_info_not_found_for_barcode">No food found for this barcode</string>
-    <string name="failed_to_fetch_food_info_with_reason">Couldn\'t get the food information. Check your connection and try again.</string>
+    <string name="failed_to_fetch_food_info_with_reason">Couldn\'t get the food information. Try again.</string>
     <string name="error_fetching_food_info">Couldn\'t get the food information. Try again.</string>
     <string name="meal_saved_success">Food saved</string>
     <string name="meal_saved_and_checked_in">Food saved and checked in</string>
@@ -1049,7 +1049,10 @@
     <string name="supplement_marked_not_taken">Marked %1$s as not taken</string>
     <string name="supplement_edit_named">Edit %1$s</string>
     <string name="macro_lock_named">Lock %1$s</string>
-    <string name="search_error_friendly">Couldn\'t search right now. Check your connection and try again.</string>
+    <string name="search_error_friendly">Couldn\'t search right now. Please try again.</string>
+    <string name="lookup_error_no_internet">No internet connection. Connect and try again.</string>
+    <string name="lookup_error_unavailable">Open Food Facts isn\'t responding right now. Please try again in a moment.</string>
+    <string name="search_no_results_hint">Try fewer words or a different name.</string>
     <string name="recipe_view_details">View details</string>
     <string name="recipes_empty_title">No recipes yet</string>
     <string name="recipes_empty_message">Combine foods you\'ve saved into a recipe, then log it in one tap.</string>

@@ -581,7 +581,7 @@
     <string name="failed_to_delete_pill_with_reason">No se pudo eliminar el suplemento. Inténtalo de nuevo.</string>
     <string name="unable_to_process_food_info">No se pudo leer la información de este alimento</string>
     <string name="food_info_not_found_for_barcode">No se encontró ningún alimento para este código de barras</string>
-    <string name="failed_to_fetch_food_info_with_reason">No se pudo obtener la información del alimento. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="failed_to_fetch_food_info_with_reason">No se pudo obtener la información del alimento. Inténtalo de nuevo.</string>
     <string name="error_fetching_food_info">No se pudo obtener la información del alimento. Inténtalo de nuevo.</string>
     <string name="meal_saved_success">Alimento guardado</string>
     <string name="meal_saved_and_checked_in">Alimento guardado y registrado</string>
@@ -978,7 +978,10 @@
     <string name="supplement_marked_not_taken">%1$s marcado como no tomado</string>
     <string name="supplement_edit_named">Editar %1$s</string>
     <string name="macro_lock_named">Bloquear %1$s</string>
-    <string name="search_error_friendly">No se pudo buscar ahora. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="search_error_friendly">No se pudo buscar ahora. Inténtalo de nuevo.</string>
+    <string name="lookup_error_no_internet">Sin conexión a internet. Conéctate e inténtalo de nuevo.</string>
+    <string name="lookup_error_unavailable">Open Food Facts no responde en este momento. Inténtalo de nuevo en unos instantes.</string>
+    <string name="search_no_results_hint">Prueba con menos palabras o con otro nombre.</string>
     <string name="recipe_view_details">Ver detalles</string>
     <string name="recipes_empty_title">Aún no hay recetas</string>
     <string name="recipes_empty_message">Combina alimentos que ya guardaste en una receta y regístrala con un toque.</string>
