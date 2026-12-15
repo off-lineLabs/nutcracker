@@ -381,6 +381,8 @@ private fun MealRow(
     val logged = logs.count > 0
     val steps = remember(portion, meal.servingSize_unit) { portionWheelValues(portion, meal.servingSize_unit) }
     val kcal = meal.calories * (if (logged) logs.totalMultiplier else portionMultiplier(portion, meal))
+    // The unit sits right of the value, so a long unit ("c. sopa") gets a wider box
+    val amountWidth = mealAmountWidth(unit)
     // Under the box: when it was logged; with several logs the first time and an ellipsis
     val time = (if (several) logs.inOrder().firstOrNull()?.let { logTime(it) }?.takeIf { it.isNotEmpty() }?.plus("…")
         else logs.latest?.let { logTime(it) })?.takeIf { it.isNotEmpty() }
@@ -464,52 +466,43 @@ private fun MealRow(
                             description = stringResource(R.string.food_total_description, meal.name, formatWheelValue(total), unit, logs.count),
                             expanded = expanded,
                             onClick = onToggleExpanded,
-                            width = MealAmountWidth
+                            width = amountWidth
                         )
                     }
-                    latest != null -> LogAmountPicker(latest, meal, unit, onUpdateLog, width = MealAmountWidth)
+                    latest != null -> LogAmountPicker(latest, meal, unit, onUpdateLog, width = amountWidth, inlineUnit = true)
                     else -> ValuePicker(
                         values = steps,
                         value = portion,
                         onValueChange = onPortionChange,
                         unit = unit,
                         contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(portion), unit),
-                        width = MealAmountWidth
-                    )
-                }
-            }
-            // The kcal sit centred under the amount box
-            val amountWithKcal: @Composable () -> Unit = {
-                // Fixed to the box width: a wider kcal text (large font) spills into the gaps
-                // instead of shifting the box out of line with the other rows
-                Column(modifier = Modifier.width(MealAmountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                    amount()
-                    Text(
-                        text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        softWrap = false,
-                        modifier = Modifier.wrapContentWidth(unbounded = true).alpha(if (hidden) HIDDEN_ROW_ALPHA else 1f)
+                        width = amountWidth,
+                        inlineUnit = true
                     )
                 }
             }
             if (controlsFirst) {
                 box()
-                amountWithKcal()
+                amount()
             } else {
-                amountWithKcal()
+                amount()
                 box()
             }
         }
     ) {
         val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
-        Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 48.dp) }
-        // NOVA right of the photo; its slot is always reserved (the text is drawn invisible when
-        // the food has none) so the eye and chevron don't move between rows
+        Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 40.dp) }
+        // kcal over NOVA, right of the photo; the NOVA slot is always reserved (the text is drawn
+        // invisible when the food has none) so the eye and chevron don't move between rows
         val nova = meal.novaClassification?.takeIf { it.group in 1..4 }
-        Box(Modifier.height(QuickTouchSize).alpha(fade), contentAlignment = Alignment.CenterStart) {
+        Column(Modifier.alpha(fade), verticalArrangement = Arrangement.Center) {
+            Text(
+                text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
             Text(
                 text = stringResource(R.string.nova_group_format, nova?.group ?: 4),
                 style = MaterialTheme.typography.bodySmall,
@@ -617,11 +610,11 @@ private val LogBoxTrim = 10.dp
 /** Alpha of a hidden food's name and picture. */
 private const val HIDDEN_ROW_ALPHA = 0.5f
 
-/** Width of a row's amount box (wheel or total). */
-private val MealAmountWidth = 60.dp
+/** Width of a row's amount box (wheel or total) for a [unit] shown right of the value. */
+private fun mealAmountWidth(unit: String): Dp = if (unit.length <= 3) 76.dp else 100.dp
 
-/** Line 2 of a food row: the 48dp amount box with its kcal line under it. */
-private val MealLineMinHeight = 64.dp
+/** Line 2 of a food row: the check-in box and the amount box are 48dp touch targets. */
+private val MealLineMinHeight = 48.dp
 
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
@@ -670,18 +663,12 @@ private fun TotalBox(amount: Double, unit: String, description: String, expanded
             .size(width = width, height = 44.dp)
             .semantics { contentDescription = description }
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(contentAlignment = Alignment.Center) {
             Text(
-                text = formatWheelValue(amount),
-                style = MaterialTheme.typography.titleMedium,
+                text = stringResource(R.string.value_unit_format, formatWheelValue(amount), unit),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-            Text(
-                text = unit,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
