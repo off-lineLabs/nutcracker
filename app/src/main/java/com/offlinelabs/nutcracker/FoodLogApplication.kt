@@ -56,7 +56,7 @@ class FoodLogApplication : Application() {
         )
     }
     
-    val externalExerciseService: ExternalExerciseService by lazy { ExternalExerciseService() }
+    val externalExerciseService: ExternalExerciseService by lazy { ExternalExerciseService(this) }
     
     val openFoodFactsService: OpenFoodFactsService by lazy {
         val okHttpClient = okhttp3.OkHttpClient.Builder()
