@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.ui.screens.dashboard
 
+import com.offlinelabs.nutcracker.data.exercise.ExerciseAssetPaths
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -537,8 +538,12 @@ internal class DashboardState(
         if (external != null) {
             val imagePaths = if (external.images.isNotEmpty()) {
                 val urls = external.images.map { externalExerciseService.getImageUrl(it) }
-                exerciseImageService.downloadAndStoreImages(urls, exerciseId.toString()).also { paths ->
-                    if (paths.isEmpty()) AppLogger.w("DashboardScreen", "No images downloaded for exercise ID: $exerciseId")
+                val downloaded = exerciseImageService.downloadAndStoreImages(urls, exerciseId.toString())
+                // Image 0 failed (e.g. offline): the bundled thumbnail stands in, so the exercise keeps a picture
+                exerciseImageService.ensureFirstImage(
+                    downloaded, exerciseId.toString(), ExerciseAssetPaths.thumbAssetPath(external.id)
+                ).also { paths ->
+                    if (paths.isEmpty()) AppLogger.w("DashboardScreen", "No images stored for exercise ID: $exerciseId")
                 }
             } else {
                 emptyList()

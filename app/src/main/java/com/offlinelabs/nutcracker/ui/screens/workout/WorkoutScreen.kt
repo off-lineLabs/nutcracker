@@ -1065,7 +1065,9 @@ private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseIma
                 imagePaths = item.imagePaths,
                 exerciseImageService = exerciseImageService,
                 height = 180.dp,
-                autoAdvanceMillis = 4_000L
+                autoAdvanceMillis = 4_000L,
+                recoveryExerciseId = item.exerciseId,
+                recoveryName = item.name
             )
         }
         if (item.instructions.isNotEmpty()) {

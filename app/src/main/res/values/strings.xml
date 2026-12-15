@@ -283,7 +283,6 @@
     <string name="personal_data">Personal data</string>
     <string name="instructions">Instructions</string>
     <string name="no_instructions_available">No instructions available</string>
-    <string name="no_exercises_found">No exercises found</string>
     <string name="wrkout">Wrkout</string>
     <string name="edit_meal">Edit food</string>
     <string name="search_food">Search food</string>
@@ -457,9 +456,7 @@
     
     <!-- Search External Exercises Dialog -->
     <string name="search_found_exercises">Found %1$d exercises matching your filters</string>
-    <string name="search_too_many_results">Too many results (%1$d). Use more filters or type 3+ characters to narrow down.</string>
-    <string name="search_use_filters">Use filters or type 3+ characters to search</string>
-    <string name="search_no_exercises_found">No exercises found. Check your internet connection and try again.</string>
+    <string name="search_no_exercises_found">No exercises match your search.</string>
     <string name="search_exercise_muscles">Muscles: %1$s</string>
     <string name="search_no_equipment">No equipment</string>
     
@@ -775,6 +772,34 @@
     <string name="muscle_shoulders">Shoulders</string>
     <string name="muscle_traps">Traps</string>
     <string name="muscle_triceps">Triceps</string>
+    <string name="equipment_bands">Bands</string>
+    <string name="equipment_barbell">Barbell</string>
+    <string name="equipment_body_only">Body only</string>
+    <string name="equipment_cable">Cable</string>
+    <string name="equipment_dumbbell">Dumbbell</string>
+    <string name="equipment_ez_curl_bar">E-Z curl bar</string>
+    <string name="equipment_exercise_ball">Exercise ball</string>
+    <string name="equipment_foam_roll">Foam roll</string>
+    <string name="equipment_kettlebells">Kettlebells</string>
+    <string name="equipment_machine">Machine</string>
+    <string name="equipment_medicine_ball">Medicine ball</string>
+    <string name="equipment_other">Other</string>
+    <string name="exercise_category_cardio">Cardio</string>
+    <string name="exercise_category_olympic_weightlifting">Olympic weightlifting</string>
+    <string name="exercise_category_plyometrics">Plyometrics</string>
+    <string name="exercise_category_powerlifting">Powerlifting</string>
+    <string name="exercise_category_strength">Strength</string>
+    <string name="exercise_category_stretching">Stretching</string>
+    <string name="exercise_category_strongman">Strongman</string>
+    <string name="exercise_level_beginner">Beginner</string>
+    <string name="exercise_level_intermediate">Intermediate</string>
+    <string name="exercise_level_expert">Expert</string>
+    <string name="exercise_force_pull">Pull</string>
+    <string name="exercise_force_push">Push</string>
+    <string name="exercise_force_static">Static</string>
+    <string name="exercise_mechanic_compound">Compound</string>
+    <string name="exercise_mechanic_isolation">Isolation</string>
+    <string name="exercise_preview_offline_note">Preview · full image unavailable offline</string>
     <string name="sort_label">Sort</string>
     <string name="group_label">Group</string>
     <string name="sort_ascending">Ascending, tap for descending</string>

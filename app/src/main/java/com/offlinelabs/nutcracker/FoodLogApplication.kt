@@ -57,6 +57,10 @@ class FoodLogApplication : Application() {
     }
     
     val externalExerciseService: ExternalExerciseService by lazy { ExternalExerciseService(this) }
+
+    val exerciseImageRecovery: com.offlinelabs.nutcracker.data.exercise.ExerciseImageRecovery by lazy {
+        com.offlinelabs.nutcracker.data.exercise.ExerciseImageRecovery(externalExerciseService, exerciseImageService, appScope)
+    }
     
     val openFoodFactsService: OpenFoodFactsService by lazy {
         val okHttpClient = okhttp3.OkHttpClient.Builder()

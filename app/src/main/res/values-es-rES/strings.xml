@@ -158,7 +158,6 @@
     <string name="minutes">Minutos</string>
     <string name="next_day">Día siguiente</string>
     <string name="no_activities_today">No hay actividades hoy</string>
-    <string name="no_exercises_found">No se encontraron ejercicios</string>
     <string name="no_instructions_available">No hay instrucciones disponibles</string>
     <string name="no_meals_added">Aún no has añadido alimentos</string>
     <string name="notes_optional">Notas (opcional)</string>
@@ -383,9 +382,7 @@
     
     <!-- Search External Exercises Dialog -->
     <string name="search_found_exercises">Encontrados %1$d ejercicios que coinciden con tus filtros</string>
-    <string name="search_too_many_results">Demasiados resultados (%1$d). Usa más filtros o escribe 3+ caracteres para reducir.</string>
-    <string name="search_use_filters">Usa filtros o escribe 3+ caracteres para buscar</string>
-    <string name="search_no_exercises_found">No se encontraron ejercicios. Verifica tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="search_no_exercises_found">Ningún ejercicio coincide con tu búsqueda.</string>
     <string name="search_exercise_muscles">Músculos: %1$s</string>
     <string name="search_no_equipment">Sin equipo</string>
     
@@ -702,6 +699,34 @@
     <string name="muscle_shoulders">Hombros</string>
     <string name="muscle_traps">Trapecios</string>
     <string name="muscle_triceps">Tríceps</string>
+    <string name="equipment_bands">Bandas elásticas</string>
+    <string name="equipment_barbell">Barra</string>
+    <string name="equipment_body_only">Peso corporal</string>
+    <string name="equipment_cable">Polea (cable)</string>
+    <string name="equipment_dumbbell">Mancuerna</string>
+    <string name="equipment_ez_curl_bar">Barra Z</string>
+    <string name="equipment_exercise_ball">Pelota de ejercicio</string>
+    <string name="equipment_foam_roll">Rodillo de espuma</string>
+    <string name="equipment_kettlebells">Kettlebell (pesa rusa)</string>
+    <string name="equipment_machine">Máquina</string>
+    <string name="equipment_medicine_ball">Balón medicinal</string>
+    <string name="equipment_other">Otro</string>
+    <string name="exercise_category_cardio">Cardio</string>
+    <string name="exercise_category_olympic_weightlifting">Halterofilia olímpica</string>
+    <string name="exercise_category_plyometrics">Pliometría</string>
+    <string name="exercise_category_powerlifting">Powerlifting</string>
+    <string name="exercise_category_strength">Fuerza</string>
+    <string name="exercise_category_stretching">Estiramiento</string>
+    <string name="exercise_category_strongman">Strongman</string>
+    <string name="exercise_level_beginner">Principiante</string>
+    <string name="exercise_level_intermediate">Intermedio</string>
+    <string name="exercise_level_expert">Avanzado</string>
+    <string name="exercise_force_pull">Tirón</string>
+    <string name="exercise_force_push">Empuje</string>
+    <string name="exercise_force_static">Estático</string>
+    <string name="exercise_mechanic_compound">Compuesto</string>
+    <string name="exercise_mechanic_isolation">Aislamiento</string>
+    <string name="exercise_preview_offline_note">Vista previa · imagen completa no disponible sin conexión</string>
     <string name="sort_label">Ordenar</string>
     <string name="group_label">Agrupar</string>
     <string name="sort_ascending">Ascendente, toca para descendente</string>
