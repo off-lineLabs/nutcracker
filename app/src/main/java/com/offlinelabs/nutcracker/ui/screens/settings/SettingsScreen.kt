@@ -187,6 +187,7 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(R.string.settings_offline_switch),
                                     style = MaterialTheme.typography.bodyLarge,
+                                    color = appTextPrimaryColor(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 Switch(checked = settingsManager.offlineMode, onCheckedChange = null)
@@ -258,6 +259,7 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(R.string.settings_cloud_backup_switch),
                                     style = MaterialTheme.typography.bodyLarge,
+                                    color = appTextPrimaryColor(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 Switch(checked = settingsManager.cloudBackupEnabled, onCheckedChange = null)
