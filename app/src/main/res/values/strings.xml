@@ -1107,4 +1107,13 @@
     <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
     <string name="tutorial_offline_mode_connected">Stay connected</string>
     <string name="tutorial_offline_mode_offline">Fully offline</string>
+    <string name="settings_cloud_backup_title">Android backup</string>
+    <string name="settings_cloud_backup_switch">Android backup (Google account)</string>
+    <string name="settings_cloud_backup_explanation">Off by default. When on, Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer (cable or Wi-Fi). Photos, exported backup files and app logs are never included. When off, Android backs up and transfers nothing from this app. To keep your photos, use Export database.</string>
+    <string name="tutorial_cloud_backup_title">Back up your data?</string>
+    <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. You can change this in Settings any time.</string>
+    <string name="tutorial_cloud_backup_local">Keep everything on this phone</string>
+    <string name="tutorial_cloud_backup_google">Back up to my Google account</string>
+    <string name="faq_cloud_backup_q">Is my data backed up to the cloud?</string>
+    <string name="faq_cloud_backup_a">Not unless you choose it. Android backup is off by default, so nothing leaves your phone. If you turn it on (Settings, Android backup), Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer, because both follow the same switch. Photos, exported backup files and app logs are never included. Turning it off stops new backups; an existing backup can be deleted from your Google account (Google Drive, Backups). To keep a full copy including photos, use Export database in Settings.</string>
 </resources>

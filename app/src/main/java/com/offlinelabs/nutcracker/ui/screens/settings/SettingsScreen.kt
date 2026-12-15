@@ -240,6 +240,36 @@ fun SettingsScreen(
                             DatabaseSettings(exportHandler, database)
                         }
                     }
+
+                    // Android backup (opt-in)
+                    item {
+                        SettingsSection(title = stringResource(R.string.settings_cloud_backup_title)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .toggleable(
+                                        value = settingsManager.cloudBackupEnabled,
+                                        role = Role.Switch,
+                                        onValueChange = { settingsManager.updateCloudBackup(it) }
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_cloud_backup_switch),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(checked = settingsManager.cloudBackupEnabled, onCheckedChange = null)
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_cloud_backup_explanation),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appTextSecondaryColor(),
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
                     
                     // App Version Section
                     item {

@@ -143,6 +143,7 @@ fun HelpScreen(
             answer = stringResource(R.string.faq_answer_add_meal),
             section = FaqSection.FOOD
         ),
+        FAQItem(stringResource(R.string.faq_cloud_backup_q), stringResource(R.string.faq_cloud_backup_a), FaqSection.GENERAL),
         FAQItem(stringResource(R.string.faq_quick_food_q), stringResource(R.string.faq_quick_food_a), FaqSection.FOOD),
         FAQItem(stringResource(R.string.faq_meal_types_q), stringResource(R.string.faq_meal_types_a), FaqSection.FOOD),
         FAQItem(stringResource(R.string.faq_food_swipe_q), stringResource(R.string.faq_food_swipe_a), FaqSection.FOOD),

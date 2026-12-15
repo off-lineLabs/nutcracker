@@ -1,13 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup rules for Android 11 and older. Only used when the user turns on "Android backup" in
+     Settings (see AppBackupAgent). The database and settings are included by default; pictures,
+     exported backup files and logs are never backed up. -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="exercise_images" />
+    <exclude domain="file" path="food_images" />
+    <exclude domain="file" path="logs" />
+    <exclude domain="file" path="backups" />
 </full-backup-content>

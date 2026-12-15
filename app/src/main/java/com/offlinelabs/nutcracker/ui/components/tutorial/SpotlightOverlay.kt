@@ -470,3 +470,36 @@ fun OfflineModeChoice(settingsManager: com.offlinelabs.nutcracker.data.SettingsM
         }
     }
 }
+
+/** "Keep everything on this phone" (default) or "Back up to my Google account", saved to [settingsManager] as soon as one is tapped. */
+@Composable
+fun CloudBackupChoice(settingsManager: com.offlinelabs.nutcracker.data.SettingsManager) {
+    val enabled = settingsManager.cloudBackupEnabled
+    Column(modifier = Modifier.selectableGroup()) {
+        listOf(
+            false to R.string.tutorial_cloud_backup_local,
+            true to R.string.tutorial_cloud_backup_google
+        ).forEach { (value, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = enabled == value,
+                        role = Role.RadioButton,
+                        onClick = { settingsManager.updateCloudBackup(value) }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = enabled == value, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}

@@ -1036,4 +1036,13 @@
     <string name="tutorial_offline_mode_description">Las funciones en línea (búsqueda en la base de alimentos, códigos de barras, mejores imágenes de ejercicios) necesitan internet. Puedes cambiarlo en Ajustes cuando quieras.</string>
     <string name="tutorial_offline_mode_connected">Seguir conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente sin conexión</string>
+    <string name="settings_cloud_backup_title">Copia de seguridad de Android</string>
+    <string name="settings_cloud_backup_switch">Copia de seguridad de Android (cuenta de Google)</string>
+    <string name="settings_cloud_backup_explanation">Desactivada por defecto. Si la activas, Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos (cable o Wi-Fi). Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Si está desactivada, Android no copia ni transfiere nada de esta app. Para conservar tus fotos, usa Exportar base de datos.</string>
+    <string name="tutorial_cloud_backup_title">¿Hacer copia de seguridad?</string>
+    <string name="tutorial_cloud_backup_description">Android puede copiar tu diario de comidas a tu cuenta de Google. Las fotos nunca se incluyen. Puedes cambiarlo en Ajustes cuando quieras.</string>
+    <string name="tutorial_cloud_backup_local">Mantener todo en este teléfono</string>
+    <string name="tutorial_cloud_backup_google">Copia de seguridad en mi cuenta de Google</string>
+    <string name="faq_cloud_backup_q">¿Se hace copia de mis datos en la nube?</string>
+    <string name="faq_cloud_backup_a">Solo si tú lo eliges. La copia de seguridad de Android está desactivada por defecto, así que nada sale de tu teléfono. Si la activas (Ajustes, Copia de seguridad de Android), Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos, porque ambos siguen el mismo interruptor. Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Al desactivarla se detienen las copias nuevas; una copia existente se puede borrar de tu cuenta de Google (Google Drive, Copias de seguridad). Para conservar una copia completa con fotos, usa Exportar base de datos en Ajustes.</string>
 </resources>

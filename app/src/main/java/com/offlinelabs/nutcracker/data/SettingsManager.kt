@@ -40,6 +40,7 @@ enum class ScrollHand {
 }
 
 class SettingsManager(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
     
     // Theme state
@@ -61,6 +62,7 @@ class SettingsManager(context: Context) {
         private const val KEY_EXERCISE_LIST_DESCENDING = "exercise_list_descending"
         private const val KEY_SCROLL_HAND = "scroll_hand"
         private const val KEY_OFFLINE_MODE = "offline_mode"
+        private const val KEY_CLOUD_BACKUP = com.offlinelabs.nutcracker.backup.BackupPolicy.KEY_CLOUD_BACKUP
         private const val KEY_WORKOUT_REST_SECONDS = "workout_rest_seconds"
         private const val KEY_WORKOUT_AUTO_START = "workout_auto_start"
         private const val KEY_WORKOUT_SOUND = "workout_sound"
@@ -146,6 +148,20 @@ class SettingsManager(context: Context) {
         offlineMode = enabled
         NetworkPolicy.isOffline = enabled
         prefs.edit().putBoolean(KEY_OFFLINE_MODE, enabled).apply()
+    }
+
+    /**
+     * Android backup (Auto Backup to the user's Google account and device-to-device transfer). Off by
+     * default; read by [com.offlinelabs.nutcracker.backup.AppBackupAgent] straight from the same prefs.
+     */
+    var cloudBackupEnabled by mutableStateOf(prefs.getBoolean(KEY_CLOUD_BACKUP, false))
+        private set
+
+    fun updateCloudBackup(enabled: Boolean) {
+        cloudBackupEnabled = enabled
+        prefs.edit().putBoolean(KEY_CLOUD_BACKUP, enabled).apply()
+        // Ask Android to schedule a backup run so the new choice is picked up
+        android.app.backup.BackupManager(appContext).dataChanged()
     }
 
     /** Last gym picked in the Exercise tab dropdown; null means "All gyms". */

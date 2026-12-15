@@ -29,6 +29,8 @@
     <application
     android:name=".FoodLogApplication"
     android:allowBackup="true"
+    android:backupAgent=".backup.AppBackupAgent"
+    android:fullBackupOnly="true"
     android:enableOnBackInvokedCallback="true"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:fullBackupContent="@xml/backup_rules"
