@@ -55,8 +55,9 @@
     <string name="supplement_open_notification_settings">Configurações de notificações</string>
     <string name="notification_channel_supplements">Lembretes de suplementos</string>
     <string name="notification_channel_supplements_description">Lembretes diários para tomar seus suplementos</string>
-    <string name="notification_supplement_text">Hora de tomar</string>
-    <string name="notification_mark_taken">Marcar como tomado</string>
+    <string name="notification_supplement_title">Lembrete: %1$s</string>
+    <string name="notification_taken">Tomado</string>
+    <string name="notification_snooze">Lembrar em 30 min</string>
     <string name="supplement_reminder_at">Lembrete às %1$s</string>
     <string name="supplement_taken">Tomado</string>
     <string name="supplement_tile_toggle_action">Marcar como tomado ou não tomado</string>

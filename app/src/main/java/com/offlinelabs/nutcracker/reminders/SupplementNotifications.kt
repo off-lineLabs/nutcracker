@@ -52,14 +52,22 @@ object SupplementNotifications {
                 .putExtra(SupplementReminderScheduler.EXTRA_PILL_ID, pill.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val snooze = PendingIntent.getBroadcast(
+            context,
+            SupplementReminderScheduler.requestCode(pill.id),
+            Intent(context, SnoozeSupplementReceiver::class.java)
+                .setAction(SupplementReminderScheduler.ACTION_SNOOZE)
+                .putExtra(SupplementReminderScheduler.EXTRA_PILL_ID, pill.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_supplement)
-            .setContentTitle(pill.name)
-            .setContentText(context.getString(R.string.notification_supplement_text))
+            .setContentTitle(context.getString(R.string.notification_supplement_title, pill.name))
             .setContentIntent(openApp)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .addAction(0, context.getString(R.string.notification_mark_taken), markTaken)
+            .addAction(0, context.getString(R.string.notification_taken), markTaken)
+            .addAction(0, context.getString(R.string.notification_snooze), snooze)
             .build()
         NotificationManagerCompat.from(context)
             .notify(SupplementReminderScheduler.notificationId(pill.id), notification)

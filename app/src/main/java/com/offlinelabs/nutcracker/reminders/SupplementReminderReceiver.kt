@@ -15,22 +15,26 @@ import kotlinx.coroutines.launch
 class SupplementReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != SupplementReminderScheduler.ACTION_REMIND) return
+        val snoozed = intent.action == SupplementReminderScheduler.ACTION_REMIND_SNOOZED
+        if (!snoozed && intent.action != SupplementReminderScheduler.ACTION_REMIND) return
         val pillId = intent.getLongExtra(SupplementReminderScheduler.EXTRA_PILL_ID, 0L)
         if (pillId == 0L) return
         val app = context.applicationContext as? FoodLogApplication ?: return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                if (snoozed) SupplementReminderScheduler(app).cancelSnooze(pillId)
                 val pill = app.database.pillDao().getPillById(pillId).first()
                 if (pill == null || pill.reminderMinutes == null) {
+                    // cancel() also drops any pending snooze
                     SupplementReminderScheduler(app).cancel(pillId)
                     return@launch
                 }
                 val today = LocalDate.now().toString()
                 val taken = app.database.pillCheckInDao().getPillCheckInByPillIdAndDate(pillId, today).first()
                 if (taken == null) SupplementNotifications.post(app, pill)
-                SupplementReminderScheduler(app).schedule(pill)
+                // A snooze is one-off and must not touch the daily alarm
+                if (!snoozed) SupplementReminderScheduler(app).schedule(pill)
             } catch (e: Exception) {
                 AppLogger.e("SupplementReminders", "Reminder failed for pill $pillId", e)
             } finally {

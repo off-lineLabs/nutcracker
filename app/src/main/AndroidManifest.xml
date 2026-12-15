@@ -71,6 +71,9 @@
         <receiver
             android:name=".reminders.MarkSupplementTakenReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".reminders.SnoozeSupplementReceiver"
+            android:exported="false" />
         <!-- Exported only so the system can deliver these broadcasts; unexpected actions are ignored in code -->
         <receiver
             android:name=".reminders.BootReceiver"

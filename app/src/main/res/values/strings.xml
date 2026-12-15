@@ -194,8 +194,9 @@
     <string name="supplement_open_notification_settings">Notification settings</string>
     <string name="notification_channel_supplements">Supplement reminders</string>
     <string name="notification_channel_supplements_description">Daily reminders to take your supplements</string>
-    <string name="notification_supplement_text">Time to take it</string>
-    <string name="notification_mark_taken">Mark as taken</string>
+    <string name="notification_supplement_title">Reminder: %1$s</string>
+    <string name="notification_taken">Taken</string>
+    <string name="notification_snooze">Remind me in 30 min</string>
     <string name="supplement_reminder_at">Reminder at %1$s</string>
     <string name="supplement_taken">Taken</string>
     <string name="supplement_tile_toggle_action">Mark as taken or not taken</string>
