@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
+### Added
+- The exercise database and small pictures of every exercise are built into the app, so exercise search works offline and lists all exercises alphabetically without needing a filter. Full-size pictures still download when you open or add an exercise; without a connection you see the small picture instead
+- "Fully offline" mode in Settings (and at the end of the tutorial): the app makes no internet connections at all. Your data stays, foods can still be typed in, and you can turn it off any time; while it's on, the add-food sheet shows online search and barcode lookup as unavailable, with a switch right there to go back online
+- Pause in workout mode, during a set or a rest: the set timer, the rest countdown and the workout time all stop, the screen and notification show "Paused", and a pause survives closing the app
+- While resting, the workout screen shows the set you just did, with + and − to correct its reps and weight, and what comes next
+- "Remind me in 30 min" on supplement reminders
+- A FAQ answer about cloud backup
+
+### Changed
+- Android backup to your Google account is now off unless you turn it on (Settings, or the last tutorial question). When on, only the food log and settings are included, never photos, exported files or logs; transfers to a new phone follow the same switch
+- The workout screen's "Rest" button (rest without logging the set) is replaced by Pause, and the reps and weight buttons are a bit smaller
+- Supplement reminders read "Reminder: <supplement>" with "Taken" and "Remind me in 30 min"
+- A slimmer bottom bar with just the icons; the tab names appear briefly when you switch tabs
+- Food rows: a smaller picture with the calories beside it above the NOVA score, and the unit next to the amount
+- The Home filters follow the tab order (Meals, All, Exercises) and their colours
+- Equipment, category, level, force and mechanic of exercises are translated
+- The privacy policy now describes exactly what the app does (no analytics, the only connections, backup and offline mode) and has a real contact address
+
+### Fixed
+- Food search said "check your connection" when Open Food Facts was busy or nothing was found; it now tells apart nothing found, no internet and Open Food Facts not responding, and searches less often to avoid being rate-limited
+- Exercise search blamed the internet connection when nothing matched
+- The terms could be accepted without scrolling through them
+
 ## [2.2.1] - 2026-12-11
 
 ### Added
