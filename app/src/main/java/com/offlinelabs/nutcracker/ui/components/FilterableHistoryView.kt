@@ -10,7 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextAlign
+import com.offlinelabs.nutcracker.ui.theme.fabExerciseColor
+import com.offlinelabs.nutcracker.ui.theme.fabMealColor
+import com.offlinelabs.nutcracker.ui.theme.onTabPillColor
+import com.offlinelabs.nutcracker.ui.theme.tabHomeColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,26 +97,34 @@ fun FilterableHistoryView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Min)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryFilterChip(
-                text = stringResource(R.string.exercises),
-                isSelected = selectedFilter == HistoryFilter.EXERCISES,
-                onClick = { selectedFilter = HistoryFilter.EXERCISES },
-                painter = painterResource(R.drawable.ic_sprint)
-            )
-            HistoryFilterChip(
-                text = stringResource(R.string.all),
-                isSelected = selectedFilter == HistoryFilter.ALL,
-                onClick = { selectedFilter = HistoryFilter.ALL }
-            )
+            // Same order as the bottom bar: Food, Home, Exercise
             HistoryFilterChip(
                 text = stringResource(R.string.meals),
                 isSelected = selectedFilter == HistoryFilter.MEALS,
                 onClick = { selectedFilter = HistoryFilter.MEALS },
+                accent = fabMealColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 icon = Icons.Filled.Restaurant
+            )
+            HistoryFilterChip(
+                text = stringResource(R.string.all),
+                isSelected = selectedFilter == HistoryFilter.ALL,
+                onClick = { selectedFilter = HistoryFilter.ALL },
+                accent = tabHomeColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+            HistoryFilterChip(
+                text = stringResource(R.string.exercises),
+                isSelected = selectedFilter == HistoryFilter.EXERCISES,
+                onClick = { selectedFilter = HistoryFilter.EXERCISES },
+                accent = fabExerciseColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                painter = painterResource(R.drawable.ic_sprint)
             )
         }
         
@@ -205,25 +219,45 @@ private fun HistoryFilterChip(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    accent: Color,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     painter: Painter? = null
 ) {
+    // Selected: the tab's pill colour. Unselected: a soft tint of it, so the link to the tab stays visible.
+    val onSelected = onTabPillColor(accent)
+    val onUnselected = MaterialTheme.colorScheme.onSurface
     FilterChip(
         selected = isSelected,
         onClick = onClick,
         modifier = modifier,
-        label = { Text(text = text, maxLines = 1) },
+        label = {
+            Text(
+                text = text,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
         leadingIcon = if (icon == null && painter == null) null else {
             {
                 icon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                 painter?.let { Icon(painter = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             }
         },
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = isSelected,
+            borderColor = accent,
+            selectedBorderColor = accent
+        ),
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = accent.copy(alpha = 0.16f),
+            labelColor = onUnselected,
+            iconColor = onUnselected,
+            selectedContainerColor = accent,
+            selectedLabelColor = onSelected,
+            selectedLeadingIconColor = onSelected
         )
     )
 }
