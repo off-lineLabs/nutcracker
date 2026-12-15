@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,15 @@ internal fun themedLegalHtml(raw: String, textHex: String): String {
 }
 
 /**
+ * Whether the reader has seen the end of a document: the content must be measured
+ * ([contentHeightPx] > 0, [viewHeightPx] > 0) and the visible window ([scrollY] + [viewHeightPx])
+ * must reach its end within [tolerancePx]. Content that fits on screen counts as read at once.
+ * Unmeasured content is never "read".
+ */
+internal fun hasReachedEnd(contentHeightPx: Int, scrollY: Int, viewHeightPx: Int, tolerancePx: Int = 4): Boolean =
+    contentHeightPx > 0 && viewHeightPx > 0 && scrollY + viewHeightPx >= contentHeightPx - tolerancePx
+
+/**
  * The one screen for the Terms of Use and the Privacy Policy. With [onAccept] it is the first-launch
  * gate: no back arrow, and an Accept button pinned at the bottom that unlocks once the text is
  * scrolled to its end (system Back leaves the app, so the terms can't be bypassed).
@@ -75,7 +85,8 @@ fun LegalDocScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var isLoading by remember { mutableStateOf(true) }
     var hasError by remember { mutableStateOf(false) }
-    var reachedEnd by remember { mutableStateOf(false) }
+    // Latched: once the end was seen it stays seen (also across rotation)
+    var reachedEnd by rememberSaveable(documentType) { mutableStateOf(false) }
     val acceptMode = onAccept != null
     val textHex = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.onBackground.toArgb())
 
@@ -117,7 +128,15 @@ fun LegalDocScreen(
             } else {
                 AndroidView(
                     factory = { ctx ->
-                        WebView(ctx).apply {
+                        object : WebView(ctx) {
+                            /** Height of the whole laid-out document in px (0 until it has one). */
+                            fun contentRangePx(): Int = computeVerticalScrollRange()
+                        }.apply {
+                            fun check() {
+                                if (!reachedEnd && hasReachedEnd(contentRangePx().let { r -> if (contentHeight > 0) r else 0 }, scrollY, height)) {
+                                    reachedEnd = true
+                                }
+                            }
                             settings.apply {
                                 javaScriptEnabled = false
                                 domStorageEnabled = false
@@ -131,7 +150,8 @@ fun LegalDocScreen(
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     super.onPageFinished(view, url)
                                     isLoading = false
-                                    reachedEnd = !this@apply.canScrollVertically(1)
+                                    // The page has no height yet here: look again once it has been laid out
+                                    listOf(0L, 150L, 400L, 900L).forEach { d -> postDelayed({ check() }, d) }
                                 }
 
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -144,20 +164,19 @@ fun LegalDocScreen(
                                     }
                                 }
                             }
-                            setOnScrollChangeListener { _, _, _, _, _ ->
-                                reachedEnd = !canScrollVertically(1)
-                            }
+                            setOnScrollChangeListener { _, _, _, _, _ -> check() }
+                            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> check() }
                         }
                     },
                     update = { webView ->
                         try {
-                            val raw = webView.context.resources.openRawResource(documentType.rawRes())
-                                .bufferedReader().use { it.readText() }
-                            // Reload only when the document or the text colour changed, not on every scroll
-                            val html = themedLegalHtml(raw, textHex)
-                            if (webView.tag != html) {
-                                webView.tag = html
-                                webView.loadDataWithBaseURL("file:///android_res/raw/", html, "text/html", "utf-8", null)
+                            // Read and reload only when the document or the text colour changed
+                            val key = "${documentType.key}|$textHex"
+                            if (webView.tag != key) {
+                                val raw = webView.context.resources.openRawResource(documentType.rawRes())
+                                    .bufferedReader().use { it.readText() }
+                                webView.tag = key
+                                webView.loadDataWithBaseURL("file:///android_res/raw/", themedLegalHtml(raw, textHex), "text/html", "utf-8", null)
                             }
                         } catch (_: Exception) {
                             hasError = true
