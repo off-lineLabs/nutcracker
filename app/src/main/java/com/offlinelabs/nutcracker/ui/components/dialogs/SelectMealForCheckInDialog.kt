@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
@@ -137,10 +138,20 @@ fun MealPickerContent(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
 
     if (showAddSheet) {
+        val settingsManager = (LocalContext.current.applicationContext as com.offlinelabs.nutcracker.FoodLogApplication).settingsManager
+        val online = !settingsManager.offlineMode
         AddActionSheet(
+            header = {
+                if (!online) {
+                    com.offlinelabs.nutcracker.ui.components.OfflineModeNotice(
+                        settingsManager,
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            },
             actions = listOf(
-                AddAction(Icons.Filled.QrCodeScanner, stringResource(R.string.scan_barcode), onScanBarcode),
-                AddAction(Icons.Filled.Search, stringResource(R.string.search_meal_database), onSearchMeal),
+                AddAction(Icons.Filled.QrCodeScanner, stringResource(R.string.scan_barcode), onScanBarcode, enabled = online),
+                AddAction(Icons.Filled.Search, stringResource(R.string.search_meal_database), onSearchMeal, enabled = online),
                 AddAction(Icons.Filled.Edit, stringResource(R.string.add_food_type_it_in), onAddMeal),
                 AddAction(Icons.Filled.Restaurant, stringResource(R.string.add_food_from_recipe), onSelectRecipe)
             ),

@@ -36,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.SettingsManager
 import com.offlinelabs.nutcracker.ui.components.tutorial.ScrollHandChoice
+import com.offlinelabs.nutcracker.ui.components.tutorial.OfflineModeChoice
 import com.offlinelabs.nutcracker.ui.components.tutorial.SpotlightOverlay
 import com.offlinelabs.nutcracker.ui.components.tutorial.TutorialStep
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
@@ -307,7 +308,7 @@ private fun DashboardState.goToTutorialStep(index: Int) {
 
 /** Tutorial step ids in order (the index is the step number). */
 private val TUTORIAL_STEP_IDS = listOf(
-    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "scroll_hand", "analytics_icon",
+    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "scroll_hand", "offline_mode", "analytics_icon",
     "settings_icon", "edit_goals_icon", "supplement_pill", "check_in_history", "completion"
 )
 
@@ -339,6 +340,12 @@ private fun createTutorialSteps(
             title = context.getString(R.string.tutorial_scroll_hand_title),
             description = context.getString(R.string.tutorial_scroll_hand_description),
             content = { ScrollHandChoice(settingsManager) }
+        ),
+        TutorialStep(
+            id = "offline_mode",
+            title = context.getString(R.string.tutorial_offline_mode_title),
+            description = context.getString(R.string.tutorial_offline_mode_description),
+            content = { OfflineModeChoice(settingsManager) }
         ),
         step("analytics_icon", R.string.tutorial_analytics_title, R.string.tutorial_analytics_description),
         step("settings_icon", R.string.tutorial_settings_title, R.string.tutorial_settings_description),

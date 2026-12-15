@@ -1096,4 +1096,15 @@
     <string name="value_unit_format">%1$s %2$s</string>
     <string name="label_value_format">%1$s: %2$s</string>
     <string name="set_weight_reps_format">%1$s %2$s × %3$d</string>
+    <string name="settings_offline_title">Internet</string>
+    <string name="settings_offline_switch">Fully offline mode</string>
+    <string name="settings_offline_warning">With this on, searching the online food database (Open Food Facts), barcode lookups and better-quality exercise pictures are unavailable. Nothing already in the app is lost, you can always enter foods manually, and you can turn this off any time.</string>
+    <string name="offline_notice_title">Online search is off</string>
+    <string name="offline_notice_message">Fully offline mode is on, so the online food database and barcode lookups are disabled.</string>
+    <string name="offline_notice_turn_off">Go back online</string>
+    <string name="offline_notice_unavailable_cd">Unavailable in fully offline mode</string>
+    <string name="tutorial_offline_mode_title">Stay connected?</string>
+    <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
+    <string name="tutorial_offline_mode_connected">Stay connected</string>
+    <string name="tutorial_offline_mode_offline">Fully offline</string>
 </resources>

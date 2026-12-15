@@ -6,6 +6,7 @@ import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
@@ -166,6 +167,36 @@ fun SettingsScreen(
                                     onClick = { settingsManager.updateScrollHand(com.offlinelabs.nutcracker.data.ScrollHand.LEFT) }
                                 )
                             }
+                        }
+                    }
+
+                    // Internet: Fully offline mode
+                    item {
+                        SettingsSection(title = stringResource(R.string.settings_offline_title)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .toggleable(
+                                        value = settingsManager.offlineMode,
+                                        role = Role.Switch,
+                                        onValueChange = { settingsManager.updateOfflineMode(it) }
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_offline_switch),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(checked = settingsManager.offlineMode, onCheckedChange = null)
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_offline_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appTextSecondaryColor(),
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
 

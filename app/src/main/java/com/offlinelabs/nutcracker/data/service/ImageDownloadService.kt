@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.data.service
 
+import com.offlinelabs.nutcracker.data.network.NetworkPolicy
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -70,6 +71,7 @@ class ImageDownloadService(private val context: Context) {
     private suspend fun downloadImage(imageUrl: String): Bitmap? {
         return withContext(Dispatchers.IO) {
             try {
+                NetworkPolicy.requireOnline()
                 val url = URL(imageUrl)
                 val connection = url.openConnection() as HttpURLConnection
                 connection.connectTimeout = 10000 // 10 seconds

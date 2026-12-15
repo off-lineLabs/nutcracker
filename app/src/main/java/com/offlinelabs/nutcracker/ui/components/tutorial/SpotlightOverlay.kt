@@ -437,3 +437,36 @@ fun ScrollHandChoice(settingsManager: com.offlinelabs.nutcracker.data.SettingsMa
         }
     }
 }
+
+/** "Stay connected" (default) or "Fully offline", saved to [settingsManager] as soon as one is tapped. */
+@Composable
+fun OfflineModeChoice(settingsManager: com.offlinelabs.nutcracker.data.SettingsManager) {
+    val offline = settingsManager.offlineMode
+    Column(modifier = Modifier.selectableGroup()) {
+        listOf(
+            false to R.string.tutorial_offline_mode_connected,
+            true to R.string.tutorial_offline_mode_offline
+        ).forEach { (value, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(
+                        selected = offline == value,
+                        role = Role.RadioButton,
+                        onClick = { settingsManager.updateOfflineMode(value) }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = offline == value, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}

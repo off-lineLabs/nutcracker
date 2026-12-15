@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 data class AddAction(
     val icon: ImageVector,
     val label: String,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    /** False greys the row out and makes it not clickable (e.g. online options in offline mode). */
+    val enabled: Boolean = true
 )
 
 /**
@@ -73,7 +75,9 @@ fun AddActionSheet(
     actions: List<AddAction>,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    secondaryActions: List<AddAction> = emptyList()
+    secondaryActions: List<AddAction> = emptyList(),
+    /** Optional content above the rows (e.g. a notice). */
+    header: @Composable () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = modifier) {
@@ -81,6 +85,7 @@ fun AddActionSheet(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            header()
             actions.forEach { AddActionRow(it, onDismiss) }
             if (secondaryActions.isNotEmpty()) {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 24.dp))
@@ -92,15 +97,20 @@ fun AddActionSheet(
 
 @Composable
 private fun AddActionRow(action: AddAction, onDismiss: () -> Unit) {
+    val textColor = if (action.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     ListItem(
-        headlineContent = { Text(action.label, style = MaterialTheme.typography.bodyLarge) },
+        headlineContent = { Text(action.label, style = MaterialTheme.typography.bodyLarge, color = textColor) },
         leadingContent = {
-            Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                action.icon, contentDescription = null,
+                tint = if (action.enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier
             .heightIn(min = 56.dp)
-            .clickable {
+            .clickable(enabled = action.enabled) {
                 onDismiss()
                 action.onClick()
             }

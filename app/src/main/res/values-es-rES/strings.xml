@@ -1025,4 +1025,15 @@
     <string name="value_unit_format">%1$s %2$s</string>
     <string name="label_value_format">%1$s: %2$s</string>
     <string name="set_weight_reps_format">%1$s %2$s × %3$d</string>
+    <string name="settings_offline_title">Internet</string>
+    <string name="settings_offline_switch">Modo totalmente sin conexión</string>
+    <string name="settings_offline_warning">Con esto activado, la búsqueda en la base de datos de alimentos en línea (Open Food Facts), la lectura de códigos de barras y las imágenes de ejercicios de mejor calidad no están disponibles. No se pierde nada de lo que ya hay en la app, siempre puedes añadir alimentos manualmente y puedes desactivarlo cuando quieras.</string>
+    <string name="offline_notice_title">La búsqueda en línea está desactivada</string>
+    <string name="offline_notice_message">El modo totalmente sin conexión está activado, así que la base de datos de alimentos en línea y la lectura de códigos de barras están desactivadas.</string>
+    <string name="offline_notice_turn_off">Volver a conectarse</string>
+    <string name="offline_notice_unavailable_cd">No disponible en modo totalmente sin conexión</string>
+    <string name="tutorial_offline_mode_title">¿Seguir conectado?</string>
+    <string name="tutorial_offline_mode_description">Las funciones en línea (búsqueda en la base de alimentos, códigos de barras, mejores imágenes de ejercicios) necesitan internet. Puedes cambiarlo en Ajustes cuando quieras.</string>
+    <string name="tutorial_offline_mode_connected">Seguir conectado</string>
+    <string name="tutorial_offline_mode_offline">Totalmente sin conexión</string>
 </resources>

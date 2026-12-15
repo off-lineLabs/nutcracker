@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.data.service
 
+import com.offlinelabs.nutcracker.data.network.OfflineModeException
 import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
 import com.offlinelabs.nutcracker.data.model.Product
 import com.offlinelabs.nutcracker.data.model.SearchResponse
@@ -131,6 +132,7 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
                 }
             } catch (e: Exception) {
                 lastException = e
+                if (e is OfflineModeException) break
                 AppLogger.w("OpenFoodFactsService", "Search attempt ${attempt + 1} failed for '$searchTerms'", e)
                 
                 // Don't retry for non-network errors

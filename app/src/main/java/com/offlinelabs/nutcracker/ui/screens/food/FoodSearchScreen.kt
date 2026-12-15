@@ -137,8 +137,17 @@ private fun AppLanguage.searchCode(): String = when (this) {
  * in the background. Cancelled (with its background pages) when the query or filter changes.
  */
 @Composable
-private fun SearchEffect(state: FoodSearchState, service: OpenFoodFactsService, language: AppLanguage) {
-    LaunchedEffect(state.query, state.wholeFoodsOnly, state.retryTick) {
+private fun SearchEffect(state: FoodSearchState, service: OpenFoodFactsService, language: AppLanguage, offline: Boolean) {
+    LaunchedEffect(state.query, state.wholeFoodsOnly, state.retryTick, offline) {
+        if (offline) {
+            // Fully offline mode: no search is attempted; the screen shows a notice instead
+            state.results = emptyList()
+            state.hasSearched = false
+            state.failed = false
+            state.isLoading = false
+            state.isLoadingMore = false
+            return@LaunchedEffect
+        }
         if (state.query.isBlank()) {
             state.results = emptyList()
             state.hasSearched = false
@@ -235,7 +244,8 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
         .collectAsState(initial = emptyList<MealCategory>())
     val processErrorText = stringResource(R.string.unable_to_process_food_info)
 
-    SearchEffect(state, app.openFoodFactsService, language)
+    val offline = app.settingsManager.offlineMode
+    SearchEffect(state, app.openFoodFactsService, language, offline)
     ShowFoodFlowMessages(controller, snackbarHostState)
 
     Scaffold(
@@ -243,6 +253,14 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
+        if (offline) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
+            ) {
+                com.offlinelabs.nutcracker.ui.components.OfflineModeNotice(app.settingsManager)
+            }
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()

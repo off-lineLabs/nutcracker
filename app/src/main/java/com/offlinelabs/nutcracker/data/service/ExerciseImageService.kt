@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.data.service
 
+import com.offlinelabs.nutcracker.data.network.NetworkPolicy
 import android.content.Context
 import com.offlinelabs.nutcracker.data.exercise.ExerciseImageLogic
 import com.offlinelabs.nutcracker.util.logger.AppLogger
@@ -56,6 +57,7 @@ class ExerciseImageService(private val context: Context) {
                     
                     // Download the image
                     AppLogger.i("ExerciseImageService", "Starting download from URL: $imageUrl")
+                    NetworkPolicy.requireOnline()
                     val url = URL(imageUrl)
                     val connection = url.openConnection()
                     connection.connectTimeout = 10000 // 10 seconds
@@ -140,6 +142,7 @@ class ExerciseImageService(private val context: Context) {
                 val temp = File(imageDir, "${target.name}.part")
                 try {
                     imageDir.mkdirs()
+                    NetworkPolicy.requireOnline()
                     val connection = URL(imageUrl).openConnection()
                     connection.connectTimeout = 10000
                     connection.readTimeout = 10000
