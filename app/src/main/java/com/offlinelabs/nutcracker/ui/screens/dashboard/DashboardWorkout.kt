@@ -108,7 +108,7 @@ internal fun WorkoutFab(state: WorkoutState?, onStart: () -> Unit, onResume: () 
             icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
             text = {
                 Text(
-                    stringResource(R.string.workout_resume_fab, formatElapsed(now - state.sessionStartedAt)),
+                    stringResource(R.string.workout_resume_fab, formatElapsed(state.workoutElapsedMillis(now))),
                     style = LocalTextStyle.current.tabular(),
                     maxLines = 1
                 )

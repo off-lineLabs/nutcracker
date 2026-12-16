@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.data.service
 
+import com.offlinelabs.nutcracker.data.network.OfflineModeException
 import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
 import com.offlinelabs.nutcracker.data.model.Product
 import com.offlinelabs.nutcracker.data.model.SearchResponse
@@ -31,6 +32,14 @@ interface OpenFoodFactsApi {
 }
 
 class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
+
+    private fun httpError(response: Response<*>): Exception =
+        if (response.code() == 404) ProductNotFoundException()
+        else OpenFoodFactsHttpException(
+            code = response.code(),
+            message = "Open Food Facts answered HTTP ${response.code()} ${response.message()}",
+            retryAfterSeconds = response.headers()["Retry-After"]?.toLongOrNull()
+        )
     
     /**
      * Fetches product information by barcode from Open Food Facts API.
@@ -53,10 +62,10 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
                     }
                     Result.success(body)
                 } else {
-                    Result.failure(Exception("Product not found or invalid response"))
+                    Result.failure(ProductNotFoundException())
                 }
             } else {
-                Result.failure(Exception("API request failed: ${response.code()} ${response.message()}"))
+                Result.failure(httpError(response))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -76,7 +85,8 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
         pageSize: Int = 20,
         languageCode: String? = null,
         wholeFoodsOnly: Boolean = false,
-        requireCompleteNutrition: Boolean = true
+        requireCompleteNutrition: Boolean = true,
+        page: Int = 1
     ): Result<SearchResponse> {
         var lastException: Exception? = null
         
@@ -94,13 +104,15 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
                     pageSize = searchPageSize,
                     languageCode = languageCode,
                     sortBy = "popularity",
+                    page = page,
                     fields = requestedFields
                 )
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
                     
                     // Apply client-side filtering
-                    val filteredProducts = body.products
+                    @Suppress("USELESS_ELVIS") // Gson leaves the list null when the field is missing
+                    val filteredProducts = (body.products ?: emptyList())
                         .filter { product ->
                             // Filter out products without names
                             product.productName != null
@@ -127,18 +139,17 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
                     AppLogger.d("OpenFoodFactsService", "Search successful for '$searchTerms' (wholeFoods: $wholeFoodsOnly, nutritionFilter: $requireCompleteNutrition): ${filteredProducts.size} results found")
                     return Result.success(filteredResponse)
                 } else {
-                    lastException = Exception("Search request failed: ${response.code()} ${response.message()}")
+                    // HTTP errors (429, 503...) are not retried: that only adds load on a busy server
+                    lastException = httpError(response)
+                    break
                 }
             } catch (e: Exception) {
                 lastException = e
+                if (e is OfflineModeException) break
                 AppLogger.w("OpenFoodFactsService", "Search attempt ${attempt + 1} failed for '$searchTerms'", e)
                 
-                // Don't retry for non-network errors
-                if (e.message?.contains("timeout") != true && 
-                    e.message?.contains("connect") != true &&
-                    e.message?.contains("network") != true) {
-                    break
-                }
+                // Only genuine network blips are retried
+                if (!FoodLookupErrorClassifier.isRetryable(e)) break
                 
                 // Wait before retrying (exponential backoff)
                 if (attempt < 2) {

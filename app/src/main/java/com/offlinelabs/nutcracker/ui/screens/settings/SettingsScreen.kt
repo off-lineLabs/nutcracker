@@ -6,6 +6,7 @@ import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
@@ -44,7 +45,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -97,7 +97,6 @@ fun SettingsScreen(
     // Same page gradient and container as the dashboard (navy ramp / warm ramp)
     val gradientStartColor = appBackgroundColor()
     val gradientEndColor = appSurfaceVariantColor()
-    val innerContainerBackgroundColor = appSurfaceColor()
 
     Scaffold(
         topBar = {
@@ -114,121 +113,171 @@ fun SettingsScreen(
                     )
                 )
                 .padding(scaffoldPaddingValues)
-                .padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        color = innerContainerBackgroundColor.copy(alpha = 0.8f),
-                        shape = RoundedCornerShape(24.dp)
-                    )
-                    .clip(RoundedCornerShape(24.dp))
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Theme Section
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.theme)
-                        ) {
-                            ThemeSelector(
-                                selectedTheme = currentTheme,
-                                onThemeSelected = { settingsManager.setThemeMode(it) }
-                            )
-                        }
+                // Theme Section
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.theme)
+                    ) {
+                        ThemeSelector(
+                            selectedTheme = currentTheme,
+                            onThemeSelected = { settingsManager.setThemeMode(it) }
+                        )
                     }
-                    
-                    // Scrolling hand: which side of the Food/Exercise rows the wheels and check-in box go
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.settings_scroll_hand_title)
-                        ) {
-                            Column(modifier = Modifier.selectableGroup()) {
-                                Text(
-                                    text = stringResource(R.string.settings_scroll_hand_explanation),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = appTextSecondaryColor(),
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
-                                ThemeOption(
-                                    title = stringResource(R.string.settings_scroll_hand_right),
-                                    isSelected = settingsManager.scrollHand == com.offlinelabs.nutcracker.data.ScrollHand.RIGHT,
-                                    onClick = { settingsManager.updateScrollHand(com.offlinelabs.nutcracker.data.ScrollHand.RIGHT) }
-                                )
-                                ThemeOption(
-                                    title = stringResource(R.string.settings_scroll_hand_left),
-                                    isSelected = settingsManager.scrollHand == com.offlinelabs.nutcracker.data.ScrollHand.LEFT,
-                                    onClick = { settingsManager.updateScrollHand(com.offlinelabs.nutcracker.data.ScrollHand.LEFT) }
-                                )
-                            }
-                        }
-                    }
-
-                    // Language Section
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.language)
-                        ) {
-                            val context = LocalContext.current
-                            val supported = remember { LocaleUtils.getSupportedLocales(context) }
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    Button(onClick = { LocaleUtils.launchSystemLocaleSettings(context) }) {
-                                        Text(text = stringResource(R.string.open_system_language_settings))
-                                    }
-                                } else {
-                                    com.offlinelabs.nutcracker.ui.components.LanguagePicker(
-                                        context = context,
-                                        currentLocale = Locale.getDefault(),
-                                        onLocaleChanged = { selectedLocale ->
-                                            LocaleUtils.setAppLocale(context, selectedLocale)
-                                            showLanguageChangeDialog = true
-                                        }
-                                    )
+                }
+                
+                // Language Section
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.language)
+                    ) {
+                        val context = LocalContext.current
+                        val supported = remember { LocaleUtils.getSupportedLocales(context) }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                Button(onClick = { LocaleUtils.launchSystemLocaleSettings(context) }) {
+                                    Text(text = stringResource(R.string.open_system_language_settings))
                                 }
-                                Text(
-                                    text = stringResource(R.string.current_language_format, Locale.getDefault().displayName),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = appTextSecondaryColor()
+                            } else {
+                                com.offlinelabs.nutcracker.ui.components.LanguagePicker(
+                                    context = context,
+                                    currentLocale = Locale.getDefault(),
+                                    onLocaleChanged = { selectedLocale ->
+                                        LocaleUtils.setAppLocale(context, selectedLocale)
+                                        showLanguageChangeDialog = true
+                                    }
                                 )
                             }
-                        }
-                    }
-                    
-                    // Database Section
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.database),
-                            icon = Icons.Rounded.Storage
-                        ) {
-                            DatabaseSettings(exportHandler, database)
-                        }
-                    }
-                    
-                    // App Version Section
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.app_version)
-                        ) {
-                            AppVersionInfo()
-                        }
-                    }
-                    
-                    // Legal Information Section
-                    item {
-                        SettingsSection(
-                            title = stringResource(R.string.legal_information)
-                        ) {
-                            LegalInformation(
-                                onTermsClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.TERMS.key)) },
-                                onPrivacyClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.PRIVACY.key)) }
+                            Text(
+                                text = stringResource(R.string.current_language_format, Locale.getDefault().displayName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appTextSecondaryColor()
                             )
                         }
+                    }
+                }
+                
+                // Scrolling hand: which side of the Food/Exercise rows the wheels and check-in box go
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.settings_scroll_hand_title)
+                    ) {
+                        Column(modifier = Modifier.selectableGroup()) {
+                            Text(
+                                text = stringResource(R.string.settings_scroll_hand_explanation),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appTextSecondaryColor(),
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                            ThemeOption(
+                                title = stringResource(R.string.settings_scroll_hand_right),
+                                isSelected = settingsManager.scrollHand == com.offlinelabs.nutcracker.data.ScrollHand.RIGHT,
+                                onClick = { settingsManager.updateScrollHand(com.offlinelabs.nutcracker.data.ScrollHand.RIGHT) }
+                            )
+                            ThemeOption(
+                                title = stringResource(R.string.settings_scroll_hand_left),
+                                isSelected = settingsManager.scrollHand == com.offlinelabs.nutcracker.data.ScrollHand.LEFT,
+                                onClick = { settingsManager.updateScrollHand(com.offlinelabs.nutcracker.data.ScrollHand.LEFT) }
+                            )
+                        }
+                    }
+                }
+
+                // Internet: Fully offline mode
+                item {
+                    SettingsSection(title = stringResource(R.string.settings_offline_title)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = settingsManager.offlineMode,
+                                    role = Role.Switch,
+                                    onValueChange = { settingsManager.updateOfflineMode(it) }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_offline_switch),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = appTextPrimaryColor(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(checked = settingsManager.offlineMode, onCheckedChange = null)
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_offline_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appTextSecondaryColor(),
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+
+                // Android backup (opt-in)
+                item {
+                    SettingsSection(title = stringResource(R.string.settings_cloud_backup_title)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(
+                                    value = settingsManager.cloudBackupEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = { settingsManager.updateCloudBackup(it) }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_cloud_backup_switch),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = appTextPrimaryColor(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(checked = settingsManager.cloudBackupEnabled, onCheckedChange = null)
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_cloud_backup_explanation),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appTextSecondaryColor(),
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+                
+                // Database Section
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.database),
+                        icon = Icons.Rounded.Storage
+                    ) {
+                        DatabaseSettings(exportHandler, database)
+                    }
+                }
+
+                // App Version Section
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.app_version)
+                    ) {
+                        AppVersionInfo()
+                    }
+                }
+                
+                // Legal Information Section
+                item {
+                    SettingsSection(
+                        title = stringResource(R.string.legal_information)
+                    ) {
+                        LegalInformation(
+                            onTermsClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.TERMS.key)) },
+                            onPrivacyClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.PRIVACY.key)) }
+                        )
                     }
                 }
             }

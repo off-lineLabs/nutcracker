@@ -1,5 +1,10 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.categoryLabel
+import com.offlinelabs.nutcracker.ui.components.equipmentLabel
+import com.offlinelabs.nutcracker.ui.components.forceLabel
+import com.offlinelabs.nutcracker.ui.components.levelLabel
+import com.offlinelabs.nutcracker.ui.components.mechanicLabel
 import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
@@ -20,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
 import com.offlinelabs.nutcracker.data.service.ExternalExerciseService
 import androidx.compose.foundation.pager.HorizontalPager
@@ -80,6 +87,7 @@ fun ExternalExerciseDetailsDialog(
                     item {
                         ExerciseImageSlideshow(
                             images = exercise.images,
+                            thumbnail = externalExerciseService.thumbnailModel(exercise.id),
                             externalExerciseService = externalExerciseService,
                             pagerState = pagerState
                         )
@@ -115,6 +123,7 @@ fun ExternalExerciseDetailsDialog(
 @Composable
 private fun ExerciseImageSlideshow(
     images: List<String>,
+    thumbnail: String,
     externalExerciseService: ExternalExerciseService,
     pagerState: androidx.compose.foundation.pager.PagerState
 ) {
@@ -131,14 +140,45 @@ private fun ExerciseImageSlideshow(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                AsyncImage(
-                    model = externalExerciseService.getImageUrl(images[page]),
-                    contentDescription = stringResource(R.string.exercise_image_numbered, page + 1),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
-                )
+                // The bundled thumbnail shows at once; the full image fades in over it when it
+                // loads. If it can't be fetched (offline) the thumbnail stays, with a small note.
+                var fullFailed by remember(page) { mutableStateOf(false) }
+                val context = LocalContext.current
+                val fullRequest = remember(images[page]) {
+                    ImageRequest.Builder(context)
+                        .data(externalExerciseService.getImageUrl(images[page]))
+                        .crossfade(true)
+                        .build()
+                }
+                Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) {
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = stringResource(R.string.exercise_image_numbered, page + 1),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    AsyncImage(
+                        model = fullRequest,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { fullFailed = false },
+                        onError = { fullFailed = true }
+                    )
+                    if (fullFailed) {
+                        Text(
+                            text = stringResource(R.string.exercise_preview_offline_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            maxLines = 2,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(8.dp)
+                                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
             
             // Page indicators
@@ -193,11 +233,11 @@ private fun ExerciseDetailsCard(exercise: ExternalExercise) {
                 color = contrastingTextColor
             )
             
-            DetailRow(stringResource(R.string.category), exercise.category.replaceFirstChar { it.uppercase() }, contrastingTextColor)
-            exercise.equipment?.let { DetailRow(stringResource(R.string.equipment), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
-            exercise.force?.let { DetailRow(stringResource(R.string.exercise_force), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
-            DetailRow(stringResource(R.string.exercise_level), exercise.level.replaceFirstChar { it.uppercase() }, contrastingTextColor)
-            exercise.mechanic?.let { DetailRow(stringResource(R.string.exercise_mechanic), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
+            DetailRow(stringResource(R.string.category), categoryLabel(exercise.category), contrastingTextColor)
+            exercise.equipment?.let { DetailRow(stringResource(R.string.equipment), equipmentLabel(it), contrastingTextColor) }
+            exercise.force?.let { DetailRow(stringResource(R.string.exercise_force), forceLabel(it), contrastingTextColor) }
+            DetailRow(stringResource(R.string.exercise_level), levelLabel(exercise.level), contrastingTextColor)
+            exercise.mechanic?.let { DetailRow(stringResource(R.string.exercise_mechanic), mechanicLabel(it), contrastingTextColor) }
             
             val muscleName = com.offlinelabs.nutcracker.ui.components.rememberMuscleLabeler()
             if (exercise.primaryMuscles.isNotEmpty()) {

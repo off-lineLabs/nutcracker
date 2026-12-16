@@ -16,7 +16,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.ui.components.exercise.rememberRecoveredImages
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper
 import com.offlinelabs.nutcracker.data.model.ExerciseType
@@ -45,9 +47,13 @@ fun ExerciseImageIcon(
     var imageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var imageLoadError by remember { mutableStateOf(false) }
     
+    // Saved files can be gone (backup restore): the bundled thumbnail shows while they're restored
+    val recovered = rememberRecoveredImages(exercise.id, exercise.name, exercise.imagePaths)
+    
     // Load image if path exists
     val firstImagePath = exercise.imagePaths.firstOrNull()
-    LaunchedEffect(firstImagePath) {
+    LaunchedEffect(firstImagePath, recovered.version) {
+        imageLoadError = false
         AppLogger.i("ExerciseImageIcon", "LaunchedEffect triggered for exercise: ${exercise.name} (ID: ${exercise.id}), imagePath: $firstImagePath")
         
         if (!firstImagePath.isNullOrBlank() && !imageLoadError) {
@@ -92,6 +98,13 @@ fun ExerciseImageIcon(
                 contentDescription = stringResource(R.string.exercise_image_for, exercise.name),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop // Show cropped version instead of stretched
+            )
+        } else if (recovered.thumbnail != null) {
+            AsyncImage(
+                model = recovered.thumbnail,
+                contentDescription = stringResource(R.string.exercise_image_for, exercise.name),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
         } else {
             ExerciseTypeTile(exerciseType, size)

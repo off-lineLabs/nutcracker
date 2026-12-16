@@ -36,6 +36,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.SettingsManager
 import com.offlinelabs.nutcracker.ui.components.tutorial.ScrollHandChoice
+import com.offlinelabs.nutcracker.ui.components.tutorial.OfflineModeChoice
+import com.offlinelabs.nutcracker.ui.components.tutorial.CloudBackupChoice
 import com.offlinelabs.nutcracker.ui.components.tutorial.SpotlightOverlay
 import com.offlinelabs.nutcracker.ui.components.tutorial.TutorialStep
 import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
@@ -149,6 +151,7 @@ private fun DashboardState.DashboardScaffold(
             DashboardTabBar(
                 selectedPage = pagerState.currentPage,
                 onSelectPage = { page -> coroutineScope.launch { pagerState.animateScrollToPage(page) } },
+                tutorialActive = tutorialState.isActive,
                 registerElementCoordinates = registerElementCoordinates
             )
         },
@@ -219,13 +222,8 @@ private fun DashboardState.TutorialEffects(shouldShowTutorial: Boolean) {
     LaunchedEffect(elementCoordinates, tutorialState.currentStepIndex) {
         val currentStep = tutorialState.getCurrentStep()
         if (currentStep != null && elementCoordinates.isNotEmpty()) {
-            val stepId = getStepIdFromIndex(tutorialState.currentStepIndex)
-            val coordinates = elementCoordinates[stepId]
-            if (coordinates != null) {
-                tutorialState.steps[tutorialState.currentStepIndex] = currentStep.copy(
-                    targetOffset = coordinates.first,
-                    targetSize = coordinates.second
-                )
+            withStepTargets(currentStep, getStepIdFromIndex(tutorialState.currentStepIndex))?.let {
+                tutorialState.steps[tutorialState.currentStepIndex] = it
             }
         }
     }
@@ -293,10 +291,8 @@ private fun DashboardState.goToTutorialStep(index: Int) {
             // Let the targets report their positions after the scroll
             if (scrolled) repeat(2) { withFrameNanos { } }
             if (!tutorialState.isActive) return@launch
-            elementCoordinates[stepId]?.let { (offset, size) ->
-                tutorialState.steps.getOrNull(index)?.let { step ->
-                    tutorialState.steps[index] = step.copy(targetOffset = offset, targetSize = size)
-                }
+            tutorialState.steps.getOrNull(index)?.let { step ->
+                withStepTargets(step, stepId)?.let { tutorialState.steps[index] = it }
             }
             if (index > tutorialState.currentStepIndex) tutorialState.nextStep() else tutorialState.previousStep()
         } finally {
@@ -305,11 +301,31 @@ private fun DashboardState.goToTutorialStep(index: Int) {
     }
 }
 
-/** Tutorial step ids in order (the index is the step number). */
+/**
+ * Tutorial step ids in order (the index is the step number). The three questions are spread
+ * through the tour instead of coming one after another: the hand right after the welcome, the
+ * connection after the tabs, and backup just before the end.
+ */
 private val TUTORIAL_STEP_IDS = listOf(
-    "dashboard_overview", "calorie_ring", "food_tab", "exercise_tab", "scroll_hand", "analytics_icon",
-    "settings_icon", "edit_goals_icon", "supplement_pill", "check_in_history", "completion"
+    "dashboard_overview", "scroll_hand", "calorie_ring", "bonus_buttons", "food_tab", "exercise_tab", "offline_mode",
+    "analytics_icon", "settings_icon", "edit_goals_icon", "supplement_pill", "check_in_history", "cloud_backup", "completion"
 )
+
+/** The elements a step spotlights, by registered id; the first is the main one. Default: the step's own id. */
+private val TUTORIAL_STEP_TARGETS = mapOf(
+    "bonus_buttons" to listOf("exercise_bonus", "tef_bonus")
+)
+
+/** [step] pointed at its targets' current positions, or null while the main one is unknown. */
+private fun DashboardState.withStepTargets(step: TutorialStep, stepId: String): TutorialStep? {
+    val ids = TUTORIAL_STEP_TARGETS[stepId] ?: listOf(stepId)
+    val (offset, size) = elementCoordinates[ids.first()] ?: return null
+    return step.copy(
+        targetOffset = offset,
+        targetSize = size,
+        extraTargets = ids.drop(1).mapNotNull { elementCoordinates[it] }
+    )
+}
 
 private fun getStepIdFromIndex(index: Int): String = TUTORIAL_STEP_IDS.getOrElse(index) { "" }
 
@@ -331,20 +347,37 @@ private fun createTutorialSteps(
             title = context.getString(R.string.tutorial_welcome_title),
             description = context.getString(R.string.tutorial_welcome_description)
         ),
-        step("calorie_ring", R.string.tutorial_calorie_ring_title, R.string.tutorial_calorie_ring_description),
-        step("food_tab", R.string.tutorial_add_meal_title, R.string.tutorial_add_meal_description),
-        step("exercise_tab", R.string.tutorial_add_exercise_title, R.string.tutorial_add_exercise_description),
         TutorialStep(
             id = "scroll_hand",
             title = context.getString(R.string.tutorial_scroll_hand_title),
             description = context.getString(R.string.tutorial_scroll_hand_description),
             content = { ScrollHandChoice(settingsManager) }
         ),
+        step("calorie_ring", R.string.tutorial_calorie_ring_title, R.string.tutorial_calorie_ring_description),
+        TutorialStep(
+            id = "bonus_buttons",
+            title = context.getString(R.string.tutorial_bonus_title),
+            description = context.getString(R.string.tutorial_bonus_description)
+        ),
+        step("food_tab", R.string.tutorial_add_meal_title, R.string.tutorial_add_meal_description),
+        step("exercise_tab", R.string.tutorial_add_exercise_title, R.string.tutorial_add_exercise_description),
+        TutorialStep(
+            id = "offline_mode",
+            title = context.getString(R.string.tutorial_offline_mode_title),
+            description = context.getString(R.string.tutorial_offline_mode_description),
+            content = { OfflineModeChoice(settingsManager) }
+        ),
         step("analytics_icon", R.string.tutorial_analytics_title, R.string.tutorial_analytics_description),
         step("settings_icon", R.string.tutorial_settings_title, R.string.tutorial_settings_description),
         step("edit_goals_icon", R.string.tutorial_edit_goals_title, R.string.tutorial_edit_goals_description),
         step("supplement_pill", R.string.tutorial_supplement_pill_title, R.string.tutorial_supplement_pill_description),
         step("check_in_history", R.string.tutorial_check_in_history_title, R.string.tutorial_check_in_history_description),
+        TutorialStep(
+            id = "cloud_backup",
+            title = context.getString(R.string.tutorial_cloud_backup_title),
+            description = context.getString(R.string.tutorial_cloud_backup_description),
+            content = { CloudBackupChoice(settingsManager) }
+        ),
         TutorialStep(
             id = "completion",
             title = context.getString(R.string.tutorial_completion_title),

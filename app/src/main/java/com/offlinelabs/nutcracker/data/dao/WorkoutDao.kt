@@ -34,7 +34,8 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC, id DESC LIMIT 1")
     fun observeActiveSession(): Flow<WorkoutSession?>
 
-    @Query("SELECT * FROM workout_phases WHERE sessionId = :sessionId AND endedAt IS NULL ORDER BY startedAt DESC, id DESC LIMIT 1")
+    /** The open ACTIVE/REST phase of [sessionId] (an open PAUSE row is not one). */
+    @Query("SELECT * FROM workout_phases WHERE sessionId = :sessionId AND endedAt IS NULL AND type != 'PAUSE' ORDER BY startedAt DESC, id DESC LIMIT 1")
     suspend fun getOpenPhase(sessionId: Long): WorkoutPhase?
 
     @Query("SELECT * FROM workout_phases WHERE sessionId = :sessionId ORDER BY startedAt, id")
@@ -49,12 +50,19 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET status = 'FINISHED', endedAt = :endedAt WHERE id = :id")
     suspend fun markSessionFinished(id: Long, endedAt: Long)
 
-    /** Closes session [sessionId]'s open phase(s) with [endReason]; [setId] (when given) is the set it produced. */
+    /**
+     * Closes session [sessionId]'s open ACTIVE/REST phase(s) with [endReason]; [setId] (when given) is
+     * the set it produced. An open PAUSE row is left alone (see [closeOpenPause]).
+     */
     @Query("""
         UPDATE workout_phases SET endedAt = :endedAt, endReason = :endReason, setId = COALESCE(:setId, setId)
-        WHERE sessionId = :sessionId AND endedAt IS NULL
+        WHERE sessionId = :sessionId AND endedAt IS NULL AND type != 'PAUSE'
     """)
     suspend fun closeOpenPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?)
+
+    /** Closes session [sessionId]'s open PAUSE row(s) with [endReason]. */
+    @Query("UPDATE workout_phases SET endedAt = :endedAt, endReason = :endReason WHERE sessionId = :sessionId AND endedAt IS NULL AND type = 'PAUSE'")
+    suspend fun closeOpenPause(sessionId: Long, endedAt: Long, endReason: String)
 
     /** The open rest of session [sessionId] gets [plannedSeconds] (rest time changed mid-rest). */
     @Query("UPDATE workout_phases SET plannedSeconds = :plannedSeconds WHERE sessionId = :sessionId AND endedAt IS NULL AND type = 'REST'")

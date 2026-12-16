@@ -1,5 +1,10 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.ui.components.categoryLabel
+import com.offlinelabs.nutcracker.ui.components.equipmentLabel
+import com.offlinelabs.nutcracker.ui.components.forceLabel
+import com.offlinelabs.nutcracker.ui.components.levelLabel
+import com.offlinelabs.nutcracker.ui.components.mechanicLabel
 import com.offlinelabs.nutcracker.ui.components.form.AppAlertDialog
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogConfirmButton
 import com.offlinelabs.nutcracker.ui.components.form.AppDialogDismissButton
@@ -120,7 +125,9 @@ fun UnifiedExerciseDetailsDialog(
                     item {
                         ExerciseImageSlideshow(
                             imagePaths = imagePaths,
-                            exerciseImageService = exerciseImageService
+                            exerciseImageService = exerciseImageService,
+                            recoveryExerciseId = exercise.id,
+                            recoveryName = exercise.name
                         )
                     }
                 }
@@ -239,11 +246,11 @@ private fun ExerciseDetailsCard(exercise: Exercise) {
                 color = contrastingTextColor
             )
             
-            DetailRow(stringResource(R.string.category), exercise.category.replaceFirstChar { it.uppercase() }, contrastingTextColor)
-            exercise.equipment?.let { DetailRow(stringResource(R.string.equipment), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
-            exercise.force?.let { DetailRow(stringResource(R.string.exercise_force), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
-            exercise.level?.let { DetailRow(stringResource(R.string.exercise_level), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
-            exercise.mechanic?.let { DetailRow(stringResource(R.string.exercise_mechanic), it.replaceFirstChar { it.uppercase() }, contrastingTextColor) }
+            DetailRow(stringResource(R.string.category), categoryLabel(exercise.category), contrastingTextColor)
+            exercise.equipment?.let { DetailRow(stringResource(R.string.equipment), equipmentLabel(it), contrastingTextColor) }
+            exercise.force?.let { DetailRow(stringResource(R.string.exercise_force), forceLabel(it), contrastingTextColor) }
+            exercise.level?.let { DetailRow(stringResource(R.string.exercise_level), levelLabel(it), contrastingTextColor) }
+            exercise.mechanic?.let { DetailRow(stringResource(R.string.exercise_mechanic), mechanicLabel(it), contrastingTextColor) }
             
             val muscleName = com.offlinelabs.nutcracker.ui.components.rememberMuscleLabeler()
             if (exercise.primaryMuscles.isNotEmpty()) {

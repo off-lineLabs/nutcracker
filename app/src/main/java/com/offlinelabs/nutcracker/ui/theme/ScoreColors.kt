@@ -28,6 +28,20 @@ fun novaGroupColor(group: Int): Color = when (group) {
     else -> ScoreUnknown
 }
 
+/**
+ * Softer NOVA tones for the small dot beside "NOVA n" in the food rows: the same green → red risk
+ * order as [novaGroupColor], lighter and less saturated so they sit calmly next to the grey kcal
+ * text on the navy page instead of shouting. The badges in the details dialogs keep the strong
+ * colours (they carry white text).
+ */
+fun novaMarkColor(group: Int): Color = when (group) {
+    1 -> Color(0xFF6FBF73)
+    2 -> Color(0xFFB4C84A)
+    3 -> Color(0xFFF0A445)
+    4 -> Color(0xFFE5675A)
+    else -> ScoreUnknown
+}
+
 /** Badge colour for a Nutri-Score / Eco-Score grade letter (A..E, case-insensitive). */
 fun scoreGradeColor(grade: String): Color = when (grade.uppercase()) {
     "A" -> ScoreGradeA

@@ -21,7 +21,9 @@ data class TutorialStep(
     val showDialog: (() -> Unit)? = null,
     val hideDialog: (() -> Unit)? = null,
     /** Extra interactive content shown under the description (e.g. a choice to make on this step). */
-    val content: (@Composable () -> Unit)? = null
+    val content: (@Composable () -> Unit)? = null,
+    /** More spotlights shown with the main one (centre, size); the card is placed from the main target. */
+    val extraTargets: List<Pair<Offset, Size>> = emptyList()
 )
 
 /**
