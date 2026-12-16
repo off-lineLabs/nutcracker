@@ -35,12 +35,8 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,10 +75,9 @@ private val IconLabelGap = 6.dp
 private val IconSize = 24.dp
 
 /**
- * Bottom tab bar: Food, Home, Exercise. Compact (56 dp plus the system inset) and icon-only by
- * default; the labels slide in *beside* the icons for a moment after a tap or a swipe (see
- * [TabBarLabelPolicy]) and during the tutorial. Because they grow sideways inside the fixed
- * height, the page content never reflows. The selected item's pill is tinted with the former FAB
+ * Bottom tab bar: Food, Home, Exercise. Compact (56 dp plus the system inset) and icon-only;
+ * the labels appear *beside* the icons only during the tutorial. Because they grow sideways
+ * inside the fixed height, the page content never reflows. The selected item's pill is tinted with the former FAB
  * colours (gold / red) and a neutral grey for Home.
  *
  * Each item always exposes its label as the accessible name, shown or not. The Food and Exercise
@@ -93,7 +88,6 @@ private val IconSize = 24.dp
 fun DashboardTabBar(
     selectedPage: Int,
     onSelectPage: (Int) -> Unit,
-    pagerScrolling: Boolean,
     tutorialActive: Boolean,
     registerElementCoordinates: (String, Offset, Size) -> Unit
 ) {
@@ -104,16 +98,8 @@ fun DashboardTabBar(
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
     }
 
-    var tapCount by remember { mutableIntStateOf(0) }
-    var pulse by remember { mutableStateOf(false) }
-    LaunchedEffect(tapCount, pagerScrolling) {
-        pulse = TabBarLabelPolicy.pulseAfterEvent(pagerScrolling, pulse, tapped = tapCount > 0)
-        if (TabBarLabelPolicy.shouldRunRetractTimer(pagerScrolling, pulse)) {
-            kotlinx.coroutines.delay(TabBarLabelPolicy.RETRACT_DELAY_MS)
-            pulse = false
-        }
-    }
-    val showLabels = TabBarLabelPolicy.labelsVisible(tutorialActive, pagerScrolling, pulse)
+    // Icons only, except during the tutorial, which points at the tabs by name
+    val showLabels = tutorialActive
 
     fun Modifier.trackForTutorial(key: String?): Modifier =
         if (key == null) this else this.onGloballyPositioned { coordinates ->
@@ -143,11 +129,7 @@ fun DashboardTabBar(
             label = label,
             icon = icon,
             pillColor = pillColor,
-            onClick = {
-                tapCount++
-                pulse = true
-                onSelectPage(page)
-            },
+            onClick = { onSelectPage(page) },
             modifier = Modifier.weight(1f).trackForTutorial(tutorialKey)
         )
     }
