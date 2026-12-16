@@ -641,6 +641,11 @@
     <string name="source_searched">Buscado</string>
     <string name="source_manual">Manual</string>
     <string name="nova_group_format">NOVA %1$d</string>
+    <string name="nova_level_1">Sin procesar</string>
+    <string name="nova_level_2">Ingrediente culinario</string>
+    <string name="nova_level_3">Procesado</string>
+    <string name="nova_level_4">Ultraprocesado</string>
+    <string name="nova_level_description">NOVA %1$d: %2$s</string>
     <string name="unknown_meal">Alimento desconocido</string>
     <string name="exercise_weight_label">Peso</string>
     <string name="datetime_error_hour">La hora debe estar entre 0 y 23</string>

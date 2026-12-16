@@ -2,6 +2,7 @@ package com.offlinelabs.nutcracker.ui.components.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -491,11 +492,20 @@ private fun MealRow(
         }
     ) {
         val fade = if (hidden) HIDDEN_ROW_ALPHA else 1f
-        Box(Modifier.alpha(fade)) { MealThumbnail(meal, size = 40.dp) }
-        // kcal over NOVA, right of the photo; the NOVA slot is always reserved (the text is drawn
-        // invisible when the food has none) so the eye and chevron don't move between rows
+        // The picture and the kcal/NOVA pair are centred on the amount box (line 2 is
+        // MealLineMinHeight tall and its children start at the top)
+        Box(Modifier.height(MealLineMinHeight).alpha(fade), contentAlignment = Alignment.Center) {
+            MealThumbnail(meal, size = 40.dp)
+        }
+        // kcal over NOVA, right of the photo; the NOVA slot is always reserved (drawn invisible
+        // when the food has none) so the eye and chevron don't move between rows. The group's
+        // risk colour is a small dot; the text names the group in plain words ("Processed"),
+        // grey like the kcal, and TalkBack hears "NOVA 3: Processed". The column takes the free
+        // width up to the eye/chevron, so a long name ellipsizes instead of pushing them out.
         val nova = meal.novaClassification?.takeIf { it.group in 1..4 }
-        Column(Modifier.alpha(fade), verticalArrangement = Arrangement.Center) {
+        val novaName = stringResource(novaLevelName(nova?.group ?: 4))
+        val novaSpoken = stringResource(R.string.nova_level_description, nova?.group ?: 4, novaName)
+        Column(Modifier.weight(1f).height(MealLineMinHeight).alpha(fade), verticalArrangement = Arrangement.Center) {
             Text(
                 text = stringResource(R.string.kcal_value_format, kotlin.math.round(kcal).toLong().toString()),
                 style = MaterialTheme.typography.bodySmall,
@@ -503,16 +513,31 @@ private fun MealRow(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = stringResource(R.string.nova_group_format, nova?.group ?: 4),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (nova != null) com.offlinelabs.nutcracker.ui.theme.novaGroupColor(nova.group) else Color.Transparent,
-                maxLines = 1,
-                softWrap = false,
-                modifier = if (nova != null) Modifier else Modifier.clearAndSetSemantics {}
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (nova != null) {
+                    Modifier.clearAndSetSemantics { contentDescription = novaSpoken }
+                } else {
+                    Modifier.alpha(0f).clearAndSetSemantics {}
+                }
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .background(com.offlinelabs.nutcracker.ui.theme.novaMarkColor(nova?.group ?: 4), CircleShape)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = novaName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         if (onRestore != null) {
             Box(Modifier.height(QuickTouchSize), contentAlignment = Alignment.Center) {
                 IconButton(onClick = onRestore, modifier = Modifier.minimumInteractiveComponentSize().size(36.dp)) {
@@ -615,6 +640,14 @@ private fun mealAmountWidth(unit: String): Dp = if (unit.length <= 3) 76.dp else
 
 /** Line 2 of a food row: the check-in box and the amount box are 48dp touch targets. */
 private val MealLineMinHeight = 48.dp
+
+/** Plain-words name of a NOVA group for the food rows (1 = unprocessed … 4 = ultra-processed). */
+private fun novaLevelName(group: Int): Int = when (group) {
+    1 -> R.string.nova_level_1
+    2 -> R.string.nova_level_2
+    3 -> R.string.nova_level_3
+    else -> R.string.nova_level_4
+}
 
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
