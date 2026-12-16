@@ -91,6 +91,7 @@
     
     <!-- Date Navigation -->
     <string name="today">Today</string>
+    <string name="go_to_today">Go to today</string>
     <string name="select_date">Select date</string>
     <string name="select_time">Select time</string>
     <string name="time_picker_use_keyboard">Use keyboard input</string>
