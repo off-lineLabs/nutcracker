@@ -20,7 +20,10 @@ interface WorkoutStore {
     suspend fun finishSession(sessionId: Long, endedAt: Long)
     suspend fun getPhases(sessionId: Long): List<WorkoutPhase>
     suspend fun insertPhase(phase: WorkoutPhase): Long
+    /** Closes the open ACTIVE/REST phase (an open PAUSE row stays open). */
     suspend fun closeOpenPhase(sessionId: Long, endedAt: Long, reason: String, setId: Long?)
+    /** Closes the open PAUSE row. */
+    suspend fun closeOpenPause(sessionId: Long, endedAt: Long, reason: String)
     suspend fun setOpenRestPlanned(sessionId: Long, plannedSeconds: Int)
     suspend fun getRoutine(routineId: Long): Routine?
     suspend fun getRoutineExercises(routineId: Long): List<Exercise>
@@ -28,6 +31,9 @@ interface WorkoutStore {
     suspend fun getRoutineLogs(routineId: Long, dates: List<String>): List<LoggedSession>
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
     suspend fun getSetsForLog(logId: Long): List<ExerciseSet>
+    suspend fun getSet(setId: Long): ExerciseSet?
+    /** Changes a stored set's reps/weight in place; its log's summary and kcal ([kcalPerSet] each) follow. */
+    suspend fun updateSet(setId: Long, reps: Int, weight: Double, kcalPerSet: Double)
 }
 
 /** The remembered workout settings the controller reads and writes. */
@@ -48,6 +54,8 @@ class RepositoryWorkoutStore(private val repo: FoodLogRepository) : WorkoutStore
     override suspend fun insertPhase(phase: WorkoutPhase) = repo.insertWorkoutPhase(phase)
     override suspend fun closeOpenPhase(sessionId: Long, endedAt: Long, reason: String, setId: Long?) =
         repo.closeOpenWorkoutPhase(sessionId, endedAt, reason, setId)
+    override suspend fun closeOpenPause(sessionId: Long, endedAt: Long, reason: String) =
+        repo.closeOpenWorkoutPause(sessionId, endedAt, reason)
     override suspend fun setOpenRestPlanned(sessionId: Long, plannedSeconds: Int) =
         repo.setOpenWorkoutRestPlanned(sessionId, plannedSeconds)
     override suspend fun getRoutine(routineId: Long) = repo.getRoutineById(routineId)
@@ -57,6 +65,9 @@ class RepositoryWorkoutStore(private val repo: FoodLogRepository) : WorkoutStore
     override suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double) =
         repo.checkInSets(sessionLogId, newLog, sets, kcalPerSet)
     override suspend fun getSetsForLog(logId: Long) = repo.getSetsForLog(logId)
+    override suspend fun getSet(setId: Long) = repo.getSetById(setId)
+    override suspend fun updateSet(setId: Long, reps: Int, weight: Double, kcalPerSet: Double) =
+        repo.updateExerciseSet(setId, reps, weight, kcalPerSet)
 }
 
 class SettingsWorkoutPrefs(private val settings: SettingsManager) : WorkoutPrefs {

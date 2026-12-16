@@ -1,48 +1,48 @@
 package com.offlinelabs.nutcracker.data.service
 
+import android.content.Context
+import com.offlinelabs.nutcracker.data.exercise.BundledExerciseRepository
+import com.offlinelabs.nutcracker.data.exercise.ExerciseAssetPaths
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import retrofit2.http.GET
+import com.offlinelabs.nutcracker.util.logger.AppLogger
 
-// Wrapper class to match the new JSON structure
-data class ExercisesResponse(
-    val exercises: List<ExternalExercise>
-)
+/** Exercise database. The list is bundled in the APK assets; only full-size images are remote. */
+class ExternalExerciseService(context: Context) {
+    private val imageBaseUrl = ExerciseAssetPaths.IMAGE_BASE_URL
+    private val repository = BundledExerciseRepository(context.applicationContext)
 
-interface ExternalExerciseApi {
-    @GET("en/exercises.json")
-    suspend fun getAllExercises(): ExercisesResponse
-}
-
-class ExternalExerciseService {
-    private val baseUrl = "https://raw.githubusercontent.com/off-lineLabs/exercises.json/refs/heads/master/"
-    private val imageBaseUrl = "https://raw.githubusercontent.com/off-lineLabs/exercises.json/master/exercises/"
-    
-    private val retrofit = Retrofit.Builder()
-        .baseUrl(baseUrl)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
-    
-    private val api = retrofit.create(ExternalExerciseApi::class.java)
-    
+    @Volatile
     private var cachedExercises: List<ExternalExercise>? = null
-    
+
     suspend fun getAllExercises(): List<ExternalExercise> {
-        if (cachedExercises == null) {
-            try {
-                val response = api.getAllExercises()
-                cachedExercises = response.exercises
-            } catch (e: Exception) {
-                // Log the error for debugging
-                com.offlinelabs.nutcracker.util.logger.AppLogger.e("ExternalExerciseService", "Failed to fetch exercises", e)
-                // Return empty list if network fails
-                return emptyList()
-            }
+        return try {
+            repository.getAll().also { cachedExercises = it }
+        } catch (e: Exception) {
+            AppLogger.e("ExternalExerciseService", "Failed to load bundled exercises", e)
+            emptyList()
         }
-        return cachedExercises ?: emptyList()
     }
-    
+
+    fun thumbnailModel(id: String): String = ExerciseAssetPaths.thumbnailModel(id)
+
+    fun fullImageUrls(id: String, imageCount: Int = 2): List<String> =
+        ExerciseAssetPaths.fullImageUrls(id, imageCount)
+
+    suspend fun findById(id: String): ExternalExercise? =
+        getAllExercises().firstOrNull { it.id == id }
+
+    /** Case-insensitive, trimmed lookup against the English names, whatever language is active. */
+    suspend fun findByEnglishName(name: String): ExternalExercise? {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        return try {
+            repository.getAllEnglish().firstOrNull { it.name.trim().equals(wanted, ignoreCase = true) }
+        } catch (e: Exception) {
+            AppLogger.e("ExternalExerciseService", "Failed to look up exercise by name", e)
+            null
+        }
+    }
+
     suspend fun searchExercises(
         query: String,
         equipment: String? = null,
@@ -93,8 +93,8 @@ class ExternalExerciseService {
     }
     
     /**
-     * Primary muscles of the exercise database: the distinct values of the downloaded JSON when it
-     * has been fetched in this session, otherwise (offline) the bundled list of those values.
+     * Primary muscles of the exercise database: the bundled list of values merged with the
+     * distinct values of the loaded exercises.
      */
     fun getKnownMuscles(): List<String> {
         val fromJson = cachedExercises.orEmpty().flatMap { it.primaryMuscles }

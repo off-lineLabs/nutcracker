@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
-class FoodLogApplication : Application() {
+class FoodLogApplication : Application(), coil.ImageLoaderFactory {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -56,13 +56,18 @@ class FoodLogApplication : Application() {
         )
     }
     
-    val externalExerciseService: ExternalExerciseService by lazy { ExternalExerciseService() }
+    val externalExerciseService: ExternalExerciseService by lazy { ExternalExerciseService(this) }
+
+    val exerciseImageRecovery: com.offlinelabs.nutcracker.data.exercise.ExerciseImageRecovery by lazy {
+        com.offlinelabs.nutcracker.data.exercise.ExerciseImageRecovery(externalExerciseService, exerciseImageService, appScope)
+    }
     
     val openFoodFactsService: OpenFoodFactsService by lazy {
         val okHttpClient = okhttp3.OkHttpClient.Builder()
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .addInterceptor(com.offlinelabs.nutcracker.data.network.OfflineModeOkHttpInterceptor())
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
                     .addHeader("User-Agent", "NutCracker/1.0 (online@offline-labs.com) Android; ${android.os.Build.MODEL}")
@@ -95,8 +100,16 @@ class FoodLogApplication : Application() {
         )
     }
 
+    /** App-wide Coil loader: refuses http(s) images while "Fully offline" mode is on. */
+    override fun newImageLoader(): coil.ImageLoader =
+        coil.ImageLoader.Builder(this)
+            .components { add(com.offlinelabs.nutcracker.data.network.OfflineModeCoilInterceptor()) }
+            .build()
+
     override fun onCreate() {
         super.onCreate()
+        // Load the offline-mode flag before anything can touch the network
+        settingsManager.offlineMode
         
         // Initialize logging framework
         AppLogger.initialize(this)

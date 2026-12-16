@@ -104,13 +104,17 @@ internal fun DashboardState.HomeTab() {
                     isEnabled = includeExerciseCalories,
                     onToggle = { toggleExerciseCalories() },
                     exerciseCalories = exerciseCaloriesBurned,
-                    modifier = Modifier.align(Alignment.CenterStart)
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .tutorialTarget("exercise_bonus", 8.dp, registerElementCoordinates)
                 )
                 TEFToggle(
                     isEnabled = includeTEFBonus,
                     onToggle = { toggleTefBonus() },
                     tefCalories = tefCaloriesBurned,
-                    modifier = Modifier.align(Alignment.CenterEnd)
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .tutorialTarget("tef_bonus", 8.dp, registerElementCoordinates)
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))

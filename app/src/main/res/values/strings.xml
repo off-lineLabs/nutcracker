@@ -91,6 +91,7 @@
     
     <!-- Date Navigation -->
     <string name="today">Today</string>
+    <string name="go_to_today">Go to today</string>
     <string name="select_date">Select date</string>
     <string name="select_time">Select time</string>
     <string name="time_picker_use_keyboard">Use keyboard input</string>
@@ -194,8 +195,9 @@
     <string name="supplement_open_notification_settings">Notification settings</string>
     <string name="notification_channel_supplements">Supplement reminders</string>
     <string name="notification_channel_supplements_description">Daily reminders to take your supplements</string>
-    <string name="notification_supplement_text">Time to take it</string>
-    <string name="notification_mark_taken">Mark as taken</string>
+    <string name="notification_supplement_title">Reminder: %1$s</string>
+    <string name="notification_taken">Taken</string>
+    <string name="notification_snooze">Remind me in 30 min</string>
     <string name="supplement_reminder_at">Reminder at %1$s</string>
     <string name="supplement_taken">Taken</string>
     <string name="supplement_tile_toggle_action">Mark as taken or not taken</string>
@@ -283,7 +285,6 @@
     <string name="personal_data">Personal data</string>
     <string name="instructions">Instructions</string>
     <string name="no_instructions_available">No instructions available</string>
-    <string name="no_exercises_found">No exercises found</string>
     <string name="wrkout">Wrkout</string>
     <string name="edit_meal">Edit food</string>
     <string name="search_food">Search food</string>
@@ -457,9 +458,7 @@
     
     <!-- Search External Exercises Dialog -->
     <string name="search_found_exercises">Found %1$d exercises matching your filters</string>
-    <string name="search_too_many_results">Too many results (%1$d). Use more filters or type 3+ characters to narrow down.</string>
-    <string name="search_use_filters">Use filters or type 3+ characters to search</string>
-    <string name="search_no_exercises_found">No exercises found. Check your internet connection and try again.</string>
+    <string name="search_no_exercises_found">No exercises match your search.</string>
     <string name="search_exercise_muscles">Muscles: %1$s</string>
     <string name="search_no_equipment">No equipment</string>
     
@@ -516,6 +515,8 @@
     
     <string name="tutorial_calorie_ring_title">Daily calorie tracking</string>
     <string name="tutorial_calorie_ring_description">This ring shows your daily calorie progress. You can see how many calories you still have available, how many you’ve consumed, and your daily goal.</string>
+    <string name="tutorial_bonus_description">These two add calories to today\'s budget: the left one what you burned in your logged exercises, the right one the energy your body spends digesting your meals (TEF). Tap to turn each on or off.</string>
+    <string name="tutorial_bonus_title">Bonus calories</string>
     
     <string name="tutorial_add_meal_title">Food tab</string>
     <string name="tutorial_add_meal_description">Tap Food or swipe to check in food. Search, scan a barcode to automatically get a product’s nutritional data, browse the food database or use your recipes.</string>
@@ -657,7 +658,7 @@
     <string name="failed_to_delete_pill_with_reason">Couldn\'t delete the supplement. Try again.</string>
     <string name="unable_to_process_food_info">Couldn\'t read this food\'s information</string>
     <string name="food_info_not_found_for_barcode">No food found for this barcode</string>
-    <string name="failed_to_fetch_food_info_with_reason">Couldn\'t get the food information. Check your connection and try again.</string>
+    <string name="failed_to_fetch_food_info_with_reason">Couldn\'t get the food information. Try again.</string>
     <string name="error_fetching_food_info">Couldn\'t get the food information. Try again.</string>
     <string name="meal_saved_success">Food saved</string>
     <string name="meal_saved_and_checked_in">Food saved and checked in</string>
@@ -716,6 +717,11 @@
     <string name="source_searched">Searched</string>
     <string name="source_manual">Manual</string>
     <string name="nova_group_format">NOVA %1$d</string>
+    <string name="nova_level_1">Unprocessed</string>
+    <string name="nova_level_2">Culinary ingredient</string>
+    <string name="nova_level_3">Processed</string>
+    <string name="nova_level_4">Ultra-processed</string>
+    <string name="nova_level_description">NOVA %1$d: %2$s</string>
     <string name="unknown_meal">Unknown food</string>
     <string name="exercise_weight_label">Weight</string>
     <string name="datetime_error_hour">Hour must be 0–23</string>
@@ -775,6 +781,34 @@
     <string name="muscle_shoulders">Shoulders</string>
     <string name="muscle_traps">Traps</string>
     <string name="muscle_triceps">Triceps</string>
+    <string name="equipment_bands">Bands</string>
+    <string name="equipment_barbell">Barbell</string>
+    <string name="equipment_body_only">Body only</string>
+    <string name="equipment_cable">Cable</string>
+    <string name="equipment_dumbbell">Dumbbell</string>
+    <string name="equipment_ez_curl_bar">E-Z curl bar</string>
+    <string name="equipment_exercise_ball">Exercise ball</string>
+    <string name="equipment_foam_roll">Foam roll</string>
+    <string name="equipment_kettlebells">Kettlebells</string>
+    <string name="equipment_machine">Machine</string>
+    <string name="equipment_medicine_ball">Medicine ball</string>
+    <string name="equipment_other">Other</string>
+    <string name="exercise_category_cardio">Cardio</string>
+    <string name="exercise_category_olympic_weightlifting">Olympic weightlifting</string>
+    <string name="exercise_category_plyometrics">Plyometrics</string>
+    <string name="exercise_category_powerlifting">Powerlifting</string>
+    <string name="exercise_category_strength">Strength</string>
+    <string name="exercise_category_stretching">Stretching</string>
+    <string name="exercise_category_strongman">Strongman</string>
+    <string name="exercise_level_beginner">Beginner</string>
+    <string name="exercise_level_intermediate">Intermediate</string>
+    <string name="exercise_level_expert">Expert</string>
+    <string name="exercise_force_pull">Pull</string>
+    <string name="exercise_force_push">Push</string>
+    <string name="exercise_force_static">Static</string>
+    <string name="exercise_mechanic_compound">Compound</string>
+    <string name="exercise_mechanic_isolation">Isolation</string>
+    <string name="exercise_preview_offline_note">Preview · full image unavailable offline</string>
     <string name="sort_label">Sort</string>
     <string name="group_label">Group</string>
     <string name="sort_ascending">Ascending, tap for descending</string>
@@ -908,10 +942,13 @@
     <string name="workout_status_extra_rest">Extra rest</string>
     <string name="workout_routine_complete">Routine complete</string>
     <string name="workout_done">Done</string>
-    <string name="workout_rest_now">Rest</string>
+    <string name="workout_pause">Pause</string>
+    <string name="workout_paused">Paused</string>
     <string name="workout_start_set">Start</string>
     <string name="workout_set_with_name">%1$s · %2$s</string>
     <string name="workout_up_next">Up next: %1$s</string>
+    <string name="workout_last_done_row">Done: %1$s</string>
+    <string name="workout_next_row">Next: %1$s</string>
     <string name="workout_rest_minus">−15 s</string>
     <string name="workout_rest_plus">+15 s</string>
     <string name="workout_rest_minus_cd">Shorten rest by 15 seconds</string>
@@ -1024,7 +1061,10 @@
     <string name="supplement_marked_not_taken">Marked %1$s as not taken</string>
     <string name="supplement_edit_named">Edit %1$s</string>
     <string name="macro_lock_named">Lock %1$s</string>
-    <string name="search_error_friendly">Couldn\'t search right now. Check your connection and try again.</string>
+    <string name="search_error_friendly">Couldn\'t search right now. Please try again.</string>
+    <string name="lookup_error_no_internet">No internet connection. Connect and try again.</string>
+    <string name="lookup_error_unavailable">Open Food Facts isn\'t responding right now. Please try again in a moment.</string>
+    <string name="search_no_results_hint">Try fewer words or a different name.</string>
     <string name="recipe_view_details">View details</string>
     <string name="recipes_empty_title">No recipes yet</string>
     <string name="recipes_empty_message">Combine foods you\'ve saved into a recipe, then log it in one tap.</string>
@@ -1064,11 +1104,31 @@
     <string name="export_done">Done</string>
     <string name="tutorial_pane_title">App tour</string>
     <string name="tutorial_step_counter">%1$d of %2$d</string>
-    <string name="tutorial_scroll_hand_title">Scrolling hand</string>
+    <string name="tutorial_scroll_hand_title">First, which hand?</string>
     <string name="tutorial_scroll_hand_description">Which thumb do you scroll the food and exercise lists with? The number wheels and check-in boxes go on the other side. You can change this later in Settings.</string>
     <string name="failed_to_delete_check_in">Couldn\'t delete the check-in. Try again.</string>
     <string name="pair_dot_format">%1$s · %2$s</string>
     <string name="value_unit_format">%1$s %2$s</string>
     <string name="label_value_format">%1$s: %2$s</string>
     <string name="set_weight_reps_format">%1$s %2$s × %3$d</string>
+    <string name="settings_offline_title">Internet</string>
+    <string name="settings_offline_switch">Fully offline mode</string>
+    <string name="settings_offline_warning">With this on, searching the online food database (Open Food Facts), barcode lookups and better-quality exercise pictures are unavailable. Nothing already in the app is lost, you can always enter foods manually, and you can turn this off any time.</string>
+    <string name="offline_notice_title">Online search is off</string>
+    <string name="offline_notice_message">Fully offline mode is on, so the online food database and barcode lookups are disabled.</string>
+    <string name="offline_notice_turn_off">Go back online</string>
+    <string name="offline_notice_unavailable_cd">Unavailable in fully offline mode</string>
+    <string name="tutorial_offline_mode_title">Quick question: stay connected?</string>
+    <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
+    <string name="tutorial_offline_mode_connected">Stay connected</string>
+    <string name="tutorial_offline_mode_offline">Fully offline</string>
+    <string name="settings_cloud_backup_title">Android backup</string>
+    <string name="settings_cloud_backup_switch">Android backup (Google account)</string>
+    <string name="settings_cloud_backup_explanation">Off by default. When on, Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer (cable or Wi-Fi). Photos, exported backup files and app logs are never included. When off, Android backs up and transfers nothing from this app. To keep your photos, use Export database.</string>
+    <string name="tutorial_cloud_backup_title">By the way, back up to Google?</string>
+    <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. Either way, you can export all your data yourself any time in Settings › Database, and change this choice there too.</string>
+    <string name="tutorial_cloud_backup_local">Keep everything on this phone</string>
+    <string name="tutorial_cloud_backup_google">Back up to my Google account</string>
+    <string name="faq_cloud_backup_q">Is my data backed up to the cloud?</string>
+    <string name="faq_cloud_backup_a">Not unless you choose it. Android backup is off by default, so nothing leaves your phone. If you turn it on (Settings, Android backup), Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer, because both follow the same switch. Photos, exported backup files and app logs are never included. Turning it off stops new backups; an existing backup can be deleted from your Google account (Google Drive, Backups). To keep a full copy including photos, use Export database in Settings.</string>
 </resources>

@@ -69,10 +69,11 @@ class WorkoutTimerService : Service() {
             if (!controller.restored.value) controller.restore()
             when (action) {
                 ACTION_DONE -> controller.done()
-                ACTION_REST -> controller.restNow()
                 ACTION_START -> controller.startNow()
                 ACTION_ADD_15 -> controller.adjustRest(15)
-                else -> Unit // unknown or none
+                ACTION_PAUSE -> controller.pause()
+                ACTION_RESUME -> controller.resume()
+                else -> Unit // unknown (e.g. the pre-2.3.0 REST action of a stale notification) or none
             }
         }
         return START_STICKY
@@ -134,9 +135,9 @@ class WorkoutTimerService : Service() {
         stopSelf()
     }
 
-    /** A partial wake lock only while a rest counts down, with a timeout of the remaining rest + 5 s. */
+    /** A partial wake lock only while a rest counts down (not paused), with a timeout of the remaining rest + 5 s. */
     private fun updateWakeLock(state: WorkoutState) {
-        val overAt = if (state.phase == WorkoutPhaseKind.REST && !state.isExtraRest) state.restOverAt else null
+        val overAt = if (state.phase == WorkoutPhaseKind.REST && !state.isExtraRest && !state.isPaused) state.restOverAt else null
         if (overAt == null) {
             releaseWakeLock()
             return
@@ -179,9 +180,10 @@ class WorkoutTimerService : Service() {
         private const val WAKE_LOCK_SLACK_MILLIS = 5_000L
 
         const val ACTION_DONE = "com.offlinelabs.nutcracker.workout.DONE"
-        const val ACTION_REST = "com.offlinelabs.nutcracker.workout.REST"
         const val ACTION_START = "com.offlinelabs.nutcracker.workout.START"
         const val ACTION_ADD_15 = "com.offlinelabs.nutcracker.workout.ADD_15"
+        const val ACTION_PAUSE = "com.offlinelabs.nutcracker.workout.PAUSE"
+        const val ACTION_RESUME = "com.offlinelabs.nutcracker.workout.RESUME"
 
         /**
          * Starts the service (safe to call repeatedly). Call only while the app is in the

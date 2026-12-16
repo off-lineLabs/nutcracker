@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,15 +66,20 @@ private val HeaderTarget = 48.dp
 
 /**
  * True when the date switcher doesn't fit between the icon groups on one row, so the header stacks
- * into two (icons, then the date). Six 48 dp targets, 16 dp of side padding and a 24 dp margin
- * are taken off [widthDp]; the date needs about 84 dp at 16 sp, growing with [fontScale].
+ * into two (icons, then the date). Seven 48 dp targets (five icons, two arrows), 16 dp of side
+ * padding and a 24 dp margin are taken off [widthDp]; the date needs about 84 dp at 16 sp,
+ * growing with [fontScale].
  */
 internal fun headerNeedsTwoRows(widthDp: Float, fontScale: Float): Boolean {
-    val free = widthDp - 6 * 48f - 16f - 24f
+    val free = widthDp - 7 * 48f - 16f - 24f
     return free < 84f * fontScale
 }
 
-/** The dashboard's top bar: help and calendar, the day with arrows, settings and analytics. */
+/**
+ * The dashboard's top bar: help and calendar, "back to today", the day with arrows, settings and
+ * analytics. On phones it stacks into two rows and "back to today" sits in the middle of the
+ * icon row; on wide screens it follows the calendar icon.
+ */
 @Composable
 internal fun DashboardHeader(
     selectedDate: LocalDate,
@@ -97,6 +103,15 @@ internal fun DashboardHeader(
                 )
             }
         }
+        val isToday = selectedDate == LocalDate.now()
+        // Greyed out (disabled) while today is already shown
+        val todayButton: @Composable () -> Unit = {
+            HeaderIcon(
+                Icons.Filled.History, stringResource(R.string.go_to_today),
+                onClick = { onSelectedDateChange(LocalDate.now()) },
+                enabled = !isToday
+            )
+        }
         val rightIcons: @Composable () -> Unit = {
             Row {
                 HeaderIcon(
@@ -117,6 +132,7 @@ internal fun DashboardHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     leftIcons()
+                    todayButton()
                     rightIcons()
                 }
                 DateSwitcher(selectedDate, onSelectedDateChange, onOpenCalendar)
@@ -124,6 +140,7 @@ internal fun DashboardHeader(
         } else {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 leftIcons()
+                todayButton()
                 DateSwitcher(selectedDate, onSelectedDateChange, onOpenCalendar, Modifier.weight(1f))
                 rightIcons()
             }
@@ -186,9 +203,20 @@ private fun DateSwitcher(
 }
 
 @Composable
-private fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, modifier = modifier.size(HeaderTarget)) {
-        Icon(icon, contentDescription = description, tint = appTextSecondaryColor(), modifier = Modifier.size(22.dp))
+private fun HeaderIcon(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(HeaderTarget)) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = appTextSecondaryColor().copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 

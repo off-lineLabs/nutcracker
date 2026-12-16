@@ -233,6 +233,75 @@ class WorkoutSessionControllerTest {
     }
 
     @Test
+    fun editLastDone_updatesTheStoredSetInPlace_andTheLogsSummaryAndKcal() = runBlocking {
+        val c = controller()
+        val id = (c.start(routineId) as WorkoutStartResult.Started).state.sessionId
+        advance(30); c.done()                         // bench 8 x 40
+        c.editLastDone(null, 45.0)
+        c.awaitIdle()
+        val benchLog = db.exerciseLogDao().getAllExerciseLogsSync().single()
+        val benchSet = repo.getSetsForLog(benchLog.id).single()
+        assertEquals(45.0, benchSet.weight, 0.0)
+        assertEquals(8, benchSet.reps)
+        assertEquals(45.0, benchLog.weight, 0.0)       // the log's summary follows
+        assertEquals(5.0, benchLog.caloriesBurned, 1e-9)
+        // Same row, so the DONE phase still points at it
+        assertEquals(benchSet.id, repo.getWorkoutPhases(id).first { it.endReason == WorkoutPhase.END_DONE }.setId)
+        assertEquals(benchSet.id, c.state.value!!.lastDoneSet!!.set.setId)
+
+        // Bodyweight: kcal follows the reps (per rep)
+        advance(10); c.skip()                          // -> push-ups
+        c.editCurrent(10, null); advance(20); c.done()
+        c.adjustLastDone(repsDelta = 5)
+        c.adjustLastDone(repsDelta = 5)                // fast taps add up
+        c.awaitIdle()
+        val pushLog = db.exerciseLogDao().getAllExerciseLogsSync().single { it.exerciseId == pushUpId }
+        assertEquals(20, repo.getSetsForLog(pushLog.id).single().reps)
+        assertEquals(20 * 0.5, pushLog.caloriesBurned, 1e-9)
+        assertEquals(20, c.state.value!!.lastDoneSet!!.set.reps)
+    }
+
+    @Test
+    fun pauseAndResume_arePersisted_survivesARestart_andIsLeftOutOfTheDuration() = runBlocking {
+        val first = controller()
+        val id = (first.start(routineId) as WorkoutStartResult.Started).state.sessionId
+        advance(30); first.done()                      // rest from 30 (90 s)
+        advance(10); first.pause()                     // 10 s of rest done
+        first.awaitIdle()
+        val pause = repo.getWorkoutPhases(id).single { it.type == WorkoutPhase.TYPE_PAUSE }
+        assertNull(pause.endedAt)
+        assertEquals(benchId, pause.exerciseId)
+        // The rest stays open beside it
+        assertEquals(WorkoutPhase.TYPE_REST, repo.getOpenWorkoutPhase(id)?.type)
+        val live = first.state.value!!
+        first.close()
+
+        advance(600)                                   // the app was dead meanwhile
+        val second = controller()
+        second.restore()
+        assertEquals(live, second.state.value)
+        assertTrue(second.state.value!!.isPaused)
+        assertEquals(80_000L, second.state.value!!.remainingRestMillis(now.get()))
+
+        second.resume()
+        second.awaitIdle()
+        val resumed = repo.getWorkoutPhases(id).single { it.type == WorkoutPhase.TYPE_PAUSE }
+        assertEquals(WorkoutPhase.END_RESUME, resumed.endReason)
+        assertEquals(600_000L, resumed.durationMillis(0))
+        assertFalse(second.state.value!!.isPaused)
+        assertEquals(80_000L, second.state.value!!.remainingRestMillis(now.get()))
+        assertNull(repo.getWorkoutPhases(id).single { it.type == WorkoutPhase.TYPE_REST }.endedAt)
+
+        advance(20); second.pause()
+        advance(40); second.finish()                   // finished while paused
+        val phases = repo.getWorkoutPhases(id)
+        assertTrue(phases.all { it.endedAt != null })
+        assertEquals(WorkoutPhase.END_FINISH, phases.filter { it.type == WorkoutPhase.TYPE_PAUSE }.maxBy { it.startedAt }.endReason)
+        // 700 s in all, 640 s of it paused
+        assertEquals(60_000L, loadWorkoutSummary(repo, id)!!.durationMillis)
+    }
+
+    @Test
     fun restTimer_autoStartOff_givesExtraRestAndTheAlert() = runBlocking {
         val c = controller(sleep = { })
         c.start(routineId)

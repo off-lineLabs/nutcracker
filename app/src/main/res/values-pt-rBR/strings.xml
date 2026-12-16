@@ -55,8 +55,9 @@
     <string name="supplement_open_notification_settings">Configurações de notificações</string>
     <string name="notification_channel_supplements">Lembretes de suplementos</string>
     <string name="notification_channel_supplements_description">Lembretes diários para tomar seus suplementos</string>
-    <string name="notification_supplement_text">Hora de tomar</string>
-    <string name="notification_mark_taken">Marcar como tomado</string>
+    <string name="notification_supplement_title">Lembrete: %1$s</string>
+    <string name="notification_taken">Tomado</string>
+    <string name="notification_snooze">Lembrar em 30 min</string>
     <string name="supplement_reminder_at">Lembrete às %1$s</string>
     <string name="supplement_taken">Tomado</string>
     <string name="supplement_tile_toggle_action">Marcar como tomado ou não tomado</string>
@@ -155,7 +156,6 @@
     <string name="minutes">Minutos</string>
     <string name="next_day">Próximo dia</string>
     <string name="no_activities_today">Nenhuma atividade hoje</string>
-    <string name="no_exercises_found">Nenhum exercício encontrado</string>
     <string name="no_instructions_available">Nenhuma instrução disponível</string>
     <string name="no_meals_added">Nenhum alimento adicionado ainda</string>
     <string name="notes_optional">Notas (opcional)</string>
@@ -213,6 +213,7 @@
     <string name="terms_of_use">Termos de uso</string>
     <string name="theme">Tema</string>
     <string name="today">Hoje</string>
+    <string name="go_to_today">Ir para hoje</string>
     <string name="total_calories">Total de calorias</string>
     <string name="unit_cups">Xícaras (xícara)</string>
     <string name="unit_fluid_ounces">Onças fluidas (fl oz)</string>
@@ -380,9 +381,7 @@
     
     <!-- Search External Exercises Dialog -->
     <string name="search_found_exercises">Encontrados %1$d exercícios correspondentes aos seus filtros</string>
-    <string name="search_too_many_results">Muitos resultados (%1$d). Use mais filtros ou digite 3+ caracteres para reduzir.</string>
-    <string name="search_use_filters">Use filtros ou digite 3+ caracteres para pesquisar</string>
-    <string name="search_no_exercises_found">Nenhum exercício encontrado. Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="search_no_exercises_found">Nenhum exercício corresponde à sua pesquisa.</string>
     <string name="search_exercise_muscles">Músculos: %1$s</string>
     <string name="search_no_equipment">Sem equipamento</string>
     
@@ -437,6 +436,8 @@
     
     <string name="tutorial_calorie_ring_title">Rastreamento diário de calorias</string>
     <string name="tutorial_calorie_ring_description">Este anel mostra seu progresso diário de calorias. Você pode ver quantas calorias disponíveis ainda tem, quantas consumiu e seu objetivo diário.</string>
+    <string name="tutorial_bonus_description">Estes dois botões somam calorias ao orçamento do dia: o da esquerda, o que você gastou nos exercícios registrados; o da direita, a energia que seu corpo gasta digerindo as refeições (TEF). Toque para ligar ou desligar cada um.</string>
+    <string name="tutorial_bonus_title">Calorias bônus</string>
     
     <string name="tutorial_add_meal_title">Aba comida</string>
     <string name="tutorial_add_meal_description">Toque em Comida ou deslize para registrar alimentos. Pesquise, escaneie um código de barras para obter automaticamente os dados nutricionais de um produto, explore a base de alimentos ou use suas receitas.</string>
@@ -584,7 +585,7 @@
     <string name="failed_to_delete_pill_with_reason">Não foi possível excluir o suplemento. Tente novamente.</string>
     <string name="unable_to_process_food_info">Não foi possível ler as informações deste alimento</string>
     <string name="food_info_not_found_for_barcode">Nenhum alimento encontrado para este código de barras</string>
-    <string name="failed_to_fetch_food_info_with_reason">Não foi possível obter as informações do alimento. Verifique sua conexão e tente novamente.</string>
+    <string name="failed_to_fetch_food_info_with_reason">Não foi possível obter as informações do alimento. Tente novamente.</string>
     <string name="error_fetching_food_info">Não foi possível obter as informações do alimento. Tente novamente.</string>
     <string name="meal_saved_success">Alimento salvo</string>
     <string name="meal_saved_and_checked_in">Alimento salvo e registrado</string>
@@ -643,6 +644,11 @@
     <string name="source_searched">Pesquisado</string>
     <string name="source_manual">Manual</string>
     <string name="nova_group_format">NOVA %1$d</string>
+    <string name="nova_level_1">In natura</string>
+    <string name="nova_level_2">Ingrediente culinário</string>
+    <string name="nova_level_3">Processado</string>
+    <string name="nova_level_4">Ultraprocessado</string>
+    <string name="nova_level_description">NOVA %1$d: %2$s</string>
     <string name="unknown_meal">Alimento desconhecido</string>
     <string name="exercise_weight_label">Peso</string>
     <string name="datetime_error_hour">A hora deve estar entre 0 e 23</string>
@@ -702,6 +708,34 @@
     <string name="muscle_shoulders">Ombros</string>
     <string name="muscle_traps">Trapézio</string>
     <string name="muscle_triceps">Tríceps</string>
+    <string name="equipment_bands">Faixas elásticas</string>
+    <string name="equipment_barbell">Barra</string>
+    <string name="equipment_body_only">Peso corporal</string>
+    <string name="equipment_cable">Polia (cabo)</string>
+    <string name="equipment_dumbbell">Halter</string>
+    <string name="equipment_ez_curl_bar">Barra W</string>
+    <string name="equipment_exercise_ball">Bola suíça</string>
+    <string name="equipment_foam_roll">Rolo de espuma</string>
+    <string name="equipment_kettlebells">Kettlebell</string>
+    <string name="equipment_machine">Máquina</string>
+    <string name="equipment_medicine_ball">Bola medicinal</string>
+    <string name="equipment_other">Outro</string>
+    <string name="exercise_category_cardio">Cardio</string>
+    <string name="exercise_category_olympic_weightlifting">Levantamento olímpico</string>
+    <string name="exercise_category_plyometrics">Pliometria</string>
+    <string name="exercise_category_powerlifting">Powerlifting</string>
+    <string name="exercise_category_strength">Força</string>
+    <string name="exercise_category_stretching">Alongamento</string>
+    <string name="exercise_category_strongman">Strongman</string>
+    <string name="exercise_level_beginner">Iniciante</string>
+    <string name="exercise_level_intermediate">Intermediário</string>
+    <string name="exercise_level_expert">Avançado</string>
+    <string name="exercise_force_pull">Puxar</string>
+    <string name="exercise_force_push">Empurrar</string>
+    <string name="exercise_force_static">Estático</string>
+    <string name="exercise_mechanic_compound">Composto</string>
+    <string name="exercise_mechanic_isolation">Isolado</string>
+    <string name="exercise_preview_offline_note">Prévia · imagem completa indisponível offline</string>
     <string name="sort_label">Ordenar</string>
     <string name="group_label">Agrupar</string>
     <string name="sort_ascending">Crescente, toque para decrescente</string>
@@ -837,10 +871,13 @@
     <string name="workout_status_extra_rest">Descanso extra</string>
     <string name="workout_routine_complete">Rotina concluída</string>
     <string name="workout_done">Feito</string>
-    <string name="workout_rest_now">Descansar</string>
+    <string name="workout_pause">Pausar</string>
+    <string name="workout_paused">Pausado</string>
     <string name="workout_start_set">Iniciar</string>
     <string name="workout_set_with_name">%1$s · %2$s</string>
     <string name="workout_up_next">A seguir: %1$s</string>
+    <string name="workout_last_done_row">Feito: %1$s</string>
+    <string name="workout_next_row">A seguir: %1$s</string>
     <string name="workout_rest_minus">−15 s</string>
     <string name="workout_rest_plus">+15 s</string>
     <string name="workout_rest_minus_cd">Reduzir o descanso em 15 segundos</string>
@@ -953,7 +990,10 @@
     <string name="supplement_marked_not_taken">%1$s marcado como não tomado</string>
     <string name="supplement_edit_named">Editar %1$s</string>
     <string name="macro_lock_named">Bloquear %1$s</string>
-    <string name="search_error_friendly">Não foi possível pesquisar agora. Verifique sua conexão e tente novamente.</string>
+    <string name="search_error_friendly">Não foi possível pesquisar agora. Tente novamente.</string>
+    <string name="lookup_error_no_internet">Sem conexão com a internet. Conecte-se e tente novamente.</string>
+    <string name="lookup_error_unavailable">O Open Food Facts não está respondendo no momento. Tente novamente em instantes.</string>
+    <string name="search_no_results_hint">Tente usar menos palavras ou outro nome.</string>
     <string name="recipe_view_details">Ver detalhes</string>
     <string name="recipes_empty_title">Ainda não há receitas</string>
     <string name="recipes_empty_message">Combine alimentos que você já salvou em uma receita e registre com um toque.</string>
@@ -993,11 +1033,31 @@
     <string name="export_done">Concluir</string>
     <string name="tutorial_pane_title">Tour do app</string>
     <string name="tutorial_step_counter">%1$d de %2$d</string>
-    <string name="tutorial_scroll_hand_title">Mão para rolar</string>
+    <string name="tutorial_scroll_hand_title">Primeiro: qual mão?</string>
     <string name="tutorial_scroll_hand_description">Com qual polegar você rola as listas de comida e exercício? As rodas de números e as caixas de registro ficam do outro lado. Você pode mudar isso depois em Configurações.</string>
     <string name="failed_to_delete_check_in">Não foi possível excluir o registro. Tente novamente.</string>
     <string name="pair_dot_format">%1$s · %2$s</string>
     <string name="value_unit_format">%1$s %2$s</string>
     <string name="label_value_format">%1$s: %2$s</string>
     <string name="set_weight_reps_format">%1$s %2$s × %3$d</string>
+    <string name="settings_offline_title">Internet</string>
+    <string name="settings_offline_switch">Modo totalmente offline</string>
+    <string name="settings_offline_warning">Com esta opção ativada, a busca no banco de dados online de alimentos (Open Food Facts), a leitura de código de barras e as imagens de exercícios de melhor qualidade ficam indisponíveis. Nada do que já está no app é perdido, você sempre pode cadastrar alimentos manualmente e pode desativar isso quando quiser.</string>
+    <string name="offline_notice_title">A busca online está desativada</string>
+    <string name="offline_notice_message">O modo totalmente offline está ativado, então o banco de dados online de alimentos e a leitura de código de barras estão desativados.</string>
+    <string name="offline_notice_turn_off">Voltar a ficar online</string>
+    <string name="offline_notice_unavailable_cd">Indisponível no modo totalmente offline</string>
+    <string name="tutorial_offline_mode_title">Pergunta rápida: ficar conectado?</string>
+    <string name="tutorial_offline_mode_description">Os recursos online (busca no banco de alimentos, código de barras, imagens de exercícios melhores) precisam de internet. Você pode mudar isso em Configurações quando quiser.</string>
+    <string name="tutorial_offline_mode_connected">Ficar conectado</string>
+    <string name="tutorial_offline_mode_offline">Totalmente offline</string>
+    <string name="settings_cloud_backup_title">Backup do Android</string>
+    <string name="settings_cloud_backup_switch">Backup do Android (conta Google)</string>
+    <string name="settings_cloud_backup_explanation">Desativado por padrão. Quando ativado, o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos (cabo ou Wi-Fi). Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Quando desativado, o Android não faz backup nem transfere nada deste app. Para guardar suas fotos, use Exportar banco de dados.</string>
+    <string name="tutorial_cloud_backup_title">Aliás, fazer backup no Google?</string>
+    <string name="tutorial_cloud_backup_description">O Android pode copiar seu diário alimentar para a sua conta Google. As fotos nunca são incluídas. De qualquer forma, você pode exportar todos os seus dados quando quiser em Configurações › Banco de dados, e mudar esta escolha lá também.</string>
+    <string name="tutorial_cloud_backup_local">Manter tudo neste celular</string>
+    <string name="tutorial_cloud_backup_google">Fazer backup na minha conta Google</string>
+    <string name="faq_cloud_backup_q">Meus dados têm backup na nuvem?</string>
+    <string name="faq_cloud_backup_a">Só se você escolher. O backup do Android vem desativado, então nada sai do seu celular. Se você ativá-lo (Configurações, Backup do Android), o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos, pois ambos seguem a mesma opção. Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Ao desativar, novos backups deixam de ser feitos; um backup existente pode ser excluído da sua conta Google (Google Drive, Backups). Para guardar uma cópia completa com as fotos, use Exportar banco de dados em Configurações.</string>
 </resources>

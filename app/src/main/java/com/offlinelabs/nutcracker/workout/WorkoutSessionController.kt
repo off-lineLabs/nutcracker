@@ -148,7 +148,13 @@ class WorkoutSessionController(
 
     fun done() = send(WorkoutEvent.Done)
     fun startNow() = send(WorkoutEvent.StartNow)
-    fun restNow() = send(WorkoutEvent.RestNow)
+    /** Freezes the set/rest/workout clocks until [resume] (persisted, so it survives process death). */
+    fun pause() = send(WorkoutEvent.Pause)
+    fun resume() = send(WorkoutEvent.Resume)
+    /** Sets the last done set's reps (minutes for cardio) / weight in kg; null keeps one. Updates the stored set. */
+    fun editLastDone(reps: Int?, weight: Double?) = send(WorkoutEvent.EditLastDone(reps, weight))
+    /** Steps the last done set's values, resolved in the event loop so fast taps add up. */
+    fun adjustLastDone(repsDelta: Int = 0, weightDelta: Double = 0.0) = send(WorkoutEvent.AdjustLastDone(repsDelta, weightDelta))
     fun adjustRest(deltaSeconds: Int) = send(WorkoutEvent.AdjustRest(deltaSeconds))
     fun setRest(seconds: Int) = send(WorkoutEvent.SetRest(seconds))
     fun editCurrent(reps: Int?, weight: Double?) = send(WorkoutEvent.EditCurrent(reps, weight))
@@ -203,8 +209,8 @@ class WorkoutSessionController(
             }
             is Command.TimerFired -> {
                 val s = _state.value ?: return
-                // A stale timer (the rest changed or ended since it was scheduled) is ignored
-                if (s.phase != WorkoutPhaseKind.REST || s.isExtraRest || s.restOverAt != command.at) return
+                // A stale timer (the rest changed, ended or was paused since it was scheduled) is ignored
+                if (s.phase != WorkoutPhaseKind.REST || s.isExtraRest || s.isPaused || s.restOverAt != command.at) return
                 apply(WorkoutEngine.reduce(s, WorkoutEvent.RestTimeout, maxOf(clock(), command.at)))
             }
             is Command.Start -> command.result.complete(doStart(command.routineId))
@@ -331,6 +337,17 @@ class WorkoutSessionController(
                             plannedSeconds = effect.plannedSeconds
                         )
                     )
+                    is WorkoutEffect.OpenPause -> store.insertPhase(
+                        WorkoutPhase(
+                            sessionId = sessionId,
+                            type = WorkoutPhase.TYPE_PAUSE,
+                            exerciseId = effect.exerciseId,
+                            setIndex = effect.setIndex,
+                            startedAt = effect.at
+                        )
+                    )
+                    is WorkoutEffect.ClosePause -> store.closeOpenPause(sessionId, effect.endedAt, effect.reason)
+                    is WorkoutEffect.UpdateDoneSet -> updateDoneSet(transition.state, effect)
                     is WorkoutEffect.UpdateSession -> store.updateSessionPointer(sessionId, effect.currentExerciseId, effect.skippedIds)
                     is WorkoutEffect.UpdateRestPlanned -> store.setOpenRestPlanned(sessionId, effect.seconds)
                     is WorkoutEffect.ScheduleRestTimeout -> scheduleTimer(effect.at)
@@ -392,6 +409,22 @@ class WorkoutSessionController(
         val logId = store.checkInSets(sessionLog?.log?.id, newLog, listOf(newSet), kcalPerSet)
         val setId = store.getSetsForLog(logId).firstOrNull { it.setIndex == setIndex }?.id
         return StoredSet(setIndex, setId)
+    }
+
+    /**
+     * Writes the new values of a done set to its row (same id, so its phase still points at it) and
+     * recomputes its log's kcal the way [checkIn] does, from all the log's sets with the new reps.
+     */
+    private suspend fun updateDoneSet(state: WorkoutState, effect: WorkoutEffect.UpdateDoneSet) {
+        val setId = effect.setId ?: run {
+            AppLogger.w(TAG, "Done set ${effect.exerciseId}/${effect.setIndex} was never stored; not updating it")
+            return
+        }
+        val item = state.items.firstOrNull { it.exerciseId == effect.exerciseId } ?: return
+        val stored = store.getSet(setId) ?: return
+        val reps = store.getSetsForLog(stored.logId).map { if (it.id == setId) effect.reps else it.reps }
+        val kcalPerSet = workoutKcalPerSet(item.type, item.kcalPerUnit, reps)
+        store.updateSet(setId, effect.reps, effect.weight, kcalPerSet)
     }
 
     private fun scheduleTimer(at: Long) {

@@ -40,7 +40,59 @@ class SupplementReminderScheduler(context: Context) {
 
     fun cancel(pillId: Long) {
         alarmManager.cancel(alarmIntent(pillId))
+        cancelSnooze(pillId)
         remember(pillId, false)
+    }
+
+    /** Arms a one-off reminder ~30 min from now (inexact window). Replaces any pending snooze of the pill. */
+    fun snooze(pillId: Long) = armSnooze(pillId, snoozeTriggerMillis(System.currentTimeMillis()))
+
+    /** Forgets the pending snooze of [pillId] (fired, or the pill is gone / has no reminder). */
+    fun cancelSnooze(pillId: Long) {
+        alarmManager.cancel(snoozeIntent(pillId))
+        val all = snoozes().toMutableMap()
+        if (all.remove(pillId) != null) saveSnoozes(all)
+    }
+
+    private fun armSnooze(pillId: Long, triggerAt: Long) {
+        try {
+            alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAt, WINDOW_MILLIS, snoozeIntent(pillId))
+            saveSnoozes(snoozes() + (pillId to triggerAt))
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to schedule snooze for pill $pillId", e)
+        }
+    }
+
+    /** Re-arms persisted snoozes after boot / time change: see [decideSnoozeRearm]. */
+    private fun rearmSnoozes(validPillIds: Set<Long>) {
+        val now = System.currentTimeMillis()
+        snoozes().forEach { (pillId, at) ->
+            if (pillId !in validPillIds) {
+                cancelSnooze(pillId)
+                return@forEach
+            }
+            when (val d = decideSnoozeRearm(at, now)) {
+                is SnoozeRearm.At -> armSnooze(pillId, d.triggerAtMillis)
+                SnoozeRearm.Drop -> cancelSnooze(pillId)
+            }
+        }
+    }
+
+    private fun snoozes(): Map<Long, Long> =
+        decodeSnoozes(prefs.getStringSet(KEY_SNOOZES, emptySet()).orEmpty())
+
+    private fun saveSnoozes(map: Map<Long, Long>) {
+        prefs.edit().putStringSet(KEY_SNOOZES, encodeSnoozes(map)).apply()
+    }
+
+    private fun snoozeIntent(pillId: Long): PendingIntent {
+        val intent = Intent(appContext, SupplementReminderReceiver::class.java)
+            .setAction(ACTION_REMIND_SNOOZED)
+            .putExtra(EXTRA_PILL_ID, pillId)
+        return PendingIntent.getBroadcast(
+            appContext, requestCode(pillId), intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
     }
 
     /** Re-creates every alarm from the database and cancels alarms of pills that no longer exist. */
@@ -51,6 +103,7 @@ class SupplementReminderScheduler(context: Context) {
             val currentIds = pills.map { it.id }.toSet()
             knownIds().filterNot { it in currentIds }.forEach { cancel(it) }
             pills.forEach { schedule(it) }
+            rearmSnoozes(pills.filter { it.reminderMinutes != null }.map { it.id }.toSet())
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to reschedule supplement reminders", e)
         }
@@ -79,9 +132,12 @@ class SupplementReminderScheduler(context: Context) {
         private const val TAG = "SupplementReminders"
         private const val PREFS_NAME = "supplement_reminders"
         private const val KEY_IDS = "scheduled_pill_ids"
+        private const val KEY_SNOOZES = "snoozes"
         private const val WINDOW_MILLIS = 10 * 60_000L
 
         const val ACTION_REMIND = "com.offlinelabs.nutcracker.action.SUPPLEMENT_REMINDER"
+        const val ACTION_REMIND_SNOOZED = "com.offlinelabs.nutcracker.action.SUPPLEMENT_REMINDER_SNOOZED"
+        const val ACTION_SNOOZE = "com.offlinelabs.nutcracker.action.SUPPLEMENT_SNOOZE"
         const val ACTION_MARK_TAKEN = "com.offlinelabs.nutcracker.action.SUPPLEMENT_MARK_TAKEN"
         const val EXTRA_PILL_ID = "pill_id"
 

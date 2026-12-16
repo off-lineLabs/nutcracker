@@ -9,6 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.offlinelabs.nutcracker.FoodLogApplication
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.data.network.NetworkStatus
+import com.offlinelabs.nutcracker.data.service.FoodLookupError
+import com.offlinelabs.nutcracker.data.service.FoodLookupErrorClassifier
 import com.offlinelabs.nutcracker.data.mapper.FoodInfoMapper
 import com.offlinelabs.nutcracker.data.model.FoodInfo
 import com.offlinelabs.nutcracker.data.model.Meal
@@ -152,9 +155,15 @@ private fun DashboardState.BarcodeScanDialogHost() {
                         },
                         onFailure = { error ->
                             AppLogger.exception("DashboardScreen", "Failed to fetch food info", error, mapOf("barcode" to barcode))
-                            snackbarHostState.showSnackbar(
-                                message = context.getString(R.string.failed_to_fetch_food_info_with_reason)
-                            )
+                            val message = when (
+                                FoodLookupErrorClassifier.classify(error, NetworkStatus.hasInternet(context))
+                            ) {
+                                FoodLookupError.NotFound -> R.string.food_info_not_found_for_barcode
+                                FoodLookupError.NoInternet -> R.string.lookup_error_no_internet
+                                FoodLookupError.ServiceUnavailable -> R.string.lookup_error_unavailable
+                                else -> R.string.failed_to_fetch_food_info_with_reason
+                            }
+                            snackbarHostState.showSnackbar(message = context.getString(message))
                         }
                     )
                 } catch (e: Exception) {

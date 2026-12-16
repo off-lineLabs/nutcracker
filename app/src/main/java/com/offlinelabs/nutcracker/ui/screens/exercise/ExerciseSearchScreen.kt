@@ -72,10 +72,14 @@ import com.offlinelabs.nutcracker.data.model.ExternalExercise
 import com.offlinelabs.nutcracker.data.service.ExternalExerciseService
 import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.ui.components.dialogs.ExternalExerciseDetailsDialog
+import com.offlinelabs.nutcracker.ui.components.categoryLabel
+import com.offlinelabs.nutcracker.ui.components.equipmentLabel
 import com.offlinelabs.nutcracker.ui.components.muscleLabel
 import com.offlinelabs.nutcracker.ui.components.rememberMuscleLabeler
 import com.offlinelabs.nutcracker.ui.navigation.AppNavigator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val EquipmentOptions = listOf(
     "body only", "dumbbell", "barbell", "kettlebells", "machine",
@@ -107,16 +111,23 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
     var muscle by rememberSaveable { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<ExternalExercise>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    // The whole database sorted by name for the current language, built once
+    var sortedAll by remember { mutableStateOf<List<ExternalExercise>?>(null) }
     var matchCount by remember { mutableIntStateOf(0) }
     // The exercise whose details are open (its id survives rotation; the result list is looked up again)
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(query, equipment, muscle) {
-        isLoading = true
-        delay(300) // debounce typing
-        val matches = filterExternalExercises(service.getAllExercises(), ExerciseSearchFilters(query, equipment, muscle))
+        if (query.isNotEmpty()) delay(300) // debounce typing
+        val all = sortedAll ?: withContext(Dispatchers.Default) {
+            sortExercisesAlphabetically(service.getAllExercises())
+        }.also { sortedAll = it }
+        // Filtering keeps the alphabetical order of [all]
+        val matches = withContext(Dispatchers.Default) {
+            filterExternalExercises(all, ExerciseSearchFilters(query, equipment, muscle))
+        }
         matchCount = matches.size
-        results = if (shouldListResults(matches.size, query)) matches else emptyList()
+        results = matches
         isLoading = false
     }
 
@@ -156,7 +167,7 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
                     selected = equipment,
                     placeholder = stringResource(R.string.equipment),
                     options = EquipmentOptions,
-                    optionLabel = { it.replaceFirstChar { c -> c.uppercase() } },
+                    optionLabel = { equipmentLabel(it) },
                     onSelect = { equipment = it }
                 )
                 FilterMenuChip(
@@ -168,7 +179,7 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
                 )
             }
 
-            if (matchCount > MANY_RESULTS) {
+            if (matchCount > MANY_RESULTS && (query.isNotEmpty() || equipment != null || muscle != null)) {
                 Text(
                     text = stringResource(R.string.search_found_exercises, matchCount),
                     style = MaterialTheme.typography.bodySmall,
@@ -178,14 +189,6 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
-                val hint: String? = when {
-                    isLoading -> null
-                    results.isNotEmpty() -> null
-                    query.length < 3 && matchCount > MANY_RESULTS -> stringResource(R.string.search_too_many_results, matchCount)
-                    query.length < 3 && matchCount == 0 && query.isEmpty() -> stringResource(R.string.search_use_filters)
-                    query.length >= 3 -> stringResource(R.string.search_no_exercises_found)
-                    else -> stringResource(R.string.no_exercises_found)
-                }
                 when {
                     isLoading && results.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     results.isNotEmpty() -> LazyColumn(
@@ -197,7 +200,7 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
                             ExternalExerciseCard(exercise, service) { detailsId = exercise.id }
                         }
                     }
-                    hint != null -> Column(
+                    else -> Column(
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -209,7 +212,7 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = hint,
+                            text = stringResource(R.string.search_no_exercises_found),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -317,7 +320,7 @@ private fun ExternalExerciseCard(exercise: ExternalExercise, service: ExternalEx
         ) {
             if (exercise.images.isNotEmpty()) {
                 AsyncImage(
-                    model = service.getImageUrl(exercise.images.first()),
+                    model = service.thumbnailModel(exercise.id),
                     contentDescription = stringResource(R.string.exercise_image),
                     modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                     contentScale = ContentScale.Crop
@@ -339,7 +342,11 @@ private fun ExternalExerciseCard(exercise: ExternalExercise, service: ExternalEx
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = stringResource(R.string.pair_dot_format, exercise.category, exercise.equipment ?: stringResource(R.string.search_no_equipment)),
+                    text = stringResource(
+                        R.string.pair_dot_format,
+                        categoryLabel(exercise.category),
+                        exercise.equipment?.let { equipmentLabel(it) } ?: stringResource(R.string.search_no_equipment)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

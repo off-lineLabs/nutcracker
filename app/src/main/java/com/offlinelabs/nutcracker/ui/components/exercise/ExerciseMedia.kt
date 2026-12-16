@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,9 +54,13 @@ fun ExerciseImageSlideshow(
     exerciseImageService: ExerciseImageService?,
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
-    autoAdvanceMillis: Long? = null
+    autoAdvanceMillis: Long? = null,
+    recoveryExerciseId: Long = 0L,
+    recoveryName: String? = null
 ) {
     val pagerState = rememberPagerState { imagePaths.size }
+    // Saved files can be gone (backup restore): show the bundled thumbnail and restore them
+    val recovered = if (recoveryName != null) rememberRecoveredImages(recoveryExerciseId, recoveryName, imagePaths) else null
 
     if (autoAdvanceMillis != null && imagePaths.size > 1) {
         LaunchedEffect(imagePaths, autoAdvanceMillis) {
@@ -79,8 +84,19 @@ fun ExerciseImageSlideshow(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                val imageFile = exerciseImageService?.getImageFile(imagePaths[page])
-                if (imageFile != null) {
+                val imageFile = remember(recovered?.version, imagePaths[page]) {
+                    exerciseImageService?.getImageFile(imagePaths[page])
+                }
+                if (imageFile == null && recovered?.thumbnail != null) {
+                    AsyncImage(
+                        model = recovered.thumbnail,
+                        contentDescription = stringResource(R.string.exercise_image_numbered, page + 1),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (imageFile != null) {
                     AsyncImage(
                         model = imageFile,
                         contentDescription = stringResource(R.string.exercise_image_numbered, page + 1),

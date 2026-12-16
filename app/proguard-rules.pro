@@ -24,9 +24,6 @@
 -keep class com.offlinelabs.nutcracker.data.model.GreenScore { *; }
 -keep class com.offlinelabs.nutcracker.data.model.Nutriscore { *; }
 
-# --- External exercise search (data/service/ExternalExerciseService.kt) ---
-# exercises.json is deserialized by Gson. These classes have no @SerializedName,
-# so the JSON keys map to the Kotlin property names directly: field names must
-# not be obfuscated.
--keep class com.offlinelabs.nutcracker.data.service.ExercisesResponse { *; }
--keep class com.offlinelabs.nutcracker.data.model.ExternalExercise { *; }
+# --- External exercise search ---
+# The exercise list is bundled in assets and parsed with Gson's tree API
+# (data/exercise/BundledExerciseParser.kt): no reflection, so no keep rules needed.

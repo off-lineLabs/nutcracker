@@ -1,5 +1,10 @@
 package com.offlinelabs.nutcracker.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restaurant
@@ -10,7 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextAlign
+import com.offlinelabs.nutcracker.ui.theme.fabExerciseColor
+import com.offlinelabs.nutcracker.ui.theme.fabMealColor
+import com.offlinelabs.nutcracker.ui.theme.onTabPillColor
+import com.offlinelabs.nutcracker.ui.theme.tabHomeColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -87,30 +98,67 @@ fun FilterableHistoryView(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // Filter chips: labelled, with a selected state (S-049)
+        // Filter chips: labelled, with a selected state (S-049). On narrow rows (small screens, large
+        // font scales, long pt-BR/es-ES words) all chips drop their icon so the labels keep full size.
+        val mealsLabel = stringResource(R.string.meals)
+        val allLabel = stringResource(R.string.all)
+        val exercisesLabel = stringResource(R.string.exercises)
+        val chipLabelStyle = MaterialTheme.typography.labelLarge
+        val textMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        var rowWidthPx by remember { mutableIntStateOf(0) }
+        val labels = listOf(mealsLabel, allLabel, exercisesLabel)
+        fun widestAt(style: androidx.compose.ui.text.TextStyle) = with(density) {
+            labels.maxOf { textMeasurer.measure(it, style, maxLines = 1, softWrap = false).size.width }.toDp()
+        }
+        val chipWidth = with(density) { (rowWidthPx.toDp() - 16.dp) / 3 }
+        // icon + gap + chip paddings + slack
+        val showChipIcons = rowWidthPx == 0 ||
+            widestAt(chipLabelStyle) + FilterChipDefaults.IconSize + 40.dp <= chipWidth
+        // One font size for all three chips: the largest (down to 9sp) at which the widest label fits.
+        val chipFontSize = if (rowWidthPx == 0 || showChipIcons) chipLabelStyle.fontSize else {
+            var size = chipLabelStyle.fontSize.value
+            while (size > 9f && widestAt(chipLabelStyle.copy(fontSize = size.sp)) + 32.dp > chipWidth) size -= 0.5f
+            size.sp
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 16.dp)
+                .onSizeChanged { rowWidthPx = it.width }
+                .padding(vertical = 8.dp)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Same order as the bottom bar: Food, Home, Exercise
             HistoryFilterChip(
-                text = stringResource(R.string.exercises),
-                isSelected = selectedFilter == HistoryFilter.EXERCISES,
-                onClick = { selectedFilter = HistoryFilter.EXERCISES },
-                painter = painterResource(R.drawable.ic_sprint)
-            )
-            HistoryFilterChip(
-                text = stringResource(R.string.all),
-                isSelected = selectedFilter == HistoryFilter.ALL,
-                onClick = { selectedFilter = HistoryFilter.ALL }
-            )
-            HistoryFilterChip(
-                text = stringResource(R.string.meals),
+                text = mealsLabel,
                 isSelected = selectedFilter == HistoryFilter.MEALS,
                 onClick = { selectedFilter = HistoryFilter.MEALS },
-                icon = Icons.Filled.Restaurant
+                accent = fabMealColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                icon = Icons.Filled.Restaurant,
+                showIcon = showChipIcons,
+                fontSize = chipFontSize
+            )
+            HistoryFilterChip(
+                text = allLabel,
+                isSelected = selectedFilter == HistoryFilter.ALL,
+                onClick = { selectedFilter = HistoryFilter.ALL },
+                accent = tabHomeColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                fontSize = chipFontSize
+            )
+            HistoryFilterChip(
+                text = exercisesLabel,
+                isSelected = selectedFilter == HistoryFilter.EXERCISES,
+                onClick = { selectedFilter = HistoryFilter.EXERCISES },
+                accent = fabExerciseColor(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                painter = painterResource(R.drawable.ic_sprint),
+                showIcon = showChipIcons,
+                fontSize = chipFontSize
             )
         }
         
@@ -205,25 +253,53 @@ private fun HistoryFilterChip(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    accent: Color,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    painter: Painter? = null
+    painter: Painter? = null,
+    showIcon: Boolean = true,
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified
 ) {
+    // Selected: the tab's pill colour. Unselected: a soft tint of it, so the link to the tab stays visible.
+    val onSelected = onTabPillColor(accent)
+    val onUnselected = MaterialTheme.colorScheme.onSurface
+    val labelStyle = MaterialTheme.typography.labelLarge
     FilterChip(
         selected = isSelected,
         onClick = onClick,
         modifier = modifier,
-        label = { Text(text = text, maxLines = 1) },
-        leadingIcon = if (icon == null && painter == null) null else {
+        label = {
+            // One line at the row's shared size (never broken mid-word); ellipsis only below 9sp.
+            Text(
+                text = text,
+                style = labelStyle,
+                fontSize = fontSize,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        leadingIcon = if (!showIcon || (icon == null && painter == null)) null else {
             {
                 icon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                 painter?.let { Icon(painter = it, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             }
         },
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = isSelected,
+            borderColor = accent,
+            selectedBorderColor = accent
+        ),
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = accent.copy(alpha = 0.16f),
+            labelColor = onUnselected,
+            iconColor = onUnselected,
+            selectedContainerColor = accent,
+            selectedLabelColor = onSelected,
+            selectedLeadingIconColor = onSelected
         )
     )
 }

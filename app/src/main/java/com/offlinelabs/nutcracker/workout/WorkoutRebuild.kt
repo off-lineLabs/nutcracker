@@ -95,6 +95,24 @@ fun rebuildState(
     val withDone = attachDoneSets(items, todaySetsByExercise, zone)
     val itemIds = withDone.mapTo(HashSet()) { it.exerciseId }
     val skipped = session.skippedIds().filter { it in itemIds }.distinct()
+
+    // Pauses: PAUSE rows sit beside the ACTIVE/REST rows; an open one means the workout is paused
+    val pauses = phases.filter { it.type == WorkoutPhase.TYPE_PAUSE }
+    val timed = phases.filter { it.type != WorkoutPhase.TYPE_PAUSE }
+    val openPause = pauses.filter { it.endedAt == null }.maxWithOrNull(compareBy({ it.startedAt }, { it.id }))
+    val closedPauses = pauses.filter { it.endedAt != null }
+    /** Finished pause time since [from] (the running phase's share). */
+    fun pausedSince(from: Long): Long =
+        closedPauses.sumOf { (it.endedAt!! - maxOf(it.startedAt, from)).coerceAtLeast(0L) }
+
+    // The set the last Done stored, still editable in the rest after it / once complete
+    val lastClosed = timed.filter { it.endedAt != null }.maxWithOrNull(compareBy({ it.endedAt }, { it.id }))
+    val lastDone = lastClosed?.takeIf { it.endReason == WorkoutPhase.END_DONE }?.setId?.let { setId ->
+        withDone.firstNotNullOfOrNull { item ->
+            item.doneSets.firstOrNull { it.setId == setId }?.let { DoneRef(item.exerciseId, it.setIndex) }
+        }
+    }
+
     val base = WorkoutState(
         sessionId = session.id,
         routineId = session.routineId,
@@ -106,9 +124,11 @@ fun rebuildState(
         phase = WorkoutPhaseKind.COMPLETE,
         phaseStartedAt = now,
         skippedIds = skipped,
-        settings = settings
+        settings = settings,
+        pausedAt = openPause?.startedAt,
+        pausedMillis = closedPauses.sumOf { it.durationMillis(now) }
     )
-    val open = phases.filter { it.endedAt == null }.maxWithOrNull(compareBy({ it.startedAt }, { it.id }))
+    val open = timed.filter { it.endedAt == null }.maxWithOrNull(compareBy({ it.startedAt }, { it.id }))
     val pointer = withDone.indexOfFirst { it.exerciseId == session.currentExerciseId }
         .takeIf { it >= 0 }
         ?: open?.exerciseId?.let { id -> withDone.indexOfFirst { it.exerciseId == id } }?.takeIf { it >= 0 }
@@ -119,13 +139,20 @@ fun rebuildState(
         // lost before the phase row: the session's pointer if it's pending, else the first remaining
         val p = pointer?.takeIf { !withDone[it].isDone && withDone[it].exerciseId !in skipped }
             ?: base.nextRemainingIndex(-1)
-            ?: return Transition(base.copy(phaseStartedAt = phases.mapNotNull { it.endedAt }.maxOrNull() ?: now))
+            ?: run {
+                val completedAt = timed.mapNotNull { it.endedAt }.maxOrNull() ?: now
+                return Transition(
+                    base.copy(phaseStartedAt = completedAt, phasePausedMillis = pausedSince(completedAt), lastDone = lastDone)
+                )
+            }
         val item = withDone[p]
+        // Paused: the new set starts (frozen) where the pause began
+        val at = openPause?.startedAt?.coerceAtMost(now) ?: now
         return Transition(
-            base.copy(currentIndex = p, phase = WorkoutPhaseKind.ACTIVE, phaseStartedAt = now),
+            base.copy(currentIndex = p, phase = WorkoutPhaseKind.ACTIVE, phaseStartedAt = at),
             listOf(
                 WorkoutEffect.UpdateSession(item.exerciseId, skipped),
-                WorkoutEffect.OpenPhase(WorkoutPhase.TYPE_ACTIVE, item.exerciseId, item.nextSetIndex, now)
+                WorkoutEffect.OpenPhase(WorkoutPhase.TYPE_ACTIVE, item.exerciseId, item.nextSetIndex, at)
             )
         )
     }
@@ -137,24 +164,38 @@ fun rebuildState(
         )
     }
 
+    val phasePaused = pausedSince(open.startedAt)
     return when (open.type) {
         WorkoutPhase.TYPE_REST -> {
             val rest = base.copy(
                 currentIndex = pointer,
                 phase = WorkoutPhaseKind.REST,
                 phaseStartedAt = open.startedAt,
+                phasePausedMillis = phasePaused,
                 restPlannedSeconds = open.plannedSeconds ?: settings.restSeconds,
-                isExtraRest = false
+                isExtraRest = false,
+                lastDone = lastDone
             )
-            if (now >= rest.restOverAt!!) {
-                val tr = WorkoutEngine.reduce(rest, WorkoutEvent.RestTimeout, now)
-                Transition(tr.state, tr.effects.filter { it != WorkoutEffect.PlayRestOverAlert })
-            } else {
-                Transition(rest, listOf(WorkoutEffect.ScheduleRestTimeout(rest.restOverAt!!)))
+            val over = rest.restOverAt!!
+            when {
+                // Paused before the rest ran out: still counting down after Resume (no timer meanwhile)
+                rest.isPaused && rest.effectiveNow(now) < over -> Transition(rest)
+                // Paused after it ran out (auto-start off: extra rest; Pause times an over rest out first)
+                rest.isPaused -> Transition(rest.copy(isExtraRest = true))
+                now >= over -> {
+                    val tr = WorkoutEngine.reduce(rest, WorkoutEvent.RestTimeout, now)
+                    Transition(tr.state, tr.effects.filter { it != WorkoutEffect.PlayRestOverAlert })
+                }
+                else -> Transition(rest, listOf(WorkoutEffect.ScheduleRestTimeout(over)))
             }
         }
         else -> Transition(
-            base.copy(currentIndex = pointer, phase = WorkoutPhaseKind.ACTIVE, phaseStartedAt = open.startedAt)
+            base.copy(
+                currentIndex = pointer,
+                phase = WorkoutPhaseKind.ACTIVE,
+                phaseStartedAt = open.startedAt,
+                phasePausedMillis = phasePaused
+            )
         )
     }
 }

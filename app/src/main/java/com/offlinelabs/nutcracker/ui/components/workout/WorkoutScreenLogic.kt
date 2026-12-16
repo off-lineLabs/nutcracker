@@ -23,6 +23,30 @@ fun phaseCue(state: WorkoutState): PhaseCue = when (state.phase) {
     WorkoutPhaseKind.COMPLETE -> PhaseCue.COMPLETE
 }
 
+/** What the Start button will begin; the "Next:" row of the rest screen. */
+sealed interface NextUp {
+    /** Another set of the exercise just worked on: "Set [number] of [total]". */
+    data class NextSet(val number: Int, val total: Int) : NextUp
+
+    /** The first set of a different exercise. */
+    data class NextExercise(val name: String) : NextUp
+}
+
+/** The upcoming set/exercise while resting (incl. extra rest); null while exercising or when complete. */
+fun nextUp(state: WorkoutState): NextUp? {
+    if (state.phase != WorkoutPhaseKind.REST) return null
+    val item = state.currentItem ?: return null
+    val last = state.lastDoneSet
+    val label = state.setLabel
+    return if (last != null && last.item.exerciseId == item.exerciseId && label != null) {
+        NextUp.NextSet(label.number, label.total)
+    } else NextUp.NextExercise(item.name)
+}
+
+/** The "Done:" row (last checked-in set, editable) shows during rest, extra rest and when complete. */
+fun showDoneRow(state: WorkoutState): Boolean =
+    state.phase != WorkoutPhaseKind.ACTIVE && state.lastDoneSet != null
+
 /** Rest adjustment step of the chips, in seconds. */
 const val REST_STEP_SECONDS = 15
 

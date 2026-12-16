@@ -43,12 +43,24 @@ class WorkoutRebuildTest {
                     state = state.withCheckedInSet(e.exerciseId, e.setIndex, e.setIndex, id)
                 }
                 is WorkoutEffect.ClosePhase -> phases.replaceAll {
-                    if (it.endedAt == null) it.copy(endedAt = e.endedAt, endReason = e.reason, setId = if (e.attachCheckedInSet) lastSetId else it.setId) else it
+                    if (it.endedAt == null && it.type != WorkoutPhase.TYPE_PAUSE) {
+                        it.copy(endedAt = e.endedAt, endReason = e.reason, setId = if (e.attachCheckedInSet) lastSetId else it.setId)
+                    } else it
                 }
                 is WorkoutEffect.OpenPhase -> phases += WorkoutPhase(
                     id = nextPhaseId++, sessionId = session.id, type = e.type, exerciseId = e.exerciseId,
                     setIndex = e.setIndex, startedAt = e.startedAt, plannedSeconds = e.plannedSeconds
                 )
+                is WorkoutEffect.OpenPause -> phases += WorkoutPhase(
+                    id = nextPhaseId++, sessionId = session.id, type = WorkoutPhase.TYPE_PAUSE,
+                    exerciseId = e.exerciseId, setIndex = e.setIndex, startedAt = e.at
+                )
+                is WorkoutEffect.ClosePause -> phases.replaceAll {
+                    if (it.endedAt == null && it.type == WorkoutPhase.TYPE_PAUSE) it.copy(endedAt = e.endedAt, endReason = e.reason) else it
+                }
+                is WorkoutEffect.UpdateDoneSet -> sets[e.exerciseId]?.replaceAll {
+                    if (it.id == e.setId) it.copy(reps = e.reps, weight = e.weight) else it
+                }
                 is WorkoutEffect.UpdateSession -> session = session.copy(
                     currentExerciseId = e.currentExerciseId, skippedExerciseIds = WorkoutSession.encodeSkippedIds(e.skippedIds)
                 )
@@ -168,6 +180,67 @@ class WorkoutRebuildTest {
         assertEquals(WorkoutPhaseKind.REST, r.state.phase)
         assertEquals(1, r.state.currentIndex) // bench (2 sets) done -> push-ups
         assertEquals(r.state, r.rebuild(sec(40)).state)
+    }
+
+    @Test
+    fun pausedDuringRest_rebuildsPaused_withThePausedTotals() {
+        val r = Run(autoStart = false)
+        r.on(WorkoutEvent.Pause, sec(10)); r.on(WorkoutEvent.Resume, sec(40))   // 30 s in the set
+        r.on(WorkoutEvent.Done, sec(60))                                        // rest from 60 (90 s)
+        r.on(WorkoutEvent.Pause, sec(70)); r.on(WorkoutEvent.Resume, sec(100))  // 30 s in the rest
+        r.on(WorkoutEvent.Pause, sec(110))                                      // 20 s of rest done
+        val rebuilt = r.rebuild(sec(5000))
+        assertEquals(r.state, rebuilt.state)
+        assertTrue(rebuilt.effects.isEmpty()) // no timer while paused
+        assertTrue(rebuilt.state.isPaused)
+        assertEquals(60_000L, rebuilt.state.pausedMillis)
+        assertEquals(30_000L, rebuilt.state.phasePausedMillis)
+        assertEquals(70_000L, rebuilt.state.remainingRestMillis(sec(5000)))
+        assertEquals(50_000L, rebuilt.state.workoutElapsedMillis(sec(5000)))
+        assertEquals(DoneRef(1, 0), rebuilt.state.lastDone)
+
+        // Resuming the rebuilt state goes on like the live one
+        val live = WorkoutEngine.reduce(r.state, WorkoutEvent.Resume, sec(5000))
+        assertEquals(live, WorkoutEngine.reduce(rebuilt.state, WorkoutEvent.Resume, sec(5000)))
+        assertEquals(WorkoutEffect.ScheduleRestTimeout(sec(5070)), live.effects.last())
+    }
+
+    @Test
+    fun pausedDuringActive_andInExtraRest_andComplete_rebuild() {
+        val active = Run(autoStart = false)
+        active.on(WorkoutEvent.Pause, sec(5)); active.on(WorkoutEvent.Resume, sec(15))
+        active.on(WorkoutEvent.Pause, sec(20))
+        assertEquals(active.state, active.rebuild(sec(900)).state)
+        assertEquals(10_000L, active.rebuild(sec(900)).state.activeElapsedMillis(sec(900)))
+
+        val extra = Run(autoStart = false)
+        extra.on(WorkoutEvent.Done, sec(30))
+        extra.on(WorkoutEvent.RestTimeout, sec(120))
+        extra.on(WorkoutEvent.Pause, sec(130))
+        val rebuiltExtra = extra.rebuild(sec(900))
+        assertEquals(extra.state, rebuiltExtra.state)
+        assertTrue(rebuiltExtra.state.isExtraRest)
+
+        val complete = Run(autoStart = false)
+        complete.on(WorkoutEvent.Skip, sec(10))  // bench
+        complete.on(WorkoutEvent.Skip, sec(20))  // push-ups -> run
+        complete.on(WorkoutEvent.Done, sec(200)) // complete
+        complete.on(WorkoutEvent.Pause, sec(300))
+        val rebuiltComplete = complete.rebuild(sec(900))
+        assertEquals(complete.state, rebuiltComplete.state)
+        assertEquals(DoneRef(3, 0), rebuiltComplete.state.lastDone)
+        assertTrue(rebuiltComplete.effects.isEmpty())
+    }
+
+    @Test
+    fun lastDoneSet_isRebuilt_withItsEditedValues() {
+        val r = Run(autoStart = false)
+        r.on(WorkoutEvent.Done, sec(30))
+        r.on(WorkoutEvent.EditLastDone(12, 47.5), sec(40))
+        assertEquals(12, r.db.sets.getValue(1).single().reps)
+        val rebuilt = r.rebuild(sec(50))
+        assertEquals(r.state, rebuilt.state)
+        assertEquals(DoneSet(0, 12, 47.5, sec(30), 100), rebuilt.state.lastDoneSet!!.set)
     }
 
     @Test

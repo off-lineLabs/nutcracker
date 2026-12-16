@@ -43,8 +43,9 @@ class HomeLayoutLogicTest {
     }
 
     @Test
-    fun header_staysOnOneRowOnWidePhonesAtDefaultScale_andStacksAtLargeScale() {
-        assertFalse(headerNeedsTwoRows(widthDp = 412f, fontScale = 1f))
+    fun header_staysOnOneRowOnWideScreens_andStacksOnPhonesAndAtLargeScale() {
+        assertFalse(headerNeedsTwoRows(widthDp = 480f, fontScale = 1f))
+        assertTrue(headerNeedsTwoRows(widthDp = 412f, fontScale = 1f))
         assertTrue(headerNeedsTwoRows(widthDp = 360f, fontScale = 1f))
         assertTrue(headerNeedsTwoRows(widthDp = 412f, fontScale = 2f))
     }

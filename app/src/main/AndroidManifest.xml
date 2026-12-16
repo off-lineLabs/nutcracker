@@ -4,6 +4,8 @@
 
     <!-- Internet permission for fetching exercise data -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells "no internet connection" apart from "server busy" in food lookups -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     
     <!-- Camera permission for barcode scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -29,6 +31,8 @@
     <application
     android:name=".FoodLogApplication"
     android:allowBackup="true"
+    android:backupAgent=".backup.AppBackupAgent"
+    android:fullBackupOnly="true"
     android:enableOnBackInvokedCallback="true"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:fullBackupContent="@xml/backup_rules"
@@ -66,6 +70,9 @@
             android:exported="false" />
         <receiver
             android:name=".reminders.MarkSupplementTakenReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".reminders.SnoozeSupplementReceiver"
             android:exported="false" />
         <!-- Exported only so the system can deliver these broadcasts; unexpected actions are ignored in code -->
         <receiver

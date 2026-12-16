@@ -156,6 +156,12 @@ interface FoodLogRepository {
      * from [newLog]; the check-in's summary and kcal ([kcalPerSet] each) follow its sets.
      */
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
+    suspend fun getSetById(setId: Long): ExerciseSet?
+    /**
+     * Changes a ticked set's reps and weight in place (same row id); its check-in's summary and kcal
+     * ([kcalPerSet] each) follow. Nothing happens when the set is gone.
+     */
+    suspend fun updateExerciseSet(setId: Long, reps: Int, weight: Double, kcalPerSet: Double)
     /** Unticks one set; a check-in left without sets is removed. */
     suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double)
     /** Unticks one set like [uncheckSet] and returns what was removed (null if nothing), for [restoreUncheckedSet]. */
@@ -191,8 +197,10 @@ interface FoodLogRepository {
     suspend fun closeWorkoutPhase(id: Long, endedAt: Long, endReason: String)
     /** Finishes the session and closes its open phase with reason FINISH. */
     suspend fun finishWorkoutSession(id: Long, endedAt: Long)
-    /** Closes the session's open phase with [endReason]; [setId] (when given) is the set it produced. */
+    /** Closes the session's open ACTIVE/REST phase with [endReason]; [setId] (when given) is the set it produced. */
     suspend fun closeOpenWorkoutPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?)
+    /** Closes the session's open PAUSE row with [endReason]. */
+    suspend fun closeOpenWorkoutPause(sessionId: Long, endedAt: Long, endReason: String)
     /** The session's open rest gets [plannedSeconds]. */
     suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int)
     suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>)
@@ -462,6 +470,9 @@ class OfflineFoodLogRepository(
     override fun getSetsForDate(date: String): Flow<List<ExerciseSet>> = exerciseLogDao.getSetsForDate(date)
     override suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long =
         exerciseLogDao.checkInSets(sessionLogId, newLog, sets, kcalPerSet)
+    override suspend fun getSetById(setId: Long): ExerciseSet? = exerciseLogDao.getSetById(setId)
+    override suspend fun updateExerciseSet(setId: Long, reps: Int, weight: Double, kcalPerSet: Double) =
+        exerciseLogDao.updateSet(setId, reps, weight, kcalPerSet)
     override suspend fun uncheckSet(logId: Long, setIndex: Int, kcalPerSet: Double) =
         exerciseLogDao.uncheckSet(logId, setIndex, kcalPerSet)
     override suspend fun uncheckSetForUndo(logId: Long, setIndex: Int, kcalPerSet: Double): UncheckedSet? =
@@ -499,6 +510,8 @@ class OfflineFoodLogRepository(
     override suspend fun finishWorkoutSession(id: Long, endedAt: Long) = workoutDao.finishSession(id, endedAt)
     override suspend fun closeOpenWorkoutPhase(sessionId: Long, endedAt: Long, endReason: String, setId: Long?) =
         workoutDao.closeOpenPhase(sessionId, endedAt, endReason, setId)
+    override suspend fun closeOpenWorkoutPause(sessionId: Long, endedAt: Long, endReason: String) =
+        workoutDao.closeOpenPause(sessionId, endedAt, endReason)
     override suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int) =
         workoutDao.setOpenRestPlanned(sessionId, plannedSeconds)
     override suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>) =

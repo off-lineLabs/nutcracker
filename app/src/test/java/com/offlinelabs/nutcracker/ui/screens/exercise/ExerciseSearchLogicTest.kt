@@ -2,7 +2,6 @@ package com.offlinelabs.nutcracker.ui.screens.exercise
 
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,9 +35,9 @@ class ExerciseSearchLogicTest {
     }
 
     @Test
-    fun resultsAreListedWhenFewOrWhenTheQueryIsTyped() {
-        assertTrue(shouldListResults(MAX_UNTYPED_RESULTS, ""))
-        assertFalse(shouldListResults(MAX_UNTYPED_RESULTS + 1, "ba"))
-        assertTrue(shouldListResults(MAX_UNTYPED_RESULTS + 1, "bar"))
+    fun sortsAlphabeticallyIgnoringCaseAndAccents() {
+        val list = listOf(ex("1", "zottman curl", null, emptyList()), ex("2", "Ábaco", null, emptyList()), ex("3", "Bench", null, emptyList()), ex("4", "abdominal", null, emptyList()))
+        val collator = java.text.Collator.getInstance(java.util.Locale.ENGLISH)
+        assertEquals(listOf("Ábaco", "abdominal", "Bench", "zottman curl"), sortExercisesAlphabetically(list, collator).map { it.name })
     }
 }

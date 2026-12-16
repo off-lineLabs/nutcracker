@@ -1,6 +1,7 @@
 package com.offlinelabs.nutcracker.ui.screens.exercise
 
 import com.offlinelabs.nutcracker.data.model.ExternalExercise
+import java.text.Collator
 
 /** Filters of the exercise database search; null or empty means "any". */
 data class ExerciseSearchFilters(
@@ -28,12 +29,14 @@ fun filterExternalExercises(all: List<ExternalExercise>, filters: ExerciseSearch
         matchesQuery && matchesEquipment && matchesMuscle && matchesCategory
     }
 
-/** Most matches listed without a typed query: more than this asks the user to narrow down. */
-const val MAX_UNTYPED_RESULTS = 15
-
-/** Above this many matches the screen shows "N exercises found". */
+/** Above this many matches the screen shows "N exercises found" (once a query or filter is set). */
 const val MANY_RESULTS = 30
 
-/** Matches are listed when there are few of them, or once the user typed 3+ characters. */
-fun shouldListResults(matchCount: Int, query: String): Boolean =
-    matchCount <= MAX_UNTYPED_RESULTS || query.length >= 3
+/**
+ * [exercises] ordered by name for the user's language ([Collator]: accents and case are handled the
+ * way the locale expects). The sort is stable, so equal names keep their order.
+ */
+fun sortExercisesAlphabetically(
+    exercises: List<ExternalExercise>,
+    collator: Comparator<Any> = Collator.getInstance()
+): List<ExternalExercise> = exercises.sortedWith { a, b -> collator.compare(a.name, b.name) }

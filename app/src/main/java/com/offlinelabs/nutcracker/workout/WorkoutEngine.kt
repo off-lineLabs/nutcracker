@@ -4,7 +4,14 @@ import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.data.model.WorkoutPhase
 import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 
-/** Something the user (or the rest timer) did. */
+/**
+ * Something the user (or the rest timer) did.
+ *
+ * While paused ([WorkoutState.isPaused]) only [Resume], [Finish], the value edits ([EditCurrent],
+ * [AdjustCurrent], [EditLastDone], [AdjustLastDone]) and the settings ([AdjustRest], [SetRest],
+ * [SetAutoStart]: stored, but they never start a set or time a rest out until [Resume]) do anything.
+ * [Done], [StartNow], [Skip], [JumpTo], [RestTimeout] and a second [Pause] are ignored.
+ */
 sealed interface WorkoutEvent {
     /** ACTIVE: check the current set in with the shown values, then rest (or complete). */
     data object Done : WorkoutEvent
@@ -12,11 +19,26 @@ sealed interface WorkoutEvent {
     /** REST: end the rest early (MANUAL_START) and start the next set. */
     data object StartNow : WorkoutEvent
 
-    /** ACTIVE: rest without checking in (REST_NOW); the same set stays pending. */
-    data object RestNow : WorkoutEvent
-
     /** The rest countdown reached 0 (sent by the controller's timer). Ignored before restOverAt. */
     data object RestTimeout : WorkoutEvent
+
+    /**
+     * Freezes the workout (any phase): the set's count-up, the rest countdown and the workout time
+     * stop until [Resume]. A rest already over is timed out first, as the timer would have.
+     */
+    data object Pause : WorkoutEvent
+
+    /** Ends the pause: the clocks go on from where they stopped (a running rest is rescheduled). */
+    data object Resume : WorkoutEvent
+
+    /**
+     * Sets the values of the last done set ([WorkoutState.lastDoneSet]); null keeps a value. Reps are
+     * minutes for cardio. Reps >= 0, cardio minutes >= 1, weight >= 0 (and only for strength).
+     */
+    data class EditLastDone(val reps: Int?, val weight: Double?) : WorkoutEvent
+
+    /** Steps the last done set's values (resolved when processed, so fast taps add up); clamped like [EditLastDone]. */
+    data class AdjustLastDone(val repsDelta: Int, val weightDelta: Double) : WorkoutEvent
 
     /** Rest time += [deltaSeconds] (the running rest and future ones). */
     data class AdjustRest(val deltaSeconds: Int) : WorkoutEvent
@@ -59,13 +81,28 @@ sealed interface WorkoutEffect {
     ) : WorkoutEffect
 
     /**
-     * Close the session's open phase with [reason] (WorkoutPhase.END_*) at [endedAt]. With
+     * Close the session's open ACTIVE/REST phase (never the PAUSE row) with [reason] (WorkoutPhase.END_*) at [endedAt]. With
      * [attachCheckedInSet], its setId is the set stored by the preceding [CheckInSet].
      */
     data class ClosePhase(val reason: String, val endedAt: Long, val attachCheckedInSet: Boolean = false) : WorkoutEffect
 
     /** Store a done set (reps are minutes for cardio; weight 0 unless strength) at [at]. */
     data class CheckInSet(val exerciseId: Long, val setIndex: Int, val reps: Int, val weight: Double, val at: Long) : WorkoutEffect
+
+    /**
+     * A stored done set got new values: update row [setId] (null: it was never stored, nothing to
+     * write) and its log's summary and kcal.
+     */
+    data class UpdateDoneSet(val exerciseId: Long, val setIndex: Int, val setId: Long?, val reps: Int, val weight: Double) : WorkoutEffect
+
+    /**
+     * Insert an open PAUSE row from [at], alongside the open ACTIVE/REST phase (which stays open).
+     * [exerciseId]/[setIndex] are the current set's (null/0 when complete).
+     */
+    data class OpenPause(val at: Long, val exerciseId: Long?, val setIndex: Int) : WorkoutEffect
+
+    /** Close the open PAUSE row with [reason] (WorkoutPhase.END_RESUME or END_FINISH) at [endedAt]. */
+    data class ClosePause(val reason: String, val endedAt: Long) : WorkoutEffect
 
     /** Update the session row's pointer (null = complete) and skipped list. */
     data class UpdateSession(val currentExerciseId: Long?, val skippedIds: List<Long>) : WorkoutEffect
@@ -116,25 +153,33 @@ object WorkoutEngine {
         }
     }
 
-    fun reduce(state: WorkoutState, event: WorkoutEvent, now: Long): Transition = when (event) {
-        WorkoutEvent.Done -> done(state, now)
-        WorkoutEvent.StartNow -> startNow(state, now)
-        WorkoutEvent.RestNow -> restNow(state, now)
-        WorkoutEvent.RestTimeout -> restTimeout(state, now)
-        is WorkoutEvent.AdjustRest -> {
-            val base = if (state.phase == WorkoutPhaseKind.REST) state.restPlannedSeconds else state.settings.restSeconds
-            setRest(state, base + event.deltaSeconds, now)
+    fun reduce(state: WorkoutState, event: WorkoutEvent, now: Long): Transition {
+        // While paused, nothing that moves the workout on (see WorkoutEvent)
+        if (state.isPaused) when (event) {
+            WorkoutEvent.Done, WorkoutEvent.StartNow, WorkoutEvent.RestTimeout, WorkoutEvent.Skip,
+            WorkoutEvent.Pause, is WorkoutEvent.JumpTo -> return Transition(state)
+            else -> Unit
         }
-        is WorkoutEvent.SetRest -> setRest(state, event.seconds, now)
-        is WorkoutEvent.EditCurrent -> edit(state, event)
-        is WorkoutEvent.AdjustCurrent -> adjust(state, event, now)
-        is WorkoutEvent.JumpTo -> jumpTo(state, event.exerciseId, now)
-        WorkoutEvent.Skip -> skip(state, now)
-        WorkoutEvent.Finish -> Transition(
-            state,
-            listOf(WorkoutEffect.CancelRestTimeout, WorkoutEffect.FinishSession(now))
-        )
-        is WorkoutEvent.SetAutoStart -> setAutoStart(state, event.enabled, now)
+        return when (event) {
+            WorkoutEvent.Done -> done(state, now)
+            WorkoutEvent.StartNow -> startNow(state, now)
+            WorkoutEvent.RestTimeout -> restTimeout(state, now)
+            WorkoutEvent.Pause -> pause(state, now)
+            WorkoutEvent.Resume -> resume(state, now)
+            is WorkoutEvent.AdjustRest -> {
+                val base = if (state.phase == WorkoutPhaseKind.REST) state.restPlannedSeconds else state.settings.restSeconds
+                setRest(state, base + event.deltaSeconds, now)
+            }
+            is WorkoutEvent.SetRest -> setRest(state, event.seconds, now)
+            is WorkoutEvent.EditCurrent -> edit(state, event)
+            is WorkoutEvent.AdjustCurrent -> adjust(state, event, now)
+            is WorkoutEvent.EditLastDone -> editLastDone(state, event.reps, event.weight)
+            is WorkoutEvent.AdjustLastDone -> adjustLastDone(state, event)
+            is WorkoutEvent.JumpTo -> jumpTo(state, event.exerciseId, now)
+            WorkoutEvent.Skip -> skip(state, now)
+            WorkoutEvent.Finish -> finish(state, now)
+            is WorkoutEvent.SetAutoStart -> setAutoStart(state, event.enabled, now)
+        }
     }
 
     // ----- Events -----
@@ -154,7 +199,8 @@ object WorkoutEngine {
         val s1 = s.copy(
             items = s.items.toMutableList().also { it[s.currentIndex] = newItem },
             editReps = null,
-            editWeight = null
+            editWeight = null,
+            lastDone = DoneRef(item.exerciseId, setIndex)
         )
         val effects = mutableListOf<WorkoutEffect>(
             WorkoutEffect.CheckInSet(item.exerciseId, setIndex, reps, weight, now),
@@ -178,18 +224,76 @@ object WorkoutEngine {
         return Transition(startActive(s, s.currentIndex, now, effects, keepEdits = true), effects)
     }
 
-    private fun restNow(s: WorkoutState, now: Long): Transition {
-        if (s.phase != WorkoutPhaseKind.ACTIVE || s.currentItem == null) return Transition(s)
-        val effects = mutableListOf<WorkoutEffect>(WorkoutEffect.ClosePhase(WorkoutPhase.END_REST_NOW, now))
-        return Transition(startRest(s, now, effects), effects)
-    }
-
     private fun restTimeout(s: WorkoutState, now: Long): Transition {
         val over = s.restOverAt ?: return Transition(s)
         if (s.isExtraRest || now < over) return Transition(s)
         val effects = mutableListOf<WorkoutEffect>()
         val next = timeOut(s, effects)
         return Transition(next, effects)
+    }
+
+    private fun pause(s: WorkoutState, now: Long): Transition {
+        val effects = mutableListOf<WorkoutEffect>()
+        var st = s
+        if (st.phase == WorkoutPhaseKind.REST && !st.isExtraRest) {
+            // A rest that is already over (its timer just hasn't fired) times out first
+            if (now >= st.restOverAt!!) st = timeOut(st, effects)
+            if (st.phase == WorkoutPhaseKind.REST && !st.isExtraRest) effects += WorkoutEffect.CancelRestTimeout
+        }
+        val item = st.currentItem
+        effects += WorkoutEffect.OpenPause(now, item?.exerciseId, if (item != null) st.currentSetIndex else 0)
+        return Transition(st.copy(pausedAt = now), effects)
+    }
+
+    private fun resume(s: WorkoutState, now: Long): Transition {
+        val at = s.pausedAt ?: return Transition(s)
+        val paused = (now - at).coerceAtLeast(0L)
+        var st = s.copy(
+            pausedAt = null,
+            pausedMillis = s.pausedMillis + paused,
+            phasePausedMillis = s.phasePausedMillis + paused
+        )
+        val effects = mutableListOf<WorkoutEffect>(WorkoutEffect.ClosePause(WorkoutPhase.END_RESUME, now))
+        if (st.phase == WorkoutPhaseKind.REST && !st.isExtraRest) {
+            val over = st.restOverAt!!
+            // Only when the rest was shortened during the pause: time out now, not in the past
+            if (now >= over) st = timeOut(st, effects, at = now) else effects += WorkoutEffect.ScheduleRestTimeout(over)
+        }
+        return Transition(st, effects)
+    }
+
+    private fun finish(s: WorkoutState, now: Long): Transition {
+        val effects = mutableListOf<WorkoutEffect>(WorkoutEffect.CancelRestTimeout)
+        if (s.isPaused) effects += WorkoutEffect.ClosePause(WorkoutPhase.END_FINISH, now)
+        effects += WorkoutEffect.FinishSession(now)
+        return Transition(s, effects)
+    }
+
+    private fun editLastDone(s: WorkoutState, reps: Int?, weight: Double?): Transition {
+        val last = s.lastDoneSet ?: return Transition(s)
+        val type = last.item.type
+        val newReps = (reps ?: last.set.reps).coerceAtLeast(if (type == ExerciseType.CARDIO) 1 else 0)
+        val newWeight = if (type != ExerciseType.STRENGTH) 0.0 else roundWeight(weight ?: last.set.weight)
+        if (newReps == last.set.reps && newWeight == last.set.weight) return Transition(s)
+        val items = s.items.map { item ->
+            if (item.exerciseId != last.item.exerciseId) item
+            else item.copy(doneSets = item.doneSets.map {
+                if (it === last.set) it.copy(reps = newReps, weight = newWeight) else it
+            })
+        }
+        return Transition(
+            s.copy(items = items),
+            listOf(WorkoutEffect.UpdateDoneSet(last.item.exerciseId, last.set.setIndex, last.set.setId, newReps, newWeight))
+        )
+    }
+
+    private fun adjustLastDone(s: WorkoutState, e: WorkoutEvent.AdjustLastDone): Transition {
+        val set = s.lastDoneSet?.set ?: return Transition(s)
+        return editLastDone(
+            s,
+            if (e.repsDelta == 0) null else set.reps + e.repsDelta,
+            if (e.weightDelta == 0.0) null else set.weight + e.weightDelta
+        )
     }
 
     private fun setRest(s: WorkoutState, seconds: Int, now: Long): Transition {
@@ -200,6 +304,11 @@ object WorkoutEngine {
         st = st.copy(restPlannedSeconds = n)
         effects += WorkoutEffect.UpdateRestPlanned(n)
         val over = st.restOverAt!!
+        if (st.isPaused) {
+            // No timer runs while paused; Resume reschedules or times out
+            if (st.effectiveNow(now) < over) st = st.copy(isExtraRest = false)
+            return Transition(st, effects)
+        }
         if (now >= over) {
             effects += WorkoutEffect.CancelRestTimeout
             if (!st.isExtraRest) st = timeOut(st, effects)
@@ -223,7 +332,7 @@ object WorkoutEngine {
             else -> (s.currentReps + e.repsDelta).coerceAtLeast(0)
         }
         val weight = if (e.weightDelta == 0.0 || item.type != ExerciseType.STRENGTH) null else {
-            Math.round((s.currentWeight + e.weightDelta).coerceAtLeast(0.0) * 100) / 100.0
+            roundWeight(s.currentWeight + e.weightDelta)
         }
         return Transition(s.copy(editReps = reps ?: s.editReps, editWeight = weight ?: s.editWeight))
     }
@@ -244,7 +353,7 @@ object WorkoutEngine {
         val item = s.currentItem ?: return Transition(s)
         val effects = mutableListOf<WorkoutEffect>()
         closeForMove(s, WorkoutPhase.END_SKIP, now, effects)
-        val st = s.copy(skippedIds = s.skippedIds + item.exerciseId)
+        val st = s.copy(skippedIds = s.skippedIds + item.exerciseId, lastDone = null)
         val next = st.nextRemainingIndex(s.currentIndex)
             ?: return Transition(complete(st, now, effects), effects)
         effects += WorkoutEffect.UpdateSession(st.items[next].exerciseId, st.skippedIds)
@@ -254,7 +363,8 @@ object WorkoutEngine {
     private fun setAutoStart(s: WorkoutState, enabled: Boolean, now: Long): Transition {
         val st = s.copy(settings = s.settings.copy(autoStart = enabled))
         val effects = mutableListOf<WorkoutEffect>(WorkoutEffect.PersistAutoStart(enabled))
-        if (enabled && st.phase == WorkoutPhaseKind.REST && st.isExtraRest) {
+        // While paused it's only stored: no set starts until Resume (and Resume doesn't auto-start one)
+        if (enabled && !st.isPaused && st.phase == WorkoutPhaseKind.REST && st.isExtraRest) {
             effects += WorkoutEffect.CancelRestTimeout
             effects += WorkoutEffect.ClosePhase(WorkoutPhase.END_AUTO_START, now)
             return Transition(startActive(st, st.currentIndex, now, effects, keepEdits = true), effects)
@@ -264,12 +374,11 @@ object WorkoutEngine {
 
     // ----- Building blocks -----
 
-    /** The countdown is over: auto-start ACTIVE at restOverAt, or extra rest; the alert in both cases. */
-    private fun timeOut(s: WorkoutState, effects: MutableList<WorkoutEffect>): WorkoutState {
-        val over = s.restOverAt!!
+    /** The countdown is over: auto-start ACTIVE [at] (restOverAt), or extra rest; the alert in both cases. */
+    private fun timeOut(s: WorkoutState, effects: MutableList<WorkoutEffect>, at: Long = s.restOverAt!!): WorkoutState {
         val next = if (s.settings.autoStart) {
-            effects += WorkoutEffect.ClosePhase(WorkoutPhase.END_AUTO_START, over)
-            startActive(s, s.currentIndex, over, effects, keepEdits = true)
+            effects += WorkoutEffect.ClosePhase(WorkoutPhase.END_AUTO_START, at)
+            startActive(s, s.currentIndex, at, effects, keepEdits = true)
         } else {
             s.copy(isExtraRest = true)
         }
@@ -300,10 +409,12 @@ object WorkoutEngine {
             currentIndex = index,
             phase = WorkoutPhaseKind.ACTIVE,
             phaseStartedAt = at,
+            phasePausedMillis = 0L,
             restPlannedSeconds = 0,
             isExtraRest = false,
             editReps = if (keepEdits) s.editReps else null,
-            editWeight = if (keepEdits) s.editWeight else null
+            editWeight = if (keepEdits) s.editWeight else null,
+            lastDone = null
         )
         val item = st.items[index]
         effects += WorkoutEffect.OpenPhase(WorkoutPhase.TYPE_ACTIVE, item.exerciseId, item.nextSetIndex, at)
@@ -316,6 +427,7 @@ object WorkoutEngine {
         val st = s.copy(
             phase = WorkoutPhaseKind.REST,
             phaseStartedAt = now,
+            phasePausedMillis = 0L,
             restPlannedSeconds = planned,
             isExtraRest = false
         )
@@ -332,10 +444,14 @@ object WorkoutEngine {
             currentIndex = -1,
             phase = WorkoutPhaseKind.COMPLETE,
             phaseStartedAt = now,
+            phasePausedMillis = 0L,
             restPlannedSeconds = 0,
             isExtraRest = false,
             editReps = null,
             editWeight = null
         )
     }
+
+    /** Weight >= 0, rounded to 0.01 kg. */
+    private fun roundWeight(kg: Double): Double = Math.round(kg.coerceAtLeast(0.0) * 100) / 100.0
 }
