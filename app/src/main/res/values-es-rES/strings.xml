@@ -436,6 +436,8 @@
     
     <string name="tutorial_calorie_ring_title">Seguimiento diario de calorías</string>
     <string name="tutorial_calorie_ring_description">Puedes ver cuántas calorías disponibles te quedan, cuántas has consumido y tu objetivo diario.</string>
+    <string name="tutorial_bonus_description">Estos dos botones suman calorías al presupuesto del día: el de la izquierda, lo que quemaste en los ejercicios registrados; el de la derecha, la energía que tu cuerpo gasta al digerir las comidas (TEF). Tócalos para activar o desactivar cada uno.</string>
+    <string name="tutorial_bonus_title">Calorías extra</string>
     
     <string name="tutorial_add_meal_title">Pestaña comida</string>
     <string name="tutorial_add_meal_description">Toca Comida o desliza para registrar alimentos. Busca, escanea un código de barras para obtener automáticamente los datos nutricionales de un producto, explora la base de datos de alimentos o usa tus recetas.</string>
@@ -1031,7 +1033,7 @@
     <string name="export_done">Listo</string>
     <string name="tutorial_pane_title">Recorrido de la app</string>
     <string name="tutorial_step_counter">%1$d de %2$d</string>
-    <string name="tutorial_scroll_hand_title">Mano para desplazarte</string>
+    <string name="tutorial_scroll_hand_title">Primero, ¿qué mano?</string>
     <string name="tutorial_scroll_hand_description">¿Con qué pulgar te desplazas por las listas de comida y ejercicio? Las ruedas de números y las casillas de registro van en el otro lado. Puedes cambiarlo después en Ajustes.</string>
     <string name="failed_to_delete_check_in">No se pudo eliminar el registro. Inténtalo de nuevo.</string>
     <string name="pair_dot_format">%1$s · %2$s</string>
@@ -1045,15 +1047,15 @@
     <string name="offline_notice_message">El modo totalmente sin conexión está activado, así que la base de datos de alimentos en línea y la lectura de códigos de barras están desactivadas.</string>
     <string name="offline_notice_turn_off">Volver a conectarse</string>
     <string name="offline_notice_unavailable_cd">No disponible en modo totalmente sin conexión</string>
-    <string name="tutorial_offline_mode_title">¿Seguir conectado?</string>
+    <string name="tutorial_offline_mode_title">Una pregunta rápida: ¿seguir conectado?</string>
     <string name="tutorial_offline_mode_description">Las funciones en línea (búsqueda en la base de alimentos, códigos de barras, mejores imágenes de ejercicios) necesitan internet. Puedes cambiarlo en Ajustes cuando quieras.</string>
     <string name="tutorial_offline_mode_connected">Seguir conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente sin conexión</string>
     <string name="settings_cloud_backup_title">Copia de seguridad de Android</string>
     <string name="settings_cloud_backup_switch">Copia de seguridad de Android (cuenta de Google)</string>
     <string name="settings_cloud_backup_explanation">Desactivada por defecto. Si la activas, Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos (cable o Wi-Fi). Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Si está desactivada, Android no copia ni transfiere nada de esta app. Para conservar tus fotos, usa Exportar base de datos.</string>
-    <string name="tutorial_cloud_backup_title">¿Hacer copia de seguridad?</string>
-    <string name="tutorial_cloud_backup_description">Android puede copiar tu diario de comidas a tu cuenta de Google. Las fotos nunca se incluyen. Puedes cambiarlo en Ajustes cuando quieras.</string>
+    <string name="tutorial_cloud_backup_title">Por cierto, ¿copia de seguridad en Google?</string>
+    <string name="tutorial_cloud_backup_description">Android puede copiar tu diario de comidas a tu cuenta de Google. Las fotos nunca se incluyen. En cualquier caso, puedes exportar todos tus datos cuando quieras en Configuración › Base de datos, y cambiar esta elección allí también.</string>
     <string name="tutorial_cloud_backup_local">Mantener todo en este teléfono</string>
     <string name="tutorial_cloud_backup_google">Copia de seguridad en mi cuenta de Google</string>
     <string name="faq_cloud_backup_q">¿Se hace copia de mis datos en la nube?</string>

@@ -515,6 +515,8 @@
     
     <string name="tutorial_calorie_ring_title">Daily calorie tracking</string>
     <string name="tutorial_calorie_ring_description">This ring shows your daily calorie progress. You can see how many calories you still have available, how many you’ve consumed, and your daily goal.</string>
+    <string name="tutorial_bonus_description">These two add calories to today\'s budget: the left one what you burned in your logged exercises, the right one the energy your body spends digesting your meals (TEF). Tap to turn each on or off.</string>
+    <string name="tutorial_bonus_title">Bonus calories</string>
     
     <string name="tutorial_add_meal_title">Food tab</string>
     <string name="tutorial_add_meal_description">Tap Food or swipe to check in food. Search, scan a barcode to automatically get a product’s nutritional data, browse the food database or use your recipes.</string>
@@ -1102,7 +1104,7 @@
     <string name="export_done">Done</string>
     <string name="tutorial_pane_title">App tour</string>
     <string name="tutorial_step_counter">%1$d of %2$d</string>
-    <string name="tutorial_scroll_hand_title">Scrolling hand</string>
+    <string name="tutorial_scroll_hand_title">First, which hand?</string>
     <string name="tutorial_scroll_hand_description">Which thumb do you scroll the food and exercise lists with? The number wheels and check-in boxes go on the other side. You can change this later in Settings.</string>
     <string name="failed_to_delete_check_in">Couldn\'t delete the check-in. Try again.</string>
     <string name="pair_dot_format">%1$s · %2$s</string>
@@ -1116,15 +1118,15 @@
     <string name="offline_notice_message">Fully offline mode is on, so the online food database and barcode lookups are disabled.</string>
     <string name="offline_notice_turn_off">Go back online</string>
     <string name="offline_notice_unavailable_cd">Unavailable in fully offline mode</string>
-    <string name="tutorial_offline_mode_title">Stay connected?</string>
+    <string name="tutorial_offline_mode_title">Quick question: stay connected?</string>
     <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
     <string name="tutorial_offline_mode_connected">Stay connected</string>
     <string name="tutorial_offline_mode_offline">Fully offline</string>
     <string name="settings_cloud_backup_title">Android backup</string>
     <string name="settings_cloud_backup_switch">Android backup (Google account)</string>
     <string name="settings_cloud_backup_explanation">Off by default. When on, Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer (cable or Wi-Fi). Photos, exported backup files and app logs are never included. When off, Android backs up and transfers nothing from this app. To keep your photos, use Export database.</string>
-    <string name="tutorial_cloud_backup_title">Back up your data?</string>
-    <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. You can change this in Settings any time.</string>
+    <string name="tutorial_cloud_backup_title">By the way, back up to Google?</string>
+    <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. Either way, you can export all your data yourself any time in Settings › Database, and change this choice there too.</string>
     <string name="tutorial_cloud_backup_local">Keep everything on this phone</string>
     <string name="tutorial_cloud_backup_google">Back up to my Google account</string>
     <string name="faq_cloud_backup_q">Is my data backed up to the cloud?</string>

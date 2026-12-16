@@ -436,6 +436,8 @@
     
     <string name="tutorial_calorie_ring_title">Rastreamento diário de calorias</string>
     <string name="tutorial_calorie_ring_description">Este anel mostra seu progresso diário de calorias. Você pode ver quantas calorias disponíveis ainda tem, quantas consumiu e seu objetivo diário.</string>
+    <string name="tutorial_bonus_description">Estes dois botões somam calorias ao orçamento do dia: o da esquerda, o que você gastou nos exercícios registrados; o da direita, a energia que seu corpo gasta digerindo as refeições (TEF). Toque para ligar ou desligar cada um.</string>
+    <string name="tutorial_bonus_title">Calorias bônus</string>
     
     <string name="tutorial_add_meal_title">Aba comida</string>
     <string name="tutorial_add_meal_description">Toque em Comida ou deslize para registrar alimentos. Pesquise, escaneie um código de barras para obter automaticamente os dados nutricionais de um produto, explore a base de alimentos ou use suas receitas.</string>
@@ -1031,7 +1033,7 @@
     <string name="export_done">Concluir</string>
     <string name="tutorial_pane_title">Tour do app</string>
     <string name="tutorial_step_counter">%1$d de %2$d</string>
-    <string name="tutorial_scroll_hand_title">Mão para rolar</string>
+    <string name="tutorial_scroll_hand_title">Primeiro: qual mão?</string>
     <string name="tutorial_scroll_hand_description">Com qual polegar você rola as listas de comida e exercício? As rodas de números e as caixas de registro ficam do outro lado. Você pode mudar isso depois em Configurações.</string>
     <string name="failed_to_delete_check_in">Não foi possível excluir o registro. Tente novamente.</string>
     <string name="pair_dot_format">%1$s · %2$s</string>
@@ -1045,15 +1047,15 @@
     <string name="offline_notice_message">O modo totalmente offline está ativado, então o banco de dados online de alimentos e a leitura de código de barras estão desativados.</string>
     <string name="offline_notice_turn_off">Voltar a ficar online</string>
     <string name="offline_notice_unavailable_cd">Indisponível no modo totalmente offline</string>
-    <string name="tutorial_offline_mode_title">Ficar conectado?</string>
+    <string name="tutorial_offline_mode_title">Pergunta rápida: ficar conectado?</string>
     <string name="tutorial_offline_mode_description">Os recursos online (busca no banco de alimentos, código de barras, imagens de exercícios melhores) precisam de internet. Você pode mudar isso em Configurações quando quiser.</string>
     <string name="tutorial_offline_mode_connected">Ficar conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente offline</string>
     <string name="settings_cloud_backup_title">Backup do Android</string>
     <string name="settings_cloud_backup_switch">Backup do Android (conta Google)</string>
     <string name="settings_cloud_backup_explanation">Desativado por padrão. Quando ativado, o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos (cabo ou Wi-Fi). Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Quando desativado, o Android não faz backup nem transfere nada deste app. Para guardar suas fotos, use Exportar banco de dados.</string>
-    <string name="tutorial_cloud_backup_title">Fazer backup dos dados?</string>
-    <string name="tutorial_cloud_backup_description">O Android pode copiar seu diário alimentar para a sua conta Google. As fotos nunca são incluídas. Você pode mudar isso em Configurações quando quiser.</string>
+    <string name="tutorial_cloud_backup_title">Aliás, fazer backup no Google?</string>
+    <string name="tutorial_cloud_backup_description">O Android pode copiar seu diário alimentar para a sua conta Google. As fotos nunca são incluídas. De qualquer forma, você pode exportar todos os seus dados quando quiser em Configurações › Banco de dados, e mudar esta escolha lá também.</string>
     <string name="tutorial_cloud_backup_local">Manter tudo neste celular</string>
     <string name="tutorial_cloud_backup_google">Fazer backup na minha conta Google</string>
     <string name="faq_cloud_backup_q">Meus dados têm backup na nuvem?</string>

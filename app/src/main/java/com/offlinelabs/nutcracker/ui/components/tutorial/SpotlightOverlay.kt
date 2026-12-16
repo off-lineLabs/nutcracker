@@ -109,6 +109,22 @@ fun SpotlightOverlay(
         label = "spotlight_height"
     )
     
+    // Extra spotlights don't slide: they fade in once the main one has arrived, and vanish on leaving
+    var extrasShown by remember { mutableStateOf(false) }
+    val extrasReducedMotion = rememberTutorialReducedMotion()
+    LaunchedEffect(stepIndex, step.extraTargets.isNotEmpty()) {
+        extrasShown = false
+        if (step.extraTargets.isNotEmpty()) {
+            if (!extrasReducedMotion) delay(SPOTLIGHT_SETTLE_MILLIS)
+            extrasShown = true
+        }
+    }
+    val extrasAlpha by animateFloatAsState(
+        targetValue = if (extrasShown) 1f else 0f,
+        animationSpec = if (extrasShown) tween(250) else snap(),
+        label = "spotlight_extras"
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -167,6 +183,16 @@ fun SpotlightOverlay(
                         blendMode = BlendMode.Clear
                     )
                 }
+                // Extra spotlights (e.g. both bonus buttons): fixed, faded in by extrasAlpha
+                step.extraTargets.forEach { (center, extraSize) ->
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = extrasAlpha),
+                        topLeft = Offset(center.x - extraSize.width / 2, center.y - extraSize.height / 2),
+                        size = extraSize,
+                        cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                        blendMode = BlendMode.DstOut
+                    )
+                }
             }
         } else {
             // For steps without target, show darker overlay to match other steps
@@ -206,7 +232,11 @@ fun SpotlightOverlay(
                 onNext = onNext,
                 onSkip = onSkip,
                 onPrevious = onPrevious,
-                targetOffset = finalOffset ?: Offset.Zero,
+                // With several spotlights the card centres between them (same row: the main one's y)
+                targetOffset = finalOffset?.let { main ->
+                    if (step.extraTargets.isEmpty()) main
+                    else Offset((main.x + step.extraTargets.sumOf { it.first.x.toDouble() }.toFloat()) / (1 + step.extraTargets.size), main.y)
+                } ?: Offset.Zero,
                 targetHeightPx = finalSize?.height ?: 0f,
                 cardVisible = cardSettled,
                 cardAlpha = cardAlpha,
