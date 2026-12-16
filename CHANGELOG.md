@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.3.0] - 2026-12-15
+## [2.3.0] - 2026-12-16
 
 ### Added
 - A "back to today" button in the middle of the top bar, greyed out when today is already shown
@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The workout screen's "Rest" button (rest without logging the set) is replaced by Pause, and the reps and weight buttons are a bit smaller
 - Supplement reminders read "Reminder: <supplement>" with "Taken" and "Remind me in 30 min"
 - A slimmer bottom bar with just the icons (the tab names show during the tutorial)
+- The tutorial spreads its three questions through the tour (scrolling hand first, internet after the tabs, backup near the end) and introduces the bonus-calorie buttons
 - Food rows: a smaller picture lined up with the amount, the calories beside it above the NOVA score (now a small coloured dot with the group in plain words, like "Processed"), and the unit next to the amount
 - Settings: sections ordered Theme, Language, Scrolling hand, Internet, Android backup, Database, without the extra frame around them
 - The Home filters follow the tab order (Meals, All, Exercises) and their colours
