@@ -23,6 +23,10 @@ interface MealDao {
     @Update
     suspend fun updateMeal(meal: Meal)
 
+    /** Sets the picture of food [mealId] if it has none yet; returns the rows changed (0 if gone or already set). */
+    @Query("UPDATE meals SET localImagePath = :path WHERE id = :mealId AND localImagePath IS NULL")
+    suspend fun setImageIfMissing(mealId: Long, path: String): Int
+
     @Delete
     suspend fun deleteMeal(meal: Meal)
 

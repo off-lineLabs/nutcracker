@@ -57,6 +57,8 @@ interface FoodLogRepository {
     fun getMealById(mealId: Long): Flow<Meal?>
     suspend fun insertMeal(meal: Meal): Long
     suspend fun updateMeal(meal: Meal)
+    /** Gives food [mealId] the picture at [path] unless it already has one; false if not set (gone or set meanwhile). */
+    suspend fun setMealImageIfMissing(mealId: Long, path: String): Boolean
     /** Hides the food from the list; keeps its picture and check-ins. */
     suspend fun hideMeal(meal: Meal)
     /** Makes a hidden food visible again. */
@@ -316,6 +318,8 @@ class OfflineFoodLogRepository(
         if (meal.id == 0L && meal.isVisible) meal.copy(sortOrder = mealDao.nextSortOrder()) else meal
     ).let { if (it == -1L) meal.id else it } // @Upsert returns -1 when it updated
     override suspend fun updateMeal(meal: Meal) = mealDao.updateMeal(meal)
+    override suspend fun setMealImageIfMissing(mealId: Long, path: String): Boolean =
+        mealDao.setImageIfMissing(mealId, path) > 0
     // The picture is kept so the food looks the same when restored
     override suspend fun hideMeal(meal: Meal) = mealDao.hideMeal(meal.id)
     override suspend fun restoreMeal(mealId: Long) = mealDao.unhideMeal(mealId)

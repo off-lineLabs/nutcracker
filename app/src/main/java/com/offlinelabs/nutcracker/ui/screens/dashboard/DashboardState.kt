@@ -567,7 +567,7 @@ internal class DashboardState(
         return exerciseId
     }
 
-    /** Saves a food found by barcode or search as a meal (with its image downloaded). Returns its id. */
+    /** Saves a food found by barcode or search as a meal (its image follows in the background). Returns its id. */
     suspend fun insertMealFromFoodInfo(
         foodInfo: FoodInfo,
         servingSizeValue: Double,
@@ -576,7 +576,7 @@ internal class DashboardState(
         isVisible: Boolean
     ): Long {
         return com.offlinelabs.nutcracker.ui.screens.food.insertMealFromFoodInfo(
-            foodLogRepository, app.imageDownloadService, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
+            foodLogRepository, app.imageDownloadService, app.appScope, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
         )
     }
 

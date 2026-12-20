@@ -156,7 +156,7 @@ class FoodFlowController(
         scope.launch {
             try {
                 val mealId = insertMealFromFoodInfo(
-                    repository, app.imageDownloadService, foodInfo, servingSizeValue, servingSizeUnit, null, isVisible
+                    repository, app.imageDownloadService, app.appScope, foodInfo, servingSizeValue, servingSizeUnit, null, isVisible
                 )
                 if (categoryIds.isNotEmpty()) repository.setMealCategories(mealId, categoryIds)
                 if (checkIn) {
@@ -185,10 +185,15 @@ class FoodFlowController(
     }
 }
 
-/** Saves a food found by barcode or search as a meal (with its image downloaded). Returns its id. */
+/**
+ * Saves a food found by barcode or search as a meal and returns its id right away. Its picture is
+ * downloaded afterwards in [imageScope] (it used to hold up the save, and the snackbar, for up to
+ * the download's timeouts) and attached when it arrives.
+ */
 internal suspend fun insertMealFromFoodInfo(
     repository: FoodLogRepository,
     imageDownloadService: ImageDownloadService,
+    imageScope: CoroutineScope,
     foodInfo: FoodInfo,
     servingSizeValue: Double,
     servingSizeUnit: ServingSizeUnit,
@@ -203,8 +208,30 @@ internal suspend fun insertMealFromFoodInfo(
         source = if (barcode != null) "barcode" else "search",
         isVisible = isVisible
     )
-    val localImagePath = foodInfo.imageUrl?.let { imageDownloadService.downloadAndSaveImage(it) }
-    return repository.insertMeal(meal.copy(localImagePath = localImagePath))
+    val mealId = repository.insertMeal(meal.copy(localImagePath = null))
+    foodInfo.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        imageScope.launch { attachDownloadedImage(repository, imageDownloadService, mealId, url) }
+    }
+    return mealId
+}
+
+/**
+ * Downloads [imageUrl] and makes it food [mealId]'s picture. The file is deleted again when the
+ * food is gone or got a picture meanwhile (e.g. the user picked one while it downloaded).
+ */
+internal suspend fun attachDownloadedImage(
+    repository: FoodLogRepository,
+    imageDownloadService: ImageDownloadService,
+    mealId: Long,
+    imageUrl: String
+) {
+    val path = imageDownloadService.downloadAndSaveImage(imageUrl) ?: return
+    try {
+        if (!repository.setMealImageIfMissing(mealId, path)) imageDownloadService.deleteLocalImage(path)
+    } catch (e: Exception) {
+        AppLogger.exception("FoodFlow", "Failed to attach downloaded image", e, mapOf("mealId" to mealId.toString()))
+        imageDownloadService.deleteLocalImage(path)
+    }
 }
 
 /** Provided by `AppNavigation`; null in previews and tests. */
