@@ -267,10 +267,10 @@ class DatabaseExportManager(
         val exercisesList = database.exerciseDao().getAllExercisesIncludingHiddenSync()
         
         val tsv = StringBuilder()
-        tsv.appendLine("id\tname\tkcalBurnedPerUnit\tdefaultWeight\tdefaultReps\tdefaultSets\tcategory\tequipment\tprimaryMuscles\tsecondaryMuscles\tforce\tlevel\tmechanic\tinstructions\tnotes\timagePaths\tisVisible\tgymId\tsortOrder\tsyncGroupId")
+        tsv.appendLine("id\tname\tkcalBurnedPerUnit\tdefaultWeight\tdefaultReps\tdefaultSets\tcategory\tequipment\tprimaryMuscles\tsecondaryMuscles\tforce\tlevel\tmechanic\tinstructions\tnotes\timagePaths\tisVisible\tgymId\tsortOrder\tsyncGroupId\trestSeconds\trirTarget\talternativeExerciseId")
         
         exercisesList.forEach { exercise: Exercise ->
-            tsv.appendLine("${exercise.id}\t${escapeTsv(exercise.name)}\t${exercise.kcalBurnedPerUnit}\t${exercise.defaultWeight}\t${exercise.defaultReps}\t${exercise.defaultSets}\t${exercise.category}\t${escapeTsv(exercise.equipment ?: "")}\t${exercise.primaryMuscles.joinToString(";")}\t${exercise.secondaryMuscles.joinToString(";")}\t${escapeTsv(exercise.force ?: "")}\t${escapeTsv(exercise.level ?: "")}\t${escapeTsv(exercise.mechanic ?: "")}\t${exercise.instructions.joinToString(";")}\t${escapeTsv(exercise.notes ?: "")}\t${exercise.imagePaths.joinToString(";")}\t${exercise.isVisible}\t${exercise.gymId ?: ""}\t${exercise.sortOrder}\t${exercise.syncGroupId ?: ""}")
+            tsv.appendLine("${exercise.id}\t${escapeTsv(exercise.name)}\t${exercise.kcalBurnedPerUnit}\t${exercise.defaultWeight}\t${exercise.defaultReps}\t${exercise.defaultSets}\t${exercise.category}\t${escapeTsv(exercise.equipment ?: "")}\t${exercise.primaryMuscles.joinToString(";")}\t${exercise.secondaryMuscles.joinToString(";")}\t${escapeTsv(exercise.force ?: "")}\t${escapeTsv(exercise.level ?: "")}\t${escapeTsv(exercise.mechanic ?: "")}\t${exercise.instructions.joinToString(";")}\t${escapeTsv(exercise.notes ?: "")}\t${exercise.imagePaths.joinToString(";")}\t${exercise.isVisible}\t${exercise.gymId ?: ""}\t${exercise.sortOrder}\t${exercise.syncGroupId ?: ""}\t${exercise.restSeconds ?: ""}\t${exercise.rirTarget ?: ""}\t${exercise.alternativeExerciseId ?: ""}")
         }
         
         tsv.toString()
@@ -333,10 +333,10 @@ class DatabaseExportManager(
         
         val tsv = StringBuilder()
         // routineId (2.0) is the trailing column; older backups don't have it
-        tsv.appendLine("id\texerciseId\tlogDate\tlogDateTime\tweight\treps\tsets\tcaloriesBurned\tnotes\troutineId")
+        tsv.appendLine("id\texerciseId\tlogDate\tlogDateTime\tweight\treps\tsets\tcaloriesBurned\tnotes\troutineId\troutineSlotExerciseId")
         
         logsList.forEach { log: ExerciseLog ->
-            tsv.appendLine("${log.id}\t${log.exerciseId}\t${log.logDate}\t${log.logDateTime}\t${log.weight}\t${log.reps}\t${log.sets}\t${log.caloriesBurned}\t${escapeTsv(log.notes ?: "")}\t${log.routineId ?: ""}")
+            tsv.appendLine("${log.id}\t${log.exerciseId}\t${log.logDate}\t${log.logDateTime}\t${log.weight}\t${log.reps}\t${log.sets}\t${log.caloriesBurned}\t${escapeTsv(log.notes ?: "")}\t${log.routineId ?: ""}\t${log.routineSlotExerciseId ?: ""}")
         }
         
         tsv.toString()

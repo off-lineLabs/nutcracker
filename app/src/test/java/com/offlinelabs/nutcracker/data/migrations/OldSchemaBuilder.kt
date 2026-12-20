@@ -55,6 +55,22 @@ object OldSchemaBuilder {
                 assertFalse("reminderMinutes must be stripped", it.contains("reminderMinutes"))
             }
 
+    /**
+     * Strips the v27 columns (exercise rest/RIR/alternative, log routineSlotExerciseId, session swaps).
+     * Every schema older than v27 lacks them, so [statements] applies this by default.
+     */
+    fun stripV27Columns(table: String, sql: String): String = when (table) {
+        "exercises" -> sql.replace(Regex(",\\s*`restSeconds` INTEGER"), "")
+            .replace(Regex(",\\s*`rirTarget` INTEGER"), "")
+            .replace(Regex(",\\s*`alternativeExerciseId` INTEGER"), "")
+            .also { assertFalse("v27 columns must be stripped", it.contains("restSeconds") || it.contains("alternativeExerciseId")) }
+        "exercise_logs" -> sql.replace(Regex(",\\s*`routineSlotExerciseId` INTEGER"), "")
+            .also { assertFalse("routineSlotExerciseId must be stripped", it.contains("routineSlotExerciseId")) }
+        "workout_sessions" -> sql.replace(Regex(",\\s*`swaps` TEXT NOT NULL DEFAULT ''"), "")
+            .also { assertFalse("swaps must be stripped", it.contains("swaps")) }
+        else -> sql
+    }
+
     /** Strips the v21 `sortOrder` column from the meals/exercises CREATE statement. */
     fun stripSortOrder(sql: String): String =
         sql.replace(Regex(",\\s*`sortOrder` INTEGER NOT NULL DEFAULT 0"), "").also {
@@ -72,6 +88,8 @@ object OldSchemaBuilder {
         keepExerciseSets: Boolean = false,
         /** Keep the v25 pill icon and reminder columns (for a v25+ schema); older schemas strip them. */
         keepPillAppearance: Boolean = false,
+        /** Keep the v26 workout tables (for a v26+ schema); older schemas skip them. */
+        keepWorkoutTables: Boolean = false,
         transformTable: (table: String, sql: String) -> String
     ): List<String> {
         val statements = mutableListOf<Pair<Int, String>>()
@@ -87,12 +105,12 @@ object OldSchemaBuilder {
                     if (table in skipTables || table == "room_master_table" || name.startsWith("sqlite_") ||
                         name == "android_metadata" || name in skipIndices ||
                         (!keepExerciseSets && table == "exercise_sets") ||
-                        table == "workout_sessions" || table == "workout_phases" // v26: every old schema lacks them
+                        (!keepWorkoutTables && (table == "workout_sessions" || table == "workout_phases"))
                     ) continue
                     statements += if (type == "table") {
                         val old = if (keepCheckInContext) sql else stripCheckInContext(table, sql)
                         val older = if (keepPillAppearance) old else stripPillAppearance(table, old)
-                        0 to transformTable(table, older)
+                        0 to transformTable(table, stripV27Columns(table, older))
                     } else {
                         1 to sql
                     }

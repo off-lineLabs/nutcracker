@@ -274,5 +274,16 @@ object DatabaseMigrations {
         }
     }
 
+    /** Rest time, RIR target and alternative per exercise; routine slot stand-ins; workout session swaps. */
+    val MIGRATION_26_27 = object : Migration(26, 27) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `exercises` ADD COLUMN `restSeconds` INTEGER")
+            db.execSQL("ALTER TABLE `exercises` ADD COLUMN `rirTarget` INTEGER")
+            db.execSQL("ALTER TABLE `exercises` ADD COLUMN `alternativeExerciseId` INTEGER")
+            db.execSQL("ALTER TABLE `exercise_logs` ADD COLUMN `routineSlotExerciseId` INTEGER")
+            db.execSQL("ALTER TABLE `workout_sessions` ADD COLUMN `swaps` TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
     // Add more migrations here as needed
 }

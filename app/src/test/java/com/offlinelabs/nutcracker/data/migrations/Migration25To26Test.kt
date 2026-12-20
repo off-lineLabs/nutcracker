@@ -64,7 +64,7 @@ class Migration25To26Test {
     }
 
     private fun open() = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-        .addMigrations(DatabaseMigrations.MIGRATION_25_26)
+        .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
         .allowMainThreadQueries()
         .build()
 

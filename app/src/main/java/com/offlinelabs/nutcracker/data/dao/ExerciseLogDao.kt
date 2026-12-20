@@ -273,6 +273,7 @@ interface ExerciseLogDao {
             el.caloriesBurned,
             el.notes,
             el.routineId,
+            el.routineSlotExerciseId,
             e.name as exerciseName,
             e.category as exerciseType,
             g.name as gymName,
@@ -375,5 +376,6 @@ data class DailyExerciseEntry(
     val exerciseType: String,
     val gymName: String? = null, // Name of the exercise's gym (hidden gyms included); null when shared
     val gymUnit: String? = null,
-    val routineId: Long? = null // Routine it was checked in under, if any
+    val routineId: Long? = null, // Routine it was checked in under, if any
+    val routineSlotExerciseId: Long? = null // Routine exercise this log stood in for, if any
 )

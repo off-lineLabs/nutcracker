@@ -350,7 +350,8 @@ class OfflineFoodLogRepository(
             com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "    imagePath $index: $path")
         }
         // New exercises go to the end of the custom order; @Upsert returns -1 when it updated
-        val toSave = if (exercise.id == 0L) exercise.copy(sortOrder = exerciseDao.nextSortOrder()) else exercise
+        val clean = exercise.withoutSelfAlternative()
+        val toSave = if (clean.id == 0L) clean.copy(sortOrder = exerciseDao.nextSortOrder()) else clean
         val id = exerciseDao.upsertExercise(toSave).let { if (it == -1L) exercise.id else it }
         com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "insertExercise returned ID: $id")
         return id
@@ -363,7 +364,8 @@ class OfflineFoodLogRepository(
         exercise.imagePaths.forEachIndexed { index, path ->
             com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "    imagePath $index: $path")
         }
-        exerciseDao.updateExercise(exercise)
+        val clean = exercise.withoutSelfAlternative()
+        exerciseDao.updateExercise(clean)
         // An exercise moved to a gym can't stay in another gym's routines
         exercise.gymId?.let { routineDao.removeExerciseFromOtherGyms(exercise.id, it) }
         // Synced copies at other gyms take the same settings
@@ -380,6 +382,8 @@ class OfflineFoodLogRepository(
             exerciseImageService?.deleteImage(imagePath)
         }
         exerciseDao.hideExercise(exercise.id)
+        // Nothing may keep a link to a hidden exercise
+        exerciseDao.clearAlternativeLinksTo(exercise.id)
         // A deleted exercise leaves its sync group
         if (exercise.syncGroupId != null) unsyncExercise(exercise.id)
     }
@@ -796,3 +800,7 @@ class OfflineFoodLogRepository(
         }
     }
 }
+
+/** [this] without an alternative that points at itself. */
+internal fun Exercise.withoutSelfAlternative(): Exercise =
+    if (alternativeExerciseId != null && alternativeExerciseId == id) copy(alternativeExerciseId = null) else this

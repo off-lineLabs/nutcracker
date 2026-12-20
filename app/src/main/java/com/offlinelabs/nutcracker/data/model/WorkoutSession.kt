@@ -1,5 +1,6 @@
 package com.offlinelabs.nutcracker.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -28,10 +29,16 @@ data class WorkoutSession(
     val status: String = STATUS_ACTIVE,
     val currentExerciseId: Long? = null,
     /** Ids of exercises skipped in this session, comma-separated (see [skippedIds]). */
-    val skippedExerciseIds: String = ""
+    val skippedExerciseIds: String = "",
+    /** Session swaps as `slotExerciseId:replacementExerciseId` pairs, comma-separated (see [swapMap]). */
+    @ColumnInfo(defaultValue = "")
+    val swaps: String = ""
 ) {
     /** [skippedExerciseIds] decoded. */
     fun skippedIds(): List<Long> = decodeSkippedIds(skippedExerciseIds)
+
+    /** [swaps] decoded: routine exercise id to the exercise done in its place this session. */
+    fun swapMap(): Map<Long, Long> = decodeSwaps(swaps)
 
     companion object {
         const val STATUS_ACTIVE = "ACTIVE"
@@ -41,5 +48,20 @@ data class WorkoutSession(
 
         fun decodeSkippedIds(value: String): List<Long> =
             value.split(',').mapNotNull { it.trim().toLongOrNull() }
+
+        fun encodeSwaps(swaps: Map<Long, Long>): String =
+            swaps.entries.joinToString(",") { "${it.key}:${it.value}" }
+
+        fun decodeSwaps(value: String): Map<Long, Long> {
+            val result = LinkedHashMap<Long, Long>()
+            value.split(',').forEach { pair ->
+                val parts = pair.split(':')
+                if (parts.size != 2) return@forEach
+                val slot = parts[0].trim().toLongOrNull() ?: return@forEach
+                val replacement = parts[1].trim().toLongOrNull() ?: return@forEach
+                result[slot] = replacement
+            }
+            return result
+        }
     }
 }
