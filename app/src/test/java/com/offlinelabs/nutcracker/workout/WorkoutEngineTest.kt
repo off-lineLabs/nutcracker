@@ -267,7 +267,7 @@ class WorkoutEngineTest {
     }
 
     @Test
-    fun nextSet_getsItsOwnPrefill_notTheEditedValue() {
+    fun nextSet_getsItsOwnRepsPrefill_andTheLastDoneWeight() {
         val prefills = listOf(SetPrefill(50.0, 8), SetPrefill(55.0, 6), SetPrefill(60.0, 4))
         var s = begin(item(1, prefills = prefills))
         assertEquals(8, s.currentReps)
@@ -276,7 +276,7 @@ class WorkoutEngineTest {
         assertEquals(70.0, s.currentWeight, 0.0)
         s = s.on(Done, sec(10)).state
         assertEquals(6, s.currentReps)
-        assertEquals(55.0, s.currentWeight, 0.0)
+        assertEquals(70.0, s.currentWeight, 0.0) // carried over from the set just done (2.3.1)
         // Editing only the weight keeps the prefilled reps
         s = s.on(WorkoutEvent.EditCurrent(null, 57.5), sec(11)).state
         assertEquals(6, s.currentReps)
@@ -547,9 +547,9 @@ class WorkoutEngineTest {
         assertEquals(listOf(UpdateDoneSet(1, 0, 77, 0, 0.0)), a.effects)
         // No change: no write
         assertTrue(a.state.on(AdjustLastDone(-1, 0.0), sec(23)).effects.isEmpty())
-        // The next set's values are untouched
+        // The next set's reps are untouched; its weight follows the edited last set (2.3.1 carry-over)
         assertEquals(8, a.state.currentReps)
-        assertEquals(50.0, a.state.currentWeight, 0.0)
+        assertEquals(0.0, a.state.currentWeight, 0.0)
         // Still editable while paused
         assertEquals(1, a.state.on(Pause, sec(24)).state.on(EditLastDone(5, null), sec(25)).effects.size)
         // Starting the next set ends it

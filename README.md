@@ -37,6 +37,7 @@ NutCracker is a privacy-first, offline-first calorie tracking app for Android. B
 ### Privacy & Performance
 - **100% Offline**: All core functionality works without internet connection
 - **No Data Collection**: We don't even have a server, your data stays on your device
+- **Open Backup Format**: Export your data as plain TSV files in a ZIP and edit or re-import them; see [BACKUP_FORMAT.md](BACKUP_FORMAT.md)
 - **No Ads**: Clean, distraction-free experience
 - **No Trackers**: Zero tracking or analytics services
 - **Fast & Lightweight**: Optimized for performance with minimal resource usage

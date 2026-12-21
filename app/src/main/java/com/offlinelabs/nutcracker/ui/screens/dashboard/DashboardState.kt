@@ -18,6 +18,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -140,6 +142,22 @@ internal class DashboardState(
     var userGoal by mutableStateOf(UserGoal.default())
     var dailyMealCheckIns by mutableStateOf(emptyList<DailyNutritionEntry>())
     var dailyExerciseLogs by mutableStateOf(emptyList<DailyExerciseEntry>())
+    /**
+     * Exercise rows the user switched to their alternative (true) or back (false), by (day,
+     * routine id of the group or null, original exercise id). Only the day shown is kept.
+     */
+    val exerciseRowFlips = mutableStateMapOf<Triple<String, Long?, Long>, Boolean>()
+
+    /** The Switch choice of a row on the day shown (null = none). */
+    fun rowFlipOverride(routineId: Long?, exerciseId: Long): Boolean? =
+        exerciseRowFlips[Triple(selectedDateString, routineId, exerciseId)]
+
+    fun setRowFlip(routineId: Long?, exerciseId: Long, flipped: Boolean) {
+        val day = selectedDateString
+        exerciseRowFlips.keys.filter { it.first != day }.forEach { exerciseRowFlips.remove(it) }
+        exerciseRowFlips[Triple(day, routineId, exerciseId)] = flipped
+    }
+
     /** Sets of the day's exercise check-ins, by check-in id. */
     var dailyExerciseSets by mutableStateOf<Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>>>(emptyMap())
     /** Heaviest logged weight per exercise: one query for the whole Exercise tab. */
@@ -199,6 +217,12 @@ internal class DashboardState(
     // Routines dialogs: the list, and the editor (NEW_ROUTINE_ID = creating one)
     var showRoutines by saved.showRoutines
     var editingRoutineId by saved.editingRoutineId
+    /**
+     * Set while the "Add exercise" form was opened from the routine editor, to that routine's gym:
+     * plain save only, and the new exercise joins the open editor through [routineIncomingExerciseIds].
+     */
+    var routineExerciseGymId by mutableStateOf<Long?>(null)
+    val routineIncomingExerciseIds = mutableStateListOf<Long>()
 
     // Meal whose definition is being edited. Only the id is saved across rotation; the Meal is
     // re-resolved from [meals] (the in-session copy is preferred, as it may be newer than [meals]).
@@ -533,41 +557,11 @@ internal class DashboardState(
         exercise: Exercise,
         external: ExternalExercise?,
         keepFormMusclesAndVisibility: Boolean
-    ): Long {
-        val exerciseId = foodLogRepository.insertExercise(exercise)
-        if (external != null) {
-            val imagePaths = if (external.images.isNotEmpty()) {
-                val urls = external.images.map { externalExerciseService.getImageUrl(it) }
-                val downloaded = exerciseImageService.downloadAndStoreImages(urls, exerciseId.toString())
-                // Image 0 failed (e.g. offline): the bundled thumbnail stands in, so the exercise keeps a picture
-                exerciseImageService.ensureFirstImage(
-                    downloaded, exerciseId.toString(), ExerciseAssetPaths.thumbAssetPath(external.id)
-                ).also { paths ->
-                    if (paths.isEmpty()) AppLogger.w("DashboardScreen", "No images stored for exercise ID: $exerciseId")
-                }
-            } else {
-                emptyList()
-            }
-            val imported = external.toInternalExercise(imagePaths)
-            foodLogRepository.updateExercise(
-                imported.copy(
-                    id = exerciseId,
-                    gymId = exercise.gymId,
-                    primaryMuscles = if (keepFormMusclesAndVisibility) exercise.primaryMuscles else imported.primaryMuscles,
-                    kcalBurnedPerUnit = exercise.kcalBurnedPerUnit,
-                    defaultWeight = exercise.defaultWeight,
-                    defaultReps = exercise.defaultReps,
-                    defaultSets = exercise.defaultSets,
-                    // The user's personal notes stay separate from the imported instructions
-                    notes = exercise.notes,
-                    isVisible = if (keepFormMusclesAndVisibility) exercise.isVisible else imported.isVisible
-                )
-            )
-        }
-        return exerciseId
-    }
+    ): Long = com.offlinelabs.nutcracker.ui.screens.exercise.insertExerciseWithExternalData(
+        app, exercise, external, keepFormMusclesAndVisibility
+    )
 
-    /** Saves a food found by barcode or search as a meal (with its image downloaded). Returns its id. */
+    /** Saves a food found by barcode or search as a meal (its image follows in the background). Returns its id. */
     suspend fun insertMealFromFoodInfo(
         foodInfo: FoodInfo,
         servingSizeValue: Double,
@@ -576,7 +570,7 @@ internal class DashboardState(
         isVisible: Boolean
     ): Long {
         return com.offlinelabs.nutcracker.ui.screens.food.insertMealFromFoodInfo(
-            foodLogRepository, app.imageDownloadService, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
+            foodLogRepository, app.imageDownloadService, app.appScope, foodInfo, servingSizeValue, servingSizeUnit, barcode, isVisible
         )
     }
 
@@ -731,6 +725,8 @@ internal fun DashboardState.CollectDashboardData(
         foodLogRepository.getCheckInsByDate(selectedDateString).collectLatest { dailyMealCheckIns = it }
     }
     LaunchedEffect(selectedDateString) {
+        // Switch choices are for one day: leaving the day forgets them
+        exerciseRowFlips.keys.filter { it.first != selectedDateString }.forEach { exerciseRowFlips.remove(it) }
         launch { foodLogRepository.getExerciseLogsByDate(selectedDateString).collectLatest { dailyExerciseLogs = it } }
         launch { foodLogRepository.getSetsForDate(selectedDateString).collectLatest { sets -> dailyExerciseSets = sets.groupBy { it.logId } } }
         launch { foodLogRepository.getDailyExerciseCalories(selectedDateString).collectLatest { exerciseCaloriesBurned = it } }

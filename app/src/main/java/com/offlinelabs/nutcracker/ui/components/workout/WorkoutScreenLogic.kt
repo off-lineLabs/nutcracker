@@ -2,12 +2,14 @@ package com.offlinelabs.nutcracker.ui.components.workout
 
 import androidx.annotation.StringRes
 import com.offlinelabs.nutcracker.R
+import com.offlinelabs.nutcracker.data.workout.PaceMotion
 import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import com.offlinelabs.nutcracker.ui.components.form.FieldError
 import com.offlinelabs.nutcracker.ui.components.form.parseDecimal
 import com.offlinelabs.nutcracker.ui.components.form.validateDecimal
 import com.offlinelabs.nutcracker.workout.WorkoutPhaseKind
 import com.offlinelabs.nutcracker.workout.WorkoutState
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /*
@@ -118,24 +120,55 @@ fun parseWeight(text: String): Double? = if (validateWeight(text) == null) parse
 
 // ----- Rep-pace bar -----
 
-/** Length of one rep (up + down) in milliseconds. */
-fun paceCycleMillis(upSeconds: Int, downSeconds: Int): Long =
-    (WorkoutSettingsDefaults.clampTempo(upSeconds) + WorkoutSettingsDefaults.clampTempo(downSeconds)) * 1000L
+/** Length of one rep (up + hold at top + down + hold at bottom) in milliseconds. */
+fun paceCycleMillis(upSeconds: Int, downSeconds: Int, holdTopSeconds: Int = 0, holdBottomSeconds: Int = 0): Long =
+    (WorkoutSettingsDefaults.clampTempo(upSeconds) + WorkoutSettingsDefaults.clampTempo(downSeconds) +
+        WorkoutSettingsDefaults.clampHold(holdTopSeconds) + WorkoutSettingsDefaults.clampHold(holdBottomSeconds)) * 1000L
+
+/** Maps the progress [t] (0..1) of a move through the [motion]; linear is the identity, smooth is a sine ease-in-out. */
+fun paceEase(t: Float, motion: PaceMotion): Float {
+    val c = t.coerceIn(0f, 1f)
+    return when (motion) {
+        PaceMotion.LINEAR -> c
+        PaceMotion.SMOOTH -> ((1.0 - cos(Math.PI * c)) / 2.0).toFloat()
+    }
+}
 
 /**
- * Fill of the pace bar, 0..1, [elapsedMillis] after the phase started: rises linearly for
- * [upSeconds] (0 -> 1), then falls linearly for [downSeconds] (1 -> 0), then repeats.
+ * Fill of the pace bar, 0..1, [elapsedMillis] after the phase started. One rep is: up for [upSeconds]
+ * (0 -> 1), stay full for [holdTopSeconds], down for [downSeconds] (1 -> 0), stay empty for
+ * [holdBottomSeconds]; then it repeats. Moves follow [motion].
  */
-fun paceFill(elapsedMillis: Long, upSeconds: Int, downSeconds: Int): Float {
+fun paceFill(
+    elapsedMillis: Long,
+    upSeconds: Int,
+    downSeconds: Int,
+    holdTopSeconds: Int = 0,
+    holdBottomSeconds: Int = 0,
+    motion: PaceMotion = PaceMotion.LINEAR
+): Float {
     val upMs = WorkoutSettingsDefaults.clampTempo(upSeconds) * 1000L
     val downMs = WorkoutSettingsDefaults.clampTempo(downSeconds) * 1000L
-    val position = Math.floorMod(elapsedMillis.coerceAtLeast(0L), upMs + downMs)
-    return if (position < upMs) position.toFloat() / upMs else 1f - (position - upMs).toFloat() / downMs
+    val topMs = WorkoutSettingsDefaults.clampHold(holdTopSeconds) * 1000L
+    val bottomMs = WorkoutSettingsDefaults.clampHold(holdBottomSeconds) * 1000L
+    val position = Math.floorMod(elapsedMillis.coerceAtLeast(0L), upMs + topMs + downMs + bottomMs)
+    return when {
+        position < upMs -> paceEase(position.toFloat() / upMs, motion)
+        position < upMs + topMs -> 1f
+        position < upMs + topMs + downMs -> 1f - paceEase((position - upMs - topMs).toFloat() / downMs, motion)
+        else -> 0f
+    }
 }
 
 /** Hint of how many full reps the pace has run since the phase started (never the logged reps). */
-fun paceReps(elapsedMillis: Long, upSeconds: Int, downSeconds: Int): Int =
-    (elapsedMillis.coerceAtLeast(0L) / paceCycleMillis(upSeconds, downSeconds)).toInt()
+fun paceReps(
+    elapsedMillis: Long,
+    upSeconds: Int,
+    downSeconds: Int,
+    holdTopSeconds: Int = 0,
+    holdBottomSeconds: Int = 0
+): Int =
+    (elapsedMillis.coerceAtLeast(0L) / paceCycleMillis(upSeconds, downSeconds, holdTopSeconds, holdBottomSeconds)).toInt()
 
 // ----- Rest time input -----
 
@@ -160,6 +193,12 @@ fun parseRestInput(text: String): Int? {
 fun validateRestInput(text: String): RestInputError? {
     val seconds = parseRestInput(text) ?: return RestInputError.INVALID
     return if (seconds in WorkoutSettingsDefaults.REST_RANGE) null else RestInputError.OUT_OF_RANGE
+}
+
+/** Rest seconds as "m:ss" without a leading zero ("1:30", "0:45", "60:00"), the form typed in the field. */
+fun formatRestMinSec(seconds: Int): String {
+    val s = seconds.coerceAtLeast(0)
+    return "%d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60)
 }
 
 /** The valid rest in seconds typed in [text], or null when [validateRestInput] rejects it. */

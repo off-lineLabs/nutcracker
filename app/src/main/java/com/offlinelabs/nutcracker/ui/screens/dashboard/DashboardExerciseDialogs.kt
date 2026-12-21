@@ -27,7 +27,11 @@ import com.offlinelabs.nutcracker.ui.components.routine.RoutineEditorDialog
 import com.offlinelabs.nutcracker.ui.components.routine.RoutinesDialog
 import com.offlinelabs.nutcracker.ui.components.routine.routinesForGym
 import com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseFlowEvent
+import com.offlinelabs.nutcracker.ui.screens.exercise.ImportTarget
 import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
+import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
+import com.offlinelabs.nutcracker.ui.navigation.Screen
+import com.offlinelabs.nutcracker.ui.components.routine.fitsRoutineGym
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -69,20 +73,44 @@ private fun DashboardState.RoutinesDialogHost() {
     )
 }
 
+/** Closes the routine editor and drops everything meant for it (draft, pending new exercises). */
+private fun DashboardState.closeRoutineEditor(flow: com.offlinelabs.nutcracker.ui.screens.exercise.ExerciseFlowController?) {
+    editingRoutineId = null
+    flow?.routineDraft = null
+    routineIncomingExerciseIds.clear()
+}
+
 @Composable
 private fun DashboardState.RoutineEditorDialogHost(routineId: Long) {
     val routine = routines.firstOrNull { it.id == routineId }
+    val navigator = LocalNavigator.current
+    val exerciseFlow = LocalExerciseFlow.current
     // key: a different routine (or a new one) starts with fresh editor state
     key(routineId) {
         RoutineEditorDialog(
+            onNewExercise = { gymId ->
+                selectedExerciseForEdit = null
+                selectedExternalExercise = null
+                routineExerciseGymId = gymId
+                showAddExerciseDialog = true
+            },
+            onPickFromDatabase = exerciseFlow?.let { flow ->
+                { draft ->
+                    flow.routineDraft = draft
+                    navigator.navigate(Screen.ExerciseSearch)
+                }
+            },
+            draft = exerciseFlow?.routineDraft,
+            incomingExerciseIds = routineIncomingExerciseIds,
+            onIncomingConsumed = { routineIncomingExerciseIds.clear() },
             routine = routine,
             initialExerciseIds = routineMemberships.filter { it.routineId == routineId }.sortedBy { it.position }.map { it.exerciseId },
             gyms = gyms,
             exercises = exercises,
             defaultGymId = selectedGymForList,
-            onDismiss = { editingRoutineId = null },
+            onDismiss = { closeRoutineEditor(exerciseFlow) },
             onSave = { toSave, exerciseIds ->
-                editingRoutineId = null
+                closeRoutineEditor(exerciseFlow)
                 val shownGymId = selectedGymForList
                 coroutineScope.launch {
                     foodLogRepository.saveRoutine(toSave, exerciseIds)
@@ -100,7 +128,7 @@ private fun DashboardState.RoutineEditorDialogHost(routineId: Long) {
             },
             onDelete = routine?.let { r ->
                 {
-                    editingRoutineId = null
+                    closeRoutineEditor(exerciseFlow)
                     coroutineScope.launch { foodLogRepository.deleteRoutine(r.id) }
                 }
             }
@@ -119,7 +147,9 @@ private fun DashboardState.AddExerciseDialogHost() {
     }
     val sharedGymLabel = stringResource(R.string.gym_all_gyms_shared)
     // The quick buttons of an import from the exercise database (new exercises only)
-    val importing = external != null && edited == null
+    // Opened from the routine editor (new exercises only): plain save, no routine picker, no check-in
+    val routineGym = routineExerciseGymId.takeIf { edited == null }
+    val importing = external != null && edited == null && routineGym == null
     // Routines picked in the form; an edited exercise starts with the ones it's in
     var chosenRoutineIds by remember(edited?.id) {
         mutableStateOf(edited?.let { e -> routineMemberships.filter { it.exerciseId == e.id }.map { it.routineId }.toSet() } ?: emptySet())
@@ -130,10 +160,35 @@ private fun DashboardState.AddExerciseDialogHost() {
         foodLogRepository.setExerciseRoutines(exerciseId, picked, routinesForGym(routines, gymId).map { it.id }.toSet())
     }
 
+    val exerciseFlowForRoutine = LocalExerciseFlow.current
+
     fun close() {
         showAddExerciseDialog = false
         selectedExternalExercise = null
         selectedExerciseForEdit = null
+        routineExerciseGymId = null
+    }
+
+    /** Saves a new exercise made for the open routine editor and hands its id over to it. */
+    fun saveForRoutine(exercise: Exercise, routineGymId: Long) {
+        coroutineScope.launch {
+            try {
+                val newId = insertExerciseWithExternalData(exercise, external, keepFormMusclesAndVisibility = false)
+                if (fitsRoutineGym(exercise.gymId, routineGymId)) {
+                    // Into the open editor, and into the draft that reopens it after the database
+                    if (editingRoutineId != null) routineIncomingExerciseIds.add(newId)
+                    exerciseFlowForRoutine?.let { f -> f.routineDraft = f.routineDraft?.withExercise(newId) }
+                    snackbarHostState.showSnackbar(message = context.getString(R.string.exercise_added_success))
+                } else {
+                    // The form's gym was changed: it is saved, but this routine can't hold it
+                    snackbarHostState.showSnackbar(message = context.getString(R.string.routine_exercise_other_gym))
+                }
+            } catch (e: Exception) {
+                AppLogger.exception("DashboardScreen", "Failed to add exercise for a routine", e, mapOf("exerciseName" to exercise.name))
+                snackbarHostState.showSnackbar(message = context.getString(R.string.exercise_add_error))
+            }
+        }
+        close()
     }
 
     /** Saves the imported exercise ([visible] false: only for this check-in) and optionally checks it in with its defaults. */
@@ -174,8 +229,9 @@ private fun DashboardState.AddExerciseDialogHost() {
     AddExerciseDialog(
         externalExercise = external,
         existingExercise = edited,
-        gyms = gymsIncludingCurrent(gyms, editedGymId, editedGym),
-        defaultGymId = selectedGymForList,
+        // For the routine editor only the routine's gym (or shared) is offered, so it always fits
+        gyms = if (routineGym != null) gyms.filter { it.id == routineGym } else gymsIncludingCurrent(gyms, editedGymId, editedGym),
+        defaultGymId = routineGym ?: selectedGymForList,
         // Database muscles plus any (custom) muscle already used, so custom entries come back
         muscleChoices = remember(exercises) {
             externalExerciseService.getKnownMuscles() + exercises.flatMap { it.primaryMuscles }
@@ -188,11 +244,17 @@ private fun DashboardState.AddExerciseDialogHost() {
             }?.distinct()?.joinToString(", ")
         },
         onUnsync = edited?.let { { coroutineScope.launch { foodLogRepository.unsyncExercise(it.id) } } },
-        routines = routines,
+        // From the routine editor the exercise joins that routine itself: no picker
+        routines = if (routineGym != null) emptyList() else routines,
+        alternativeChoices = exercises,
         selectedRoutineIds = chosenRoutineIds,
         onSelectedRoutineIdsChange = { chosenRoutineIds = it },
         onDismiss = { close() },
-        onAddExercise = { newExercise ->
+        onAddExercise = onAdd@{ newExercise ->
+            if (routineGym != null) {
+                saveForRoutine(newExercise, routineGym)
+                return@onAdd
+            }
             val picked = chosenRoutineIds
             coroutineScope.launch {
                 try {
@@ -289,6 +351,8 @@ private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) 
         exercise = exercise,
         gym = exerciseGym,
         gyms = gyms,
+        exercises = exercises,
+        viewGymId = selectedGymForList,
         onCopyToGym = { targetGymId, sync ->
             // Close the dialog so the confirmation snackbar is visible.
             showUnifiedExerciseDetailDialog = null
@@ -342,11 +406,19 @@ private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) 
 @Composable
 internal fun DashboardState.ShowExerciseFlowEvents() {
     val exerciseFlow = LocalExerciseFlow.current ?: return
+    // Back from the exercise database: reopen the routine editor that was left for it
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        exerciseFlow.routineDraft?.let { draft ->
+            showRoutines = true
+            editingRoutineId = draft.routineId ?: NEW_ROUTINE_ID
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(exerciseFlow.events.size) {
         while (true) {
             when (val event = exerciseFlow.events.poll() ?: break) {
                 is ExerciseFlowEvent.Import -> {
                     selectedExerciseForEdit = null
+                    routineExerciseGymId = (event.target as? ImportTarget.Routine)?.gymId
                     selectedExternalExercise = event.exercise
                     showAddExerciseDialog = true
                 }

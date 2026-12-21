@@ -240,6 +240,102 @@ class ExerciseFormLogicTest {
         assertNull(applyExerciseForm(Exercise(name = ""), ExerciseFormInput(name = "Curl")).gymId)
     }
 
+    // ----- Rest, RIR and alternative -----
+
+    @Test
+    fun rest_acceptsSecondsAndMinSec_blankIsFine() {
+        assertTrue(isExerciseFormValid(strength().copy(rest = "")))
+        assertTrue(isExerciseFormValid(strength().copy(rest = "90")))
+        assertTrue(isExerciseFormValid(strength().copy(rest = "1:30")))
+        assertEquals(90, applyExerciseForm(Exercise(name = ""), strength().copy(rest = "90")).restSeconds)
+        assertEquals(90, applyExerciseForm(Exercise(name = ""), strength().copy(rest = " 1:30 ")).restSeconds)
+        assertNull(applyExerciseForm(Exercise(name = "", restSeconds = 60), strength().copy(rest = "  ")).restSeconds)
+    }
+
+    @Test
+    fun rest_invalidAndOutOfRangeAreRejected() {
+        assertEquals(com.offlinelabs.nutcracker.ui.components.workout.RestInputError.INVALID, validateExerciseRest("abc"))
+        assertEquals(com.offlinelabs.nutcracker.ui.components.workout.RestInputError.INVALID, validateExerciseRest("1:75"))
+        assertEquals(com.offlinelabs.nutcracker.ui.components.workout.RestInputError.OUT_OF_RANGE, validateExerciseRest("3"))
+        assertEquals(com.offlinelabs.nutcracker.ui.components.workout.RestInputError.OUT_OF_RANGE, validateExerciseRest("61:00"))
+        assertFalse(isExerciseFormValid(strength().copy(rest = "abc")))
+        assertFalse(isExerciseFormValid(strength().copy(rest = "4")))
+    }
+
+    @Test
+    fun rir_acceptsZeroToFive_blankIsNull() {
+        assertNull(rirOrNull(""))
+        assertEquals(0, rirOrNull("0"))
+        assertEquals(5, rirOrNull(" 5 "))
+        assertNull(rirOrNull("6"))
+        assertNull(rirOrNull("-1"))
+        assertNull(rirOrNull("1,5"))
+        assertNull(validateRirInput(""))
+        assertNull(validateRirInput("3"))
+        assertEquals(RirInputError.INVALID, validateRirInput("6"))
+        assertEquals(RirInputError.INVALID, validateRirInput("x"))
+        assertFalse(isExerciseFormValid(strength().copy(rir = "7")))
+        assertEquals(2, applyExerciseForm(Exercise(name = ""), strength().copy(rir = "2")).rirTarget)
+        assertNull(applyExerciseForm(Exercise(name = "", rirTarget = 2), strength().copy(rir = "")).rirTarget)
+    }
+
+    @Test
+    fun rir_isClearedAndIgnoredForCardio() {
+        val cardio = ExerciseFormInput(name = "Run", type = ExerciseType.CARDIO, rir = "9")
+        assertTrue(isExerciseFormValid(cardio)) // hidden, so not validated
+        assertNull(applyExerciseForm(Exercise(name = "Run", rirTarget = 2), cardio.copy(rir = "2")).rirTarget)
+        assertEquals("", exerciseFormFrom(Exercise(name = "Run", category = "cardio", rirTarget = 2), Locale.US).rir)
+    }
+
+    @Test
+    fun restRirAndAlternativeRoundTrip() {
+        val existing = Exercise(
+            id = 5, name = "Squat", category = "strength", restSeconds = 90, rirTarget = 2, alternativeExerciseId = 8
+        )
+        val form = exerciseFormFrom(existing, pt)
+        assertEquals("1:30", form.rest)
+        assertEquals("2", form.rir)
+        assertEquals(8L, form.alternativeId)
+        assertEquals(existing, applyExerciseForm(existing, form))
+        val cleared = applyExerciseForm(existing, form.copy(rest = "", rir = "", alternativeId = null))
+        assertNull(cleared.restSeconds)
+        assertNull(cleared.rirTarget)
+        assertNull(cleared.alternativeExerciseId)
+    }
+
+    @Test
+    fun alternative_neverLinksToItself() {
+        val existing = Exercise(id = 5, name = "Squat")
+        assertNull(applyExerciseForm(existing, ExerciseFormInput(name = "Squat", alternativeId = 5)).alternativeExerciseId)
+    }
+
+    @Test
+    fun alternativeCandidates_followGymRuleAndExcludeSelfAndHidden() {
+        val shared = Exercise(id = 1, name = "Shared")
+        val atA = Exercise(id = 2, name = "at A", gymId = 10)
+        val atB = Exercise(id = 3, name = "at B", gymId = 20)
+        val hidden = Exercise(id = 4, name = "hidden", isVisible = false)
+        val self = Exercise(id = 5, name = "Self", gymId = 10)
+        val all = listOf(atB, hidden, self, atA, shared)
+        assertEquals(listOf(2L, 1L), alternativeCandidates(all, 5, 10).map { it.id }.sortedByDescending { it == 2L })
+        assertEquals(setOf(1L, 2L), alternativeCandidates(all, 5, 10).map { it.id }.toSet())
+        // Shared form (no gym): every visible exercise but itself
+        assertEquals(setOf(1L, 2L, 3L), alternativeCandidates(all, 5, null).map { it.id }.toSet())
+        // Sorted by name, ignoring case and accents
+        assertEquals(listOf("at A", "at B", "Shared"), alternativeCandidates(all, 5, null).map { it.name })
+    }
+
+    @Test
+    fun validAlternativeId_dropsAnAlternativeNoLongerOffered() {
+        val atA = Exercise(id = 2, name = "at A", gymId = 10)
+        val atB = Exercise(id = 3, name = "at B", gymId = 20)
+        val all = listOf(atA, atB)
+        assertEquals(3L, validAlternativeId(3, alternativeCandidates(all, 9, null)))
+        // The form's gym changed to A: B is no longer offered
+        assertNull(validAlternativeId(3, alternativeCandidates(all, 9, 10)))
+        assertNull(validAlternativeId(null, all))
+    }
+
     @Test
     fun importPresetsGymId() {
         assertEquals(4L, exerciseFormFrom(external("strength"), pt, gymId = 4L).gymId)

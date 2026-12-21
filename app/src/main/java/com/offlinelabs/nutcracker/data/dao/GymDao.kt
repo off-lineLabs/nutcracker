@@ -33,6 +33,10 @@ interface GymDao {
     @Query("UPDATE exercises SET gymId = NULL WHERE gymId = :gymId")
     suspend fun makeExercisesShared(gymId: Long)
 
+    /** Clears alternative links that point to an exercise of [gymId] (run before hiding them). */
+    @Query("UPDATE exercises SET alternativeExerciseId = NULL WHERE alternativeExerciseId IN (SELECT id FROM exercises WHERE gymId = :gymId)")
+    suspend fun clearAlternativeLinksToGym(gymId: Long)
+
     @Query("UPDATE exercises SET isVisible = 0 WHERE gymId = :gymId")
     suspend fun hideExercisesOfGym(gymId: Long)
 
@@ -45,7 +49,10 @@ interface GymDao {
      */
     @Transaction
     suspend fun deleteGym(gymId: Long, removeExercises: Boolean) {
-        if (removeExercises) hideExercisesOfGym(gymId) else makeExercisesShared(gymId)
+        if (removeExercises) {
+            clearAlternativeLinksToGym(gymId)
+            hideExercisesOfGym(gymId)
+        } else makeExercisesShared(gymId)
         hideRoutinesOfGym(gymId)
         hideGym(gymId)
     }

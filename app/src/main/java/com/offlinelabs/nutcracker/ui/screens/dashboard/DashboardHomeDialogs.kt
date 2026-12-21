@@ -250,8 +250,9 @@ private fun DashboardState.EditExerciseLogDialogHost(exerciseEntry: DailyExercis
         sets = exerciseEntry.sets,
         caloriesBurned = exerciseEntry.caloriesBurned,
         notes = exerciseEntry.notes,
-        // Kept through an edit, so the routine group still shows it
-        routineId = exerciseEntry.routineId
+        // Kept through an edit, so the routine group (and the slot it stood in for) still shows it
+        routineId = exerciseEntry.routineId,
+        routineSlotExerciseId = exerciseEntry.routineSlotExerciseId
     )
     UnifiedCheckInDialog<CheckInData.Exercise>(
         exercise = foundExercise,

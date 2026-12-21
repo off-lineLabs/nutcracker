@@ -29,7 +29,8 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 class FoodLogApplication : Application(), coil.ImageLoaderFactory {
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Lives as long as the process: for work that must outlive the screen that started it. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: AppDatabase by lazy { AppDatabase.getDatabase(this) }
     

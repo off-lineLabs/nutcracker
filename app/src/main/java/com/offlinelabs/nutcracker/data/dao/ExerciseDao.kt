@@ -37,6 +37,13 @@ interface ExerciseDao {
     @Query("UPDATE exercises SET isVisible = 0 WHERE id = :exerciseId")
     suspend fun hideExercise(exerciseId: Long) // Soft delete - hide exercise
 
+    /** Clears the alternative link of every exercise that points to [exerciseId]. */
+    @Query("UPDATE exercises SET alternativeExerciseId = NULL WHERE alternativeExerciseId = :exerciseId")
+    suspend fun clearAlternativeLinksTo(exerciseId: Long)
+
+    @Query("UPDATE exercises SET alternativeExerciseId = :alternativeId WHERE id = :exerciseId")
+    suspend fun setAlternative(exerciseId: Long, alternativeId: Long)
+
     @Query("DELETE FROM exercises")
     suspend fun deleteAllExercises()
 

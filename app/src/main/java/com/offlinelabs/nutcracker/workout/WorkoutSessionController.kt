@@ -3,8 +3,8 @@ package com.offlinelabs.nutcracker.workout
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
-import com.offlinelabs.nutcracker.data.model.LoggedSession
 import com.offlinelabs.nutcracker.data.model.WorkoutPhase
+import com.offlinelabs.nutcracker.data.workout.resolveAlternative
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -87,7 +87,12 @@ class WorkoutSessionController(
         data class Start(val routineId: Long, val result: CompletableDeferred<WorkoutStartResult>) : Command
         data class Finish(val at: Long, val done: CompletableDeferred<Unit>) : Command
         data class Restore(val done: CompletableDeferred<Unit>) : Command
+
+        /** Replace the current exercise with [exerciseId], or (null) toggle its alternative / swap back. */
+        data class Replace(val exerciseId: Long?, val at: Long) : Command
         data object SessionMaybeGone : Command
+        /** The visible exercises changed: refresh the items' display fields. */
+        data class ExercisesChanged(val exercises: List<Exercise>) : Command
         data class Sync(val done: CompletableDeferred<Unit>) : Command
     }
 
@@ -128,6 +133,16 @@ class WorkoutSessionController(
                 AppLogger.exception(TAG, "Observing the active workout session failed", e)
             }
         }
+        // Exercise edits during a session (RIR, rest, notes, names, alternative...) reach the items
+        scope.launch {
+            try {
+                store.observeExercises().collect { commands.trySend(Command.ExercisesChanged(it)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.exception(TAG, "Observing the exercises failed", e)
+            }
+        }
     }
 
     // ----- Public API -----
@@ -160,9 +175,46 @@ class WorkoutSessionController(
     fun editCurrent(reps: Int?, weight: Double?) = send(WorkoutEvent.EditCurrent(reps, weight))
     /** Steps the shown reps (minutes for cardio) / weight, resolved in the event loop so fast taps add up. */
     fun adjustCurrent(repsDelta: Int = 0, weightDelta: Double = 0.0) = send(WorkoutEvent.AdjustCurrent(repsDelta, weightDelta))
-    fun jumpTo(exerciseId: Long) = send(WorkoutEvent.JumpTo(exerciseId))
+    /** Goes to the item of slot [slotExerciseId] ([WorkoutItem.slotExerciseId]). */
+    fun jumpTo(slotExerciseId: Long) = send(WorkoutEvent.JumpTo(slotExerciseId))
     fun skip() = send(WorkoutEvent.Skip)
     fun setAutoStart(enabled: Boolean) = send(WorkoutEvent.SetAutoStart(enabled))
+
+    /**
+     * For this session only: swaps the current exercise for its alternative
+     * ([WorkoutItem.alternativeExerciseId]), or back to the slot's own exercise when it is already
+     * swapped ([WorkoutItem.isSwapped]). Does nothing without either (or while paused / complete).
+     */
+    fun swapToAlternative() {
+        commands.trySend(Command.Replace(null, clock()))
+    }
+
+    /**
+     * For this session only: does [exerciseId] instead of the current exercise (in ACTIVE a new set
+     * of it starts now; in REST the rest goes on). [exerciseId] should come from
+     * [replacementCandidates]; one already used by another item of the session is ignored. The
+     * slot's own exercise swaps back.
+     */
+    fun replaceCurrent(exerciseId: Long) {
+        commands.trySend(Command.Replace(exerciseId, clock()))
+    }
+
+    /**
+     * What [replaceCurrent] can swap in: the visible exercises available at the session's gym
+     * (shared, or of that gym), without any exercise the session already uses (as a routine slot or
+     * as the exercise done in one). Empty without a session.
+     */
+    suspend fun replacementCandidates(): List<Exercise> {
+        val s = _state.value ?: return emptyList()
+        val used = s.usedExerciseIds
+        val all = store.getVisibleExercises()
+        // Same rule as the alternative (resolveAlternative): the slot exercise's gym, else the session's
+        val slotGym = s.currentItem?.let { item -> all.firstOrNull { it.id == item.slotExerciseId }?.gymId }
+        val gym = slotGym ?: s.gymId
+        return all.filter { e ->
+            e.id !in used && (e.gymId == null || gym == null || e.gymId == gym)
+        }
+    }
 
     /** Closes the open phase (FINISH) and finishes the session; done sets stay checked in. */
     suspend fun finish() {
@@ -222,6 +274,7 @@ class WorkoutSessionController(
                 doRestore()
                 command.done.complete(Unit)
             }
+            is Command.Replace -> doReplace(command.exerciseId, command.at)
             Command.SessionMaybeGone -> {
                 val s = _state.value ?: return
                 if (store.getActiveSession()?.id != s.sessionId) {
@@ -230,7 +283,41 @@ class WorkoutSessionController(
                     _state.value = null
                 }
             }
+            is Command.ExercisesChanged -> {
+                val s = _state.value ?: return
+                val updates = refreshesFor(s, command.exercises)
+                if (updates.isNotEmpty()) apply(WorkoutEngine.reduce(s, WorkoutEvent.RefreshItems(updates), clock()))
+            }
             is Command.Sync -> command.done.complete(Unit)
+        }
+    }
+
+    /**
+     * What each item shows now, from the visible [exercises]: the exercise being done (name, notes,
+     * RIR, rest, pictures, instructions, kcal) and its slot (name, alternative, resolved like at the
+     * start). An exercise that is gone (deleted/hidden) leaves its part of the item as it is.
+     */
+    private fun refreshesFor(s: WorkoutState, exercises: List<Exercise>): List<ItemRefresh> {
+        val visible = exercises.associateBy { it.id }
+        return s.items.mapNotNull { item ->
+            val doing = visible[item.exerciseId] ?: return@mapNotNull null
+            val slot = visible[item.slotExerciseId]
+            val alternative = slot?.let { resolveAlternative(it, visible, s.gymId) }
+            ItemRefresh(
+                slotExerciseId = item.slotExerciseId,
+                exerciseId = item.exerciseId,
+                name = doing.name,
+                imagePaths = doing.imagePaths,
+                instructions = doing.instructions,
+                kcalPerUnit = doing.kcalBurnedPerUnit ?: 0.0,
+                restSeconds = doing.restSeconds,
+                rirTarget = doing.rirTarget,
+                notes = doing.notes,
+                updatesSlot = slot != null,
+                slotName = slot?.name ?: item.slotName,
+                slotAlternativeId = alternative?.id,
+                slotAlternativeName = alternative?.name
+            )
         }
     }
 
@@ -249,8 +336,11 @@ class WorkoutSessionController(
         val now = clock()
         val z = zone()
         val today = localDateString(now, z)
-        val items = buildItems(exercises, today)
-        val withDone = attachDoneSets(items, setsByExercise(store.getRoutineLogs(routineId, listOf(today))), z)
+        val logs = store.getRoutineLogs(routineId, listOf(today))
+        // A slot with a stand-in checked in today (Exercise tab) starts swapped to it
+        val standIns = standInsBySlot(exercises.map { it.id }, logs.map { it.log })
+        val items = buildItems(exercises, standIns, routine.gymId, today)
+        val withDone = attachDoneSets(items, routineSetsBySlot(items, logs), z)
         val offsetMinutes = z.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60
         val session = store.startSession(routineId, routine.gymId, now, offsetMinutes, currentExerciseId = null)
         val base = WorkoutState(
@@ -287,9 +377,9 @@ class WorkoutSessionController(
         val z = zone()
         val startDate = sessionStartDate(session)
         val routine = store.getRoutine(session.routineId)
-        val items = buildItems(store.getRoutineExercises(session.routineId), startDate)
+        val items = buildItems(store.getRoutineExercises(session.routineId), session.swapMap(), session.gymId, startDate)
         val dates = listOf(startDate, localDateString(now, z)).distinct()
-        val sets = setsByExercise(store.getRoutineLogs(session.routineId, dates))
+        val sets = routineSetsBySlot(items, store.getRoutineLogs(session.routineId, dates))
         val transition = rebuildState(
             session, routine?.name.orEmpty(), store.getPhases(session.id), items, sets, currentSettings(), now, z
         )
@@ -297,11 +387,53 @@ class WorkoutSessionController(
         AppLogger.i(TAG, "Workout ${session.id} restored (${transition.state.phase})")
     }
 
-    private suspend fun buildItems(exercises: List<Exercise>, prefillBeforeDate: String): List<WorkoutItem> =
-        exercises.map { buildWorkoutItem(it, store.getLastSessionSets(it.id, prefillBeforeDate)) }
+    /**
+     * The items of routine slots [slots] (no done sets): each slot does its own exercise, or the one
+     * [swaps] puts in it (when that still exists), with its alternative resolved at [gymId].
+     */
+    private suspend fun buildItems(
+        slots: List<Exercise>,
+        swaps: Map<Long, Long>,
+        gymId: Long?,
+        prefillBeforeDate: String
+    ): List<WorkoutItem> {
+        val visible = store.getVisibleExercises().associateBy { it.id }
+        val items = slots.map { slot ->
+            val alternative = resolveAlternative(slot, visible, gymId)
+            val doing = swaps[slot.id]?.takeIf { it != slot.id }?.let { visible[it] ?: store.getExercise(it) } ?: slot
+            buildWorkoutItem(doing, store.getLastSessionSets(doing.id, prefillBeforeDate), slot, alternative)
+        }
+        return withSessionAlternatives(items)
+    }
 
-    private fun setsByExercise(logs: List<LoggedSession>): Map<Long, List<ExerciseSet>> =
-        logs.groupBy { it.log.exerciseId }.mapValues { (_, sessions) -> sessions.flatMap { it.sets } }
+    /**
+     * Swaps the current item for [exerciseId] (null: its alternative, or back to the slot's own
+     * exercise when swapped): builds the item (prefill, and its sets already done in this slot) and
+     * feeds [WorkoutEvent.ReplaceCurrent] to the engine.
+     */
+    private suspend fun doReplace(exerciseId: Long?, at: Long) {
+        val s = _state.value ?: return
+        if (s.isPaused) return
+        val current = s.currentItem ?: return
+        val targetId = exerciseId
+            ?: (if (current.isSwapped) current.slotExerciseId else current.alternativeExerciseId)
+            ?: return
+        if (targetId == current.exerciseId) return
+        val swappingBack = targetId == current.slotExerciseId
+        if (!swappingBack && targetId in s.usedExerciseIds) return
+        val exercise = store.getExercise(targetId) ?: return
+        if (!swappingBack && !exercise.isVisible) return
+
+        val z = zone()
+        val startDate = store.getActiveSession()?.takeIf { it.id == s.sessionId }?.let { sessionStartDate(it) }
+            ?: localDateString(s.sessionStartedAt, z)
+        val built = buildWorkoutItem(exercise, store.getLastSessionSets(targetId, startDate)).inSlotOf(current)
+        val dates = listOf(startDate, localDateString(at, z)).distinct()
+        val logs = store.getRoutineLogs(s.routineId, dates)
+        val item = attachDoneSets(listOf(built), routineSetsBySlot(listOf(built), logs), z).single()
+        // Nothing else touched the state meanwhile: only this coroutine changes it
+        apply(WorkoutEngine.reduce(s, WorkoutEvent.ReplaceCurrent(item), at))
+    }
 
     private fun currentSettings() = WorkoutRuntimeSettings(prefs.restSeconds, prefs.autoStart)
 
@@ -321,7 +453,7 @@ class WorkoutSessionController(
                         val stored = checkIn(transition.state, effect)
                         if (stored != null) {
                             checkedInSetId = stored.setId
-                            state = state?.withCheckedInSet(effect.exerciseId, effect.setIndex, stored.setIndex, stored.setId)
+                            state = state?.withCheckedInSet(effect.slotExerciseId, effect.setIndex, stored.setIndex, stored.setId)
                         }
                     }
                     is WorkoutEffect.ClosePhase -> store.closeOpenPhase(
@@ -349,6 +481,7 @@ class WorkoutSessionController(
                     is WorkoutEffect.ClosePause -> store.closeOpenPause(sessionId, effect.endedAt, effect.reason)
                     is WorkoutEffect.UpdateDoneSet -> updateDoneSet(transition.state, effect)
                     is WorkoutEffect.UpdateSession -> store.updateSessionPointer(sessionId, effect.currentExerciseId, effect.skippedIds)
+                    is WorkoutEffect.UpdateSwaps -> store.updateSessionSwaps(sessionId, effect.swaps)
                     is WorkoutEffect.UpdateRestPlanned -> store.setOpenRestPlanned(sessionId, effect.seconds)
                     is WorkoutEffect.ScheduleRestTimeout -> scheduleTimer(effect.at)
                     WorkoutEffect.CancelRestTimeout -> cancelTimer()
@@ -379,17 +512,20 @@ class WorkoutSessionController(
     private data class StoredSet(val setIndex: Int, val setId: Long?)
 
     /**
-     * Stores a Done set in today's log of the exercise under the routine (or a new one), with the
-     * kcal the Exercise tab would give it. Never overwrites a set: if the log already has
-     * [WorkoutEffect.CheckInSet.setIndex] (ticked elsewhere meanwhile), the set goes after its last one.
+     * Stores a Done set in today's log of the exercise in its routine slot (or a new one), with the
+     * kcal the Exercise tab would give it. A stand-in's log names the slot it stands in for
+     * ([ExerciseLog.routineSlotExerciseId]), so the Exercise tab counts the slot done. Never
+     * overwrites a set: if the log already has [WorkoutEffect.CheckInSet.setIndex] (ticked
+     * elsewhere meanwhile), the set goes after its last one.
      */
     private suspend fun checkIn(state: WorkoutState, effect: WorkoutEffect.CheckInSet): StoredSet? {
-        val item = state.items.firstOrNull { it.exerciseId == effect.exerciseId } ?: return null
+        val item = state.items.firstOrNull { it.slotExerciseId == effect.slotExerciseId && it.exerciseId == effect.exerciseId }
+            ?: return null
         val z = zone()
         val date = localDateString(effect.at, z)
         val stamp = localDateTimeString(effect.at, z)
         val sessionLog = store.getRoutineLogs(state.routineId, listOf(date))
-            .filter { it.log.exerciseId == effect.exerciseId }
+            .filter { isLogOfItem(it.log, item) }
             .maxWithOrNull(compareBy({ it.log.logDateTime }, { it.log.id }))
         val existing = sessionLog?.sets.orEmpty()
         val used = existing.mapTo(HashSet()) { it.setIndex }
@@ -404,7 +540,8 @@ class WorkoutSessionController(
             reps = effect.reps,
             sets = 1,
             caloriesBurned = 0.0, // recomputed from the sets by checkInSets
-            routineId = state.routineId
+            routineId = state.routineId,
+            routineSlotExerciseId = effect.slotExerciseId.takeIf { it != effect.exerciseId }
         )
         val logId = store.checkInSets(sessionLog?.log?.id, newLog, listOf(newSet), kcalPerSet)
         val setId = store.getSetsForLog(logId).firstOrNull { it.setIndex == setIndex }?.id
@@ -420,7 +557,8 @@ class WorkoutSessionController(
             AppLogger.w(TAG, "Done set ${effect.exerciseId}/${effect.setIndex} was never stored; not updating it")
             return
         }
-        val item = state.items.firstOrNull { it.exerciseId == effect.exerciseId } ?: return
+        val item = state.items.firstOrNull { it.slotExerciseId == effect.slotExerciseId && it.exerciseId == effect.exerciseId }
+            ?: return
         val stored = store.getSet(setId) ?: return
         val reps = store.getSetsForLog(stored.logId).map { if (it.id == setId) effect.reps else it.reps }
         val kcalPerSet = workoutKcalPerSet(item.type, item.kcalPerUnit, reps)

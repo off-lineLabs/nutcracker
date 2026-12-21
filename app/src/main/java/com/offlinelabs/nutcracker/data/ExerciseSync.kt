@@ -4,7 +4,8 @@ import com.offlinelabs.nutcracker.data.model.Exercise
 
 /**
  * [target] (a synced copy at another gym) with every setting of [source]. What stays per copy:
- * its id, gym, images (each copy owns its files), visibility, list position and sync group.
+ * its id, gym, images (each copy owns its files), visibility, list position, sync group and
+ * alternative exercise (the link is gym-specific). Rest time and RIR target are synced.
  */
 fun applySyncedFields(target: Exercise, source: Exercise): Exercise = target.copy(
     name = source.name,
@@ -20,7 +21,9 @@ fun applySyncedFields(target: Exercise, source: Exercise): Exercise = target.cop
     level = source.level,
     mechanic = source.mechanic,
     instructions = source.instructions,
-    notes = source.notes
+    notes = source.notes,
+    restSeconds = source.restSeconds,
+    rirTarget = source.rirTarget
 )
 
 /** Visible exercises synced with [exercise] (same sync group, other rows). */
