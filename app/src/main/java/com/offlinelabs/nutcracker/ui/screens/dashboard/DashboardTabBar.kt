@@ -11,7 +11,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Restaurant
@@ -36,15 +35,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -78,7 +81,9 @@ private val IconSize = 24.dp
  * Bottom tab bar: Food, Home, Exercise. Compact (56 dp plus the system inset) and icon-only;
  * the labels appear *beside* the icons only during the tutorial. Because they grow sideways
  * inside the fixed height, the page content never reflows. The selected item's pill is tinted with the former FAB
- * colours (gold / red) and a neutral grey for Home.
+ * colours (gold / red) and a neutral grey for Home. A single pill is drawn behind the icons; it
+ * follows [pagePosition] (pager page plus swipe fraction, read in the draw phase only) and blends
+ * its colour between the neighbouring tabs.
  *
  * Each item always exposes its label as the accessible name, shown or not. The Food and Exercise
  * items register their coordinates under the tutorial's "food_tab" / "exercise_tab" keys (the
@@ -87,6 +92,7 @@ private val IconSize = 24.dp
 @Composable
 fun DashboardTabBar(
     selectedPage: Int,
+    pagePosition: () -> Float,
     onSelectPage: (Int) -> Unit,
     tutorialActive: Boolean,
     registerElementCoordinates: (String, Offset, Size) -> Unit
@@ -112,6 +118,11 @@ fun DashboardTabBar(
             )
         }
 
+    val pillColors = listOf(fabMealColor(), tabHomeColor(), fabExerciseColor())
+    // Measured pill size (icon + padding + label) of each item, read in the draw phase
+    val pillWidths = remember { List(3) { mutableIntStateOf(0) } }
+    val pillHeights = remember { List(3) { mutableIntStateOf(0) } }
+
     @Composable
     fun RowScope.TabItem(
         page: Int,
@@ -129,6 +140,10 @@ fun DashboardTabBar(
             label = label,
             icon = icon,
             pillColor = pillColor,
+            onPillSizeChanged = { size ->
+                pillWidths[page].intValue = size.width
+                pillHeights[page].intValue = size.height
+            },
             onClick = { onSelectPage(page) },
             modifier = Modifier.weight(1f).trackForTutorial(tutorialKey)
         )
@@ -143,6 +158,30 @@ fun DashboardTabBar(
                 .fillMaxWidth()
                 .windowInsetsPadding(NavigationBarDefaults.windowInsets)
                 .height(TabBarHeight)
+                .drawBehind {
+                    // "Remove animations": jump to the selected tab instead of following the pager
+                    val position = if (animationsOn) {
+                        pagePosition().coerceIn(0f, 2f)
+                    } else {
+                        selectedPage.toFloat()
+                    }
+                    val width = interpolateTabValue(
+                        position, FloatArray(3) { pillWidths[it].intValue.toFloat() }
+                    )
+                    val height = interpolateTabValue(
+                        position, FloatArray(3) { pillHeights[it].intValue.toFloat() }
+                    )
+                    if (width <= 0f || height <= 0f) return@drawBehind
+                    val (lower, fraction) = tabSegment(position)
+                    val color = lerp(pillColors[lower], pillColors[lower + 1], fraction)
+                    val centerX = (position + 0.5f) * size.width / 3f
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(centerX - width / 2f, (size.height - height) / 2f),
+                        size = Size(width, height),
+                        cornerRadius = CornerRadius(height / 2f, height / 2f)
+                    )
+                }
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -185,15 +224,15 @@ private fun TabBarItem(
     label: String,
     icon: @Composable () -> Unit,
     pillColor: Color,
+    onPillSizeChanged: (IntSize) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val onPill = onTabPillColor(pillColor)
-    val contentColor = if (selected) onPill else MaterialTheme.colorScheme.onSurfaceVariant
-    val pillBackground by animateColorAsState(
-        targetValue = if (selected) pillColor else Color.Transparent,
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) onPill else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = if (animate) tween(200) else snap(),
-        label = "tabPill"
+        label = "tabContent"
     )
     val textMeasurer = rememberTextMeasurer()
     val baseStyle = MaterialTheme.typography.labelMedium
@@ -204,7 +243,14 @@ private fun TabBarItem(
         modifier = modifier
             .fillMaxHeight()
             // The whole cell is the touch target (>= 48 dp tall and wide)
-            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+            // No indication: the gliding pill is the feedback, and a cell-wide ripple read as a square glow
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
@@ -222,8 +268,7 @@ private fun TabBarItem(
         }
         Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(pillBackground)
+                .onSizeChanged(onPillSizeChanged)
                 .padding(horizontal = PillHorizontalPadding, vertical = 4.dp)
                 .animateContentSize(sizeSpec),
             verticalAlignment = Alignment.CenterVertically
