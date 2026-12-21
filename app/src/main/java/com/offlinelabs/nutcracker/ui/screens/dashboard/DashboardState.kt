@@ -557,39 +557,9 @@ internal class DashboardState(
         exercise: Exercise,
         external: ExternalExercise?,
         keepFormMusclesAndVisibility: Boolean
-    ): Long {
-        val exerciseId = foodLogRepository.insertExercise(exercise)
-        if (external != null) {
-            val imagePaths = if (external.images.isNotEmpty()) {
-                val urls = external.images.map { externalExerciseService.getImageUrl(it) }
-                val downloaded = exerciseImageService.downloadAndStoreImages(urls, exerciseId.toString())
-                // Image 0 failed (e.g. offline): the bundled thumbnail stands in, so the exercise keeps a picture
-                exerciseImageService.ensureFirstImage(
-                    downloaded, exerciseId.toString(), ExerciseAssetPaths.thumbAssetPath(external.id)
-                ).also { paths ->
-                    if (paths.isEmpty()) AppLogger.w("DashboardScreen", "No images stored for exercise ID: $exerciseId")
-                }
-            } else {
-                emptyList()
-            }
-            val imported = external.toInternalExercise(imagePaths)
-            foodLogRepository.updateExercise(
-                imported.copy(
-                    id = exerciseId,
-                    gymId = exercise.gymId,
-                    primaryMuscles = if (keepFormMusclesAndVisibility) exercise.primaryMuscles else imported.primaryMuscles,
-                    kcalBurnedPerUnit = exercise.kcalBurnedPerUnit,
-                    defaultWeight = exercise.defaultWeight,
-                    defaultReps = exercise.defaultReps,
-                    defaultSets = exercise.defaultSets,
-                    // The user's personal notes stay separate from the imported instructions
-                    notes = exercise.notes,
-                    isVisible = if (keepFormMusclesAndVisibility) exercise.isVisible else imported.isVisible
-                )
-            )
-        }
-        return exerciseId
-    }
+    ): Long = com.offlinelabs.nutcracker.ui.screens.exercise.insertExerciseWithExternalData(
+        app, exercise, external, keepFormMusclesAndVisibility
+    )
 
     /** Saves a food found by barcode or search as a meal (its image follows in the background). Returns its id. */
     suspend fun insertMealFromFoodInfo(

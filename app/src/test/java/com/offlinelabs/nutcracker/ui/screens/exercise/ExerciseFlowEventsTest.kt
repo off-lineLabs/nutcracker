@@ -38,4 +38,52 @@ class ExerciseFlowEventsTest {
         assertEquals(d, d.withExercise(5L))
         assertEquals(ImportTarget.ExerciseTab, importTargetFor(RoutineDraft(null, "A", null, emptyList())))
     }
+
+    @Test
+    fun workoutPickIsRoutedToTheWorkoutAndNotTheDashboard() {
+        val flow = ExerciseFlowController()
+        flow.workoutPick = WorkoutPick(4L)
+        val event = flow.importEvent(ex("a"))
+        assertEquals(ExerciseFlowEvent.Import(ex("a"), ImportTarget.Workout(4L)), event)
+        flow.events.post(event)
+        // The dashboard's poll never sees it
+        assertNull(flow.events.poll())
+        assertEquals(1, flow.events.size)
+        flow.settleWorkoutPick()
+        assertEquals(WorkoutForm(4L, ex("a")), flow.workoutForm)
+        assertNull(flow.workoutPick)
+        assertEquals(0, flow.events.size)
+        // Later picks go to the Exercise tab again
+        assertEquals(ImportTarget.ExerciseTab, (flow.importEvent(ex("b")) as ExerciseFlowEvent.Import).target)
+    }
+
+    @Test
+    fun backingOutOfTheSearchLeavesNothingBehind() {
+        val flow = ExerciseFlowController()
+        flow.workoutPick = WorkoutPick(null)
+        flow.settleWorkoutPick()
+        assertNull(flow.workoutPick)
+        assertNull(flow.workoutForm)
+        assertEquals(ImportTarget.ExerciseTab, (flow.importEvent(ex("a")) as ExerciseFlowEvent.Import).target)
+    }
+
+    @Test
+    fun aStrayWorkoutEventIsDroppedWithoutOpeningAForm() {
+        val flow = ExerciseFlowController()
+        flow.events.post(ExerciseFlowEvent.Import(ex("a"), ImportTarget.Workout(1L)))
+        flow.settleWorkoutPick()
+        assertNull(flow.workoutForm)
+        assertEquals(0, flow.events.size)
+    }
+
+    @Test
+    fun routineAndTabImportsKeepTheirTargets() {
+        val flow = ExerciseFlowController()
+        flow.routineDraft = RoutineDraft(null, "A", 2L, emptyList())
+        assertEquals(ImportTarget.Routine(2L), (flow.importEvent(ex("a")) as ExerciseFlowEvent.Import).target)
+        flow.events.post(flow.importEvent(ex("a")))
+        flow.settleWorkoutPick()
+        assertEquals(1, flow.events.size)
+        assertEquals(ImportTarget.Routine(2L), (flow.events.poll() as ExerciseFlowEvent.Import).target)
+    }
 }

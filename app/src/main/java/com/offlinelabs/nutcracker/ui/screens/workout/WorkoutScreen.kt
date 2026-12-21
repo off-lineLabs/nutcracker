@@ -184,6 +184,14 @@ import com.offlinelabs.nutcracker.workout.WorkoutState
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.Gym
 import com.offlinelabs.nutcracker.ui.components.dialogs.SingleExercisePickerDialog
+import com.offlinelabs.nutcracker.ui.components.dialogs.AddExerciseDialog
+import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
+import com.offlinelabs.nutcracker.ui.navigation.Screen
+import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
+import com.offlinelabs.nutcracker.ui.screens.exercise.WorkoutForm
+import com.offlinelabs.nutcracker.ui.screens.exercise.WorkoutPick
+import com.offlinelabs.nutcracker.ui.screens.exercise.insertExerciseWithExternalData
+import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -224,7 +232,11 @@ class WorkoutActions(
     /** The exercises "Replace for this session" can offer (loaded when the picker opens). */
     val loadReplacementCandidates: suspend () -> List<Exercise> = { emptyList() },
     /** Gyms for the picker's gym labels. */
-    val gyms: List<Gym> = emptyList()
+    val gyms: List<Gym> = emptyList(),
+    /** "From exercise database" in the replace picker (null hides it). */
+    val onReplaceFromDatabase: (() -> Unit)? = null,
+    /** "New exercise" in the replace picker (null hides it). */
+    val onReplaceWithNew: (() -> Unit)? = null
 )
 
 /** Workout settings kept outside [WorkoutState] (read from and written to the app settings). */
@@ -289,10 +301,16 @@ fun WorkoutScreen(
 
     // The workout ended (finished here or elsewhere): nothing left to show. Not before restore().
     var finishing by remember { mutableStateOf(false) }
+    val exerciseFlow = LocalExerciseFlow.current
+    val navigator = LocalNavigator.current
     LaunchedEffect(state == null, restored) {
         // Finishing here navigates to the summary itself; don't also go back
         if (restored && state == null && !finishing) onNavigateBack()
+        // Nothing left to replace into: drop a form left open
+        if (restored && state == null) exerciseFlow?.workoutForm = null
     }
+    // Back from the exercise database: a pick opens the prefilled form; a plain back drops the wait
+    LaunchedEffect(Unit) { exerciseFlow?.settleWorkoutPick() }
 
     // Notifications permission (API 33+): asked once per install; a denial just hides the notification
     val notificationPermissionLauncher =
@@ -327,7 +345,8 @@ fun WorkoutScreen(
     }
 
     val gyms by remember(app) { app.foodLogRepository.getVisibleGyms() }.collectAsStateWithLifecycle(emptyList())
-    val actions = remember(controller, onNavigateBack, onFinished, gyms) {
+    val workoutGymId = current.gymId
+    val actions = remember(controller, onNavigateBack, onFinished, gyms, exerciseFlow, workoutGymId) {
         WorkoutActions(
             onDone = controller::done,
             onStartNow = controller::startNow,
@@ -370,8 +389,18 @@ fun WorkoutScreen(
             onSwap = controller::swapToAlternative,
             onReplace = controller::replaceCurrent,
             loadReplacementCandidates = controller::replacementCandidates,
-            gyms = gyms
+            gyms = gyms,
+            onReplaceFromDatabase = exerciseFlow?.let { flow ->
+                {
+                    flow.workoutPick = WorkoutPick(workoutGymId)
+                    navigator.navigate(Screen.ExerciseSearch)
+                }
+            },
+            onReplaceWithNew = exerciseFlow?.let { flow -> { flow.workoutForm = WorkoutForm(workoutGymId) } }
         )
+    }
+    exerciseFlow?.workoutForm?.let { form ->
+        WorkoutAddExerciseDialog(form, app, controller, onClose = { exerciseFlow.workoutForm = null })
     }
     WorkoutContent(
         state = current,
@@ -381,6 +410,43 @@ fun WorkoutScreen(
         prefs = WorkoutUiPrefs(tempoUp, tempoDown, holdTop, holdBottom, paceMotion, keepScreenOn, sound, vibrate),
         paceOnRight = settings.scrollHand == ScrollHand.RIGHT,
         topBarActions = topBarActions
+    )
+}
+
+/**
+ * The "Add exercise" form for "Replace for this session" (new, or prefilled from the exercise
+ * database): saving adds the exercise to the user's exercises and swaps it in. Only the workout's
+ * gym (or shared) is offered; no check-in actions, no routines.
+ */
+@Composable
+private fun WorkoutAddExerciseDialog(
+    form: WorkoutForm,
+    app: FoodLogApplication,
+    controller: com.offlinelabs.nutcracker.workout.WorkoutSessionController,
+    onClose: () -> Unit
+) {
+    val allGyms by remember(app) { app.foodLogRepository.getVisibleGyms() }.collectAsStateWithLifecycle(emptyList())
+    val muscleChoices = remember(app) { app.externalExerciseService.getKnownMuscles() }
+    AddExerciseDialog(
+        externalExercise = form.external,
+        gyms = if (form.gymId != null) allGyms.filter { it.id == form.gymId } else allGyms,
+        defaultGymId = form.gymId,
+        muscleChoices = muscleChoices,
+        alternativeChoices = null,
+        onDismiss = onClose,
+        onAddExercise = { exercise ->
+            onClose()
+            // App scope: the save (and image download) finishes even if the screen is left
+            app.appScope.launch {
+                try {
+                    val newId = insertExerciseWithExternalData(app, exercise, form.external, keepFormMusclesAndVisibility = false)
+                    // Ignored by the engine if the workout was paused or ended meanwhile; the exercise stays saved
+                    controller.replaceCurrent(newId)
+                } catch (e: Exception) {
+                    AppLogger.exception("WorkoutScreen", "Failed to add exercise for this session", e)
+                }
+            }
+        }
     )
 }
 
@@ -540,7 +606,9 @@ fun WorkoutContent(
                 selectedId = null,
                 onSelected = { showReplace = false; actions.onReplace(it) },
                 onClear = {},
-                onDismiss = { showReplace = false }
+                onDismiss = { showReplace = false },
+                onPickFromDatabase = actions.onReplaceFromDatabase?.let { go -> { showReplace = false; go() } },
+                onNewExercise = actions.onReplaceWithNew?.let { go -> { showReplace = false; go() } }
             )
         }
     }

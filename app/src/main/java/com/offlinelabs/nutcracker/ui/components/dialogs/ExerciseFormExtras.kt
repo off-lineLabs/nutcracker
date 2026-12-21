@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
@@ -206,7 +208,11 @@ fun SingleExercisePickerDialog(
     selectedId: Long?,
     onSelected: (Long) -> Unit,
     onClear: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** When set, a "From exercise database" button tops the list. */
+    onPickFromDatabase: (() -> Unit)? = null,
+    /** When set, a "New exercise" button tops the list. */
+    onNewExercise: (() -> Unit)? = null
 ) {
     val colors = FormDefaults.colors()
     var query by rememberSaveable { mutableStateOf("") }
@@ -220,6 +226,20 @@ fun SingleExercisePickerDialog(
         title = { Text(title) },
         text = {
             Column {
+                if (onPickFromDatabase != null) {
+                    OutlinedButton(onClick = onPickFromDatabase, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.routine_add_from_database), color = colors.accent)
+                    }
+                }
+                if (onNewExercise != null) {
+                    OutlinedButton(onClick = onNewExercise, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.routine_add_new_exercise), color = colors.accent)
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
