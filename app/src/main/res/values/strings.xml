@@ -880,6 +880,9 @@
     <string name="routine_name_required">Enter a routine name</string>
     <string name="routine_exercises_label">Exercises, in order</string>
     <string name="routine_add_exercises">Add exercises</string>
+    <string name="routine_add_from_database">From exercise database</string>
+    <string name="routine_add_new_exercise">New exercise</string>
+    <string name="routine_exercise_other_gym">Exercise saved, but not added: it belongs to a different gym than the routine.</string>
     <string name="routine_no_exercises">No exercises yet. Add this gym’s exercises or shared ones.</string>
     <string name="routine_empty">No routines yet. Create one to plan a workout, like “Leg day”.</string>
     <string name="routine_needs_gym">Routines belong to a gym. Add a gym from the gym menu first.</string>
@@ -981,6 +984,11 @@
     <string name="workout_tempo_up">Up</string>
     <string name="workout_tempo_down">Down</string>
     <string name="workout_tempo_seconds">%1$d s</string>
+    <string name="workout_tempo_hold_top">Pause at top</string>
+    <string name="workout_tempo_hold_bottom">Pause at bottom</string>
+    <string name="workout_tempo_motion">Motion</string>
+    <string name="workout_tempo_motion_linear">Linear</string>
+    <string name="workout_tempo_motion_smooth">Smooth</string>
     <string name="workout_setting_auto_start">Auto-start after rest</string>
     <string name="workout_auto_start_hint">When rest ends, the next set starts by itself. Otherwise an Extra rest timer runs until you tap Start.</string>
     <string name="workout_auto_start_chip">Auto-start</string>
@@ -1131,4 +1139,32 @@
     <string name="tutorial_cloud_backup_google">Back up to my Google account</string>
     <string name="faq_cloud_backup_q">Is my data backed up to the cloud?</string>
     <string name="faq_cloud_backup_a">Not unless you choose it. Android backup is off by default, so nothing leaves your phone. If you turn it on (Settings, Android backup), Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer, because both follow the same switch. Photos, exported backup files and app logs are never included. Turning it off stops new backups; an existing backup can be deleted from your Google account (Google Drive, Backups). To keep a full copy including photos, use Export database in Settings.</string>
+    <string name="exercise_rest_label">Rest after each set</string>
+    <string name="exercise_rest_placeholder">m:ss</string>
+    <string name="exercise_rest_hint">Seconds (90) or m:ss (1:30). Leave empty to use the workout rest setting.</string>
+    <string name="exercise_rir_label">RIR target</string>
+    <string name="exercise_rest_workout_setting">Workout setting (%1$s)</string>
+    <string name="exercise_rir_not_set">Not set</string>
+    <string name="exercise_rir_placeholder">0-5</string>
+    <string name="exercise_rir_error">Enter a whole number from 0 to 5</string>
+    <string name="exercise_rir_info_cd">What is RIR?</string>
+    <string name="exercise_rir_info_title">Reps in reserve (RIR)</string>
+    <string name="exercise_rir_info_message">Reps in reserve: how many more reps you could still do at the end of each set. 0 = to failure, 2 = stop with two reps left.</string>
+    <string name="exercise_alt_label">Alternative</string>
+    <string name="exercise_alt_choose_cd">Choose an alternative exercise</string>
+    <string name="exercise_alt_picker_title">Alternative exercise</string>
+    <string name="switch_to_alternative_action">Switch</string>
+    <string name="switch_back_action">Switch back</string>
+    <string name="has_alternative_description">Has an alternative: %1$s</string>
+    <string name="instead_of_format">Instead of %1$s</string>
+    <string name="workout_notes_expand">Show all notes</string>
+    <string name="workout_notes_collapse">Show fewer notes</string>
+    <string name="workout_rir_label">RIR %1$d</string>
+    <string name="workout_rir_cd">Target: %1$d reps in reserve</string>
+    <string name="workout_swap_to_cd">Switch to %1$s</string>
+    <string name="workout_swap_back_cd">Switch back to %1$s</string>
+    <string name="workout_replace_session">Replace for this session</string>
+    <string name="workout_exercise_rest_hint">Exercise rest</string>
+    <string name="workout_own_rest_dialog_hint">This is the exercise\'s own rest. It changes only this rest, not the rest time setting.</string>
+    <string name="workout_setting_rest_own_hint">The current exercise has its own rest time</string>
 </resources>

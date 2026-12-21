@@ -181,6 +181,18 @@ class WorkoutNotificationsTest {
     }
 
     @Test
+    fun swappedExercise_showsTheStandInsName_andItsCarriedOverWeight() {
+        val standIn = item(ExerciseType.STRENGTH, name = "Dips").copy(
+            exerciseId = 5, slotExerciseId = 1, slotName = "Bench press",
+            doneSets = listOf(DoneSet(0, 8, 70.0, t0))
+        )
+        val s = state(WorkoutPhaseKind.ACTIVE).copy(items = listOf(standIn))
+        val c = WorkoutNotifications.content(s, t0 + 8_000, strings)
+        assertEquals("Set 2 of 4 · Dips", c.title)
+        assertEquals("8 reps · ${formatDecimal(70.0)} kg", c.text)
+    }
+
+    @Test
     fun notificationPermissionAskedOnceOnApi33Plus() {
         val t = Build.VERSION_CODES.TIRAMISU
         assertTrue(shouldRequestNotificationPermission(t, granted = false, alreadyAsked = false))

@@ -10,6 +10,7 @@ import com.offlinelabs.nutcracker.data.model.WorkoutPhase
 import com.offlinelabs.nutcracker.data.model.WorkoutSession
 import com.offlinelabs.nutcracker.data.repo.FoodLogRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** The DB operations [WorkoutSessionController] needs (a fake in tests, the repository in the app). */
 interface WorkoutStore {
@@ -17,6 +18,8 @@ interface WorkoutStore {
     fun observeActiveSession(): Flow<WorkoutSession?>
     suspend fun startSession(routineId: Long, gymId: Long?, startedAt: Long, zoneOffsetMinutes: Int, currentExerciseId: Long?): WorkoutSession
     suspend fun updateSessionPointer(sessionId: Long, currentExerciseId: Long?, skippedIds: List<Long>)
+    /** Stores the session's swaps (slot exercise id to the exercise done instead). */
+    suspend fun updateSessionSwaps(sessionId: Long, swaps: Map<Long, Long>)
     suspend fun finishSession(sessionId: Long, endedAt: Long)
     suspend fun getPhases(sessionId: Long): List<WorkoutPhase>
     suspend fun insertPhase(phase: WorkoutPhase): Long
@@ -27,6 +30,12 @@ interface WorkoutStore {
     suspend fun setOpenRestPlanned(sessionId: Long, plannedSeconds: Int)
     suspend fun getRoutine(routineId: Long): Routine?
     suspend fun getRoutineExercises(routineId: Long): List<Exercise>
+    /** An exercise by id, hidden ones included. */
+    suspend fun getExercise(exerciseId: Long): Exercise?
+    /** Every visible exercise (any gym). */
+    suspend fun getVisibleExercises(): List<Exercise>
+    /** Every visible exercise (any gym), emitting again whenever one is added, edited or hidden. */
+    fun observeExercises(): Flow<List<Exercise>>
     suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String): List<ExerciseSet>
     suspend fun getRoutineLogs(routineId: Long, dates: List<String>): List<LoggedSession>
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
@@ -49,6 +58,8 @@ class RepositoryWorkoutStore(private val repo: FoodLogRepository) : WorkoutStore
         repo.startWorkoutSession(routineId, gymId, startedAt, zoneOffsetMinutes, currentExerciseId)
     override suspend fun updateSessionPointer(sessionId: Long, currentExerciseId: Long?, skippedIds: List<Long>) =
         repo.updateWorkoutSessionPointer(sessionId, currentExerciseId, skippedIds)
+    override suspend fun updateSessionSwaps(sessionId: Long, swaps: Map<Long, Long>) =
+        repo.updateWorkoutSessionSwaps(sessionId, swaps)
     override suspend fun finishSession(sessionId: Long, endedAt: Long) = repo.finishWorkoutSession(sessionId, endedAt)
     override suspend fun getPhases(sessionId: Long) = repo.getWorkoutPhases(sessionId)
     override suspend fun insertPhase(phase: WorkoutPhase) = repo.insertWorkoutPhase(phase)
@@ -60,6 +71,9 @@ class RepositoryWorkoutStore(private val repo: FoodLogRepository) : WorkoutStore
         repo.setOpenWorkoutRestPlanned(sessionId, plannedSeconds)
     override suspend fun getRoutine(routineId: Long) = repo.getRoutineById(routineId)
     override suspend fun getRoutineExercises(routineId: Long) = repo.getWorkoutRoutineExercises(routineId)
+    override suspend fun getExercise(exerciseId: Long) = repo.getExerciseById(exerciseId).first()
+    override suspend fun getVisibleExercises() = repo.getAllExercises().first()
+    override fun observeExercises() = repo.getAllExercises()
     override suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String) = repo.getLastSessionSets(exerciseId, beforeDate)
     override suspend fun getRoutineLogs(routineId: Long, dates: List<String>) = repo.getRoutineLogsWithSets(routineId, dates)
     override suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double) =

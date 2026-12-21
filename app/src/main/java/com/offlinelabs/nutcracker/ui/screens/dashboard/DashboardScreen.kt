@@ -150,6 +150,7 @@ private fun DashboardState.DashboardScaffold(
         bottomBar = {
             DashboardTabBar(
                 selectedPage = pagerState.currentPage,
+                pagePosition = { tabHighlightPosition(pagerState.currentPage, pagerState.currentPageOffsetFraction) },
                 onSelectPage = { page -> coroutineScope.launch { pagerState.animateScrollToPage(page) } },
                 tutorialActive = tutorialState.isActive,
                 registerElementCoordinates = registerElementCoordinates

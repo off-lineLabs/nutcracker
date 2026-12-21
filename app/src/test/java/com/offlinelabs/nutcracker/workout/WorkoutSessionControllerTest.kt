@@ -301,6 +301,195 @@ class WorkoutSessionControllerTest {
         assertEquals(60_000L, loadWorkoutSummary(repo, id)!!.durationMillis)
     }
 
+    // ----- 2.3.1: own rest, weight carry-over, swaps -----
+
+    private suspend fun insertDips(gym: Long? = gymId) = repo.insertExercise(
+        Exercise(name = "Dips", category = "strength", defaultSets = 2, defaultReps = 10, defaultWeight = 10.0, kcalBurnedPerUnit = 4.0, gymId = gym)
+    )
+
+    @Test
+    fun ownRest_drivesTheRestTimer_andItsChipsDontChangeTheSetting() = runBlocking {
+        db.exerciseDao().updateExercise(db.exerciseDao().getExerciseByIdSync(benchId)!!.copy(restSeconds = 45))
+        val c = controller()
+        val id = (c.start(routineId) as WorkoutStartResult.Started).state.sessionId
+        advance(30); c.done()
+        c.awaitIdle()
+        assertEquals(45, c.state.value!!.restPlannedSeconds)
+        assertEquals(45, repo.getOpenWorkoutPhase(id)?.plannedSeconds)
+        c.adjustRest(15)
+        c.awaitIdle()
+        assertEquals(60, repo.getOpenWorkoutPhase(id)?.plannedSeconds)
+        assertEquals(90, prefs.restSeconds) // the global setting is untouched
+        // After bench's last set the rest before push-ups is still bench's own
+        advance(10); c.startNow(); advance(20); c.done()
+        c.awaitIdle()
+        assertEquals(1, c.state.value!!.currentIndex)
+        assertEquals(45, repo.getOpenWorkoutPhase(id)?.plannedSeconds)
+        // Push-ups have none: the global setting
+        advance(10); c.startNow(); advance(20); c.done()
+        c.awaitIdle()
+        assertEquals(90, repo.getOpenWorkoutPhase(id)?.plannedSeconds)
+    }
+
+    @Test
+    fun carriedOverWeight_isCheckedIn_andSurvivesARestore() = runBlocking {
+        val first = controller()
+        first.start(routineId)
+        first.editCurrent(null, 47.5)
+        advance(30); first.done()
+        advance(30); first.startNow()
+        first.awaitIdle()
+        assertEquals(47.5, first.state.value!!.currentWeight, 0.0)
+        val live = first.state.value!!
+        first.close()
+
+        val second = controller()
+        second.restore()
+        assertEquals(live, second.state.value)
+        assertEquals(47.5, second.state.value!!.currentWeight, 0.0)
+        advance(20); second.done()
+        second.awaitIdle()
+        val sets = repo.getSetsForLog(db.exerciseLogDao().getAllExerciseLogsSync().single().id)
+        assertEquals(listOf(47.5, 47.5), sets.map { it.weight })
+    }
+
+    @Test
+    fun swapToAlternative_andBack_logsUnderTheSlot_andTheExerciseTabCountsItDone() = runBlocking {
+        val dipsId = insertDips()
+        db.exerciseDao().setAlternative(benchId, dipsId)
+        val c = controller()
+        val started = (c.start(routineId) as WorkoutStartResult.Started).state
+        assertEquals(dipsId, started.items[0].alternativeExerciseId)
+        assertEquals("Dips", started.items[0].alternativeName)
+
+        c.swapToAlternative()                          // ACTIVE: bench -> dips
+        c.awaitIdle()
+        val swapped = c.state.value!!.currentItem!!
+        assertEquals(dipsId, swapped.exerciseId)
+        assertEquals(benchId, swapped.slotExerciseId)
+        assertEquals("Bench", swapped.slotName)
+        assertEquals(10.0, c.state.value!!.currentWeight, 0.0) // dips' own prefill
+        val session = repo.getActiveWorkoutSession()!!
+        assertEquals(mapOf(benchId to dipsId), session.swapMap())
+        assertEquals(benchId, session.currentExerciseId)
+
+        advance(30); c.done()
+        c.awaitIdle()
+        val dipsLog = db.exerciseLogDao().getAllExerciseLogsSync().single()
+        assertEquals(dipsId, dipsLog.exerciseId)
+        assertEquals(routineId, dipsLog.routineId)
+        assertEquals(benchId, dipsLog.routineSlotExerciseId)
+        assertEquals(setOf(benchId to routineId), com.offlinelabs.nutcracker.data.workout.routineSlotDoneKeys(listOf(dipsLog)))
+
+        c.swapToAlternative()                          // REST: back to bench, the rest goes on
+        c.awaitIdle()
+        assertEquals(WorkoutPhaseKind.REST, c.state.value!!.phase)
+        assertEquals(benchId, c.state.value!!.currentItem!!.exerciseId)
+        assertTrue(repo.getActiveWorkoutSession()!!.swapMap().isEmpty())
+        advance(30); c.startNow(); advance(20); c.done()
+        c.awaitIdle()
+        val benchLog = db.exerciseLogDao().getAllExerciseLogsSync().single { it.exerciseId == benchId }
+        assertEquals(routineId, benchLog.routineId)
+        assertNull(benchLog.routineSlotExerciseId)
+        assertEquals(1, c.state.value!!.items[0].doneCount) // the dips set doesn't count for bench
+    }
+
+    @Test
+    fun replaceCurrent_andCandidates_excludeWhatTheSessionUses_andRespectTheGym() = runBlocking {
+        val dipsId = insertDips()
+        val sharedId = repo.insertExercise(Exercise(name = "Plank", category = "stretching", defaultReps = 60))
+        val otherGym = repo.upsertGym(Gym(name = "Other"))
+        val elsewhereId = insertDips(otherGym)
+        val c = controller()
+        c.start(routineId)
+        val candidates = c.replacementCandidates().map { it.id }.toSet()
+        assertEquals(setOf(dipsId, sharedId), candidates)   // not bench / push-ups / hidden / the other gym's
+
+        advance(30); c.done()                               // bench set 1 -> rest
+        c.replaceCurrent(dipsId)
+        c.awaitIdle()
+        assertEquals(WorkoutPhaseKind.REST, c.state.value!!.phase)
+        assertEquals(dipsId, c.state.value!!.currentItem!!.exerciseId)
+        assertEquals(setOf(sharedId), c.replacementCandidates().map { it.id }.toSet())
+        assertFalse(elsewhereId in c.replacementCandidates().map { it.id })
+        // Push-ups (another slot) can't be put in this slot
+        c.replaceCurrent(pushUpId)
+        c.awaitIdle()
+        assertEquals(dipsId, c.state.value!!.currentItem!!.exerciseId)
+    }
+
+    @Test
+    fun alternativeUsedBySession_isNotOffered() = runBlocking {
+        db.exerciseDao().setAlternative(benchId, pushUpId)  // push-ups are a slot of the routine
+        val c = controller()
+        val started = (c.start(routineId) as WorkoutStartResult.Started).state
+        assertNull(started.items[0].alternativeExerciseId)
+        c.swapToAlternative()
+        c.awaitIdle()
+        assertEquals(benchId, c.state.value!!.currentItem!!.exerciseId)
+        assertTrue(repo.getActiveWorkoutSession()!!.swapMap().isEmpty())
+    }
+
+    @Test
+    fun swaps_surviveARestore_andTheNotificationAndSummaryShowTheStandIn() = runBlocking {
+        val dipsId = insertDips()
+        val first = controller()
+        val id = (first.start(routineId) as WorkoutStartResult.Started).state.sessionId
+        first.replaceCurrent(dipsId)
+        advance(30); first.done()                      // dips set 1 -> rest
+        first.awaitIdle()
+        val live = first.state.value!!
+        first.close()
+
+        advance(20)
+        val second = controller()
+        second.restore()
+        assertEquals(live, second.state.value)
+        assertEquals("Dips", second.state.value!!.currentItem!!.name)
+        val strings = WorkoutNotificationStrings(
+            setTitle = { n, total, name -> "Set $n of $total · $name" }, resting = { "Resting · $it" },
+            extraRest = "Extra", complete = "Complete", completeShort = "Done", reps = { "$it reps" },
+            minutes = { "$it min" }, kg = { "$it kg" }, join = { a, b -> "$a · $b" }, paused = "Paused"
+        )
+        assertEquals("Resting · Set 2 of 2 · Dips", WorkoutNotifications.content(second.state.value!!, now.get(), strings).title)
+
+        // Jump away and back by slot, then finish: the summary lists the stand-in
+        second.jumpTo(pushUpId)
+        second.jumpTo(benchId)
+        second.awaitIdle()
+        assertEquals(dipsId, second.state.value!!.currentItem!!.exerciseId)
+        advance(10); second.finish()
+        assertEquals(listOf("Dips"), loadWorkoutSummary(repo, id)!!.exercises.map { it.name })
+    }
+
+    @Test
+    fun start_withAStandInLoggedBefore_startsThatSlotSwapped_withItsSets() = runBlocking {
+        val dipsId = insertDips()
+        repo.checkInSets(
+            null,
+            ExerciseLog(exerciseId = dipsId, logDate = "2023-11-14", logDateTime = "2023-11-14 21:00:00",
+                weight = 12.5, reps = 10, sets = 1, caloriesBurned = 0.0, routineId = routineId, routineSlotExerciseId = benchId),
+            listOf(ExerciseSet(logId = 0, setIndex = 0, weight = 12.5, reps = 10, completedAt = "2023-11-14 21:00:00")),
+            4.0
+        )
+        val c = controller()
+        val started = (c.start(routineId) as WorkoutStartResult.Started).state
+        val slot = started.items[0]
+        assertEquals(dipsId, slot.exerciseId)
+        assertEquals(benchId, slot.slotExerciseId)
+        assertEquals(1, slot.doneCount)
+        assertEquals(1, started.currentSetIndex)
+        assertEquals(12.5, started.currentWeight, 0.0)   // carried over from the set done before
+        assertEquals(mapOf(benchId to dipsId), repo.getActiveWorkoutSession()!!.swapMap())
+        assertEquals(0, started.items[1].doneCount)      // push-ups untouched
+        // The next set goes into the same stand-in log
+        advance(30); c.done()
+        c.awaitIdle()
+        val log = db.exerciseLogDao().getAllExerciseLogsSync().single()
+        assertEquals(2, repo.getSetsForLog(log.id).size)
+        assertEquals(benchId, log.routineSlotExerciseId)
+    }
+
     @Test
     fun restTimer_autoStartOff_givesExtraRestAndTheAlert() = runBlocking {
         val c = controller(sleep = { })
@@ -310,5 +499,32 @@ class WorkoutSessionControllerTest {
         assertEquals(WorkoutAlert.RestOver, alert.await())
         waitFor { c.state.value?.isExtraRest == true }
         assertEquals(WorkoutPhaseKind.REST, c.state.value!!.phase)
+    }
+
+    @Test
+    fun editingAnExerciseDuringTheWorkout_refreshesItsItem_withoutTouchingDoneSetsOrPrefills() = runBlocking {
+        val c = controller()
+        c.start(routineId)
+        advance(30); c.done()
+        c.awaitIdle()
+        val before = c.state.value!!
+        val bench = before.items[0]
+        assertNull(bench.rirTarget)
+
+        val stored = repo.getExerciseById(benchId).first()!!
+        repo.updateExercise(stored.copy(name = "Bench press", rirTarget = 2, notes = "Pause", restSeconds = 45))
+        waitFor { c.state.value?.items?.get(0)?.rirTarget == 2 }
+
+        val after = c.state.value!!
+        val item = after.items[0]
+        assertEquals("Bench press", item.name)
+        assertEquals("Bench press", item.slotName)
+        assertEquals("Pause", item.notes)
+        assertEquals(45, item.restSeconds)
+        assertEquals(bench.doneSets, item.doneSets)
+        assertEquals(bench.prefills, item.prefills)
+        assertEquals(before.phase, after.phase)
+        assertEquals(before.restPlannedSeconds, after.restPlannedSeconds)
+        assertEquals(before.phaseStartedAt, after.phaseStartedAt)
     }
 }

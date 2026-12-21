@@ -448,7 +448,8 @@ class DatabaseImportManager(
      * Parse TSV data into rows
      */
     private fun parseCsvData(csvData: String): List<CsvRow> {
-        val lines = csvData.trim().split("\n")
+        // Files edited by hand may have a BOM and Windows (CRLF) or old Mac (CR) line endings
+        val lines = csvData.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').trim().split("\n")
         if (lines.isEmpty()) return emptyList()
         
         val headers = parseTsvLine(lines[0])
@@ -525,7 +526,7 @@ class DatabaseImportManager(
                             servingSize_value = row.getDoubleValue("servingSize_value") ?: 100.0,
                             servingSize_unit = ServingSizeUnit.fromAbbreviation(row.getValue("servingSize_unit") ?: "") ?: ServingSizeUnit.getDefault(),
                             notes = row.getValue("notes").takeIf { !it.isNullOrBlank() },
-                            isVisible = if (isPlaceholder) false else (row.getValue("isVisible")?.toBoolean() ?: true),
+                            isVisible = if (isPlaceholder) false else (row.getBooleanValue("isVisible") ?: true),
                             saturatedFat_g = row.getDoubleValue("saturatedFat_g"),
                             sugars_g = row.getDoubleValue("sugars_g"),
                             cholesterol_mg = row.getDoubleValue("cholesterol_mg"),
@@ -697,7 +698,7 @@ class DatabaseImportManager(
                             description = row.getValue("description").takeIf { !it.isNullOrBlank() },
                             imageUrl = row.getValue("imageUrl").takeIf { !it.isNullOrBlank() },
                             localImagePath = newLocalImagePath,
-                            isVisible = row.getValue("isVisible")?.toBoolean() ?: true,
+                            isVisible = row.getBooleanValue("isVisible") ?: true,
                             createdDate = row.getValueOrEmpty("createdDate")
                         )
                         
@@ -1084,6 +1085,7 @@ class DatabaseImportManager(
                 } else emptyList()
             )
             
+            val pendingAlternatives = mutableListOf<Pair<Long, Long>>()
             rows.forEach { row ->
                 val validation = ImportValidators.validateExerciseData(row)
                 errors.addAll(validation.errors)
@@ -1112,13 +1114,15 @@ class DatabaseImportManager(
                             instructions = parseMuscleList(row.getValue("instructions")),
                             notes = row.getValue("notes").takeIf { !it.isNullOrBlank() },
                             imagePaths = newImagePaths,
-                            isVisible = row.getValue("isVisible")?.toBoolean() ?: true,
+                            isVisible = row.getBooleanValue("isVisible") ?: true,
                             gymId = ImportMergeKeys.resolveGymId(row.getValue("gymId")) {
                                 idMappingManager.getNewId("gyms", it)
                             },
                             sortOrder = row.getIntValue("sortOrder") ?: 0, // absent before 2.0
                             // UUIDs are global, so the sync group survives the import as is
-                            syncGroupId = row.getValue("syncGroupId").takeIf { !it.isNullOrBlank() }
+                            syncGroupId = row.getValue("syncGroupId").takeIf { !it.isNullOrBlank() },
+                            restSeconds = row.getIntValue("restSeconds"), // absent before 2.3.1
+                            rirTarget = row.getIntValue("rirTarget")
                         )
                         
                         val oldId = row.getValue("id")?.toLongOrNull()
@@ -1136,6 +1140,7 @@ class DatabaseImportManager(
                         
                         val newId = database.exerciseDao().upsertExercise(exercise)
                         insertedExerciseIds.add(newId)
+                        row.getLongValue("alternativeExerciseId")?.let { pendingAlternatives.add(newId to it) }
                         if (oldId != null) {
                             idMappings[oldId.toString()] = newId
                             idMappingManager.addMapping("exercises", oldId.toString(), newId)
@@ -1156,6 +1161,11 @@ class DatabaseImportManager(
                 }
             }
             
+            // Second pass: alternatives point at other exercises, so they're set once every id is mapped
+            remapAlternativeLinks(pendingAlternatives, idMappings).forEach { (id, alt) ->
+                database.exerciseDao().setAlternative(id, alt)
+            }
+
             TableImportResult(
                 tableName = "exercises",
                 recordsProcessed = rows.size,
@@ -1439,7 +1449,9 @@ class DatabaseImportManager(
                             notes = row.getValue("notes").takeIf { !it.isNullOrBlank() },
                             // Older backups have no routine; a routine that wasn't imported is dropped
                             routineId = row.getLongValue("routineId")
-                                ?.let { idMappingManager.getNewId("routines", it.toString()) }
+                                ?.let { idMappingManager.getNewId("routines", it.toString()) },
+                            routineSlotExerciseId = row.getLongValue("routineSlotExerciseId")
+                                ?.let { idMappingManager.getNewId("exercises", it.toString()) }
                         )
                         
                         // Without sets for now: the backup's sets follow, the rest are filled in at the end
@@ -2002,3 +2014,13 @@ class DatabaseImportManager(
         }
     }
 }
+
+/**
+ * Alternative links to restore after an import: [pending] holds (new exercise id, exported
+ * alternative id); an exported id maps through [idMappings] (old id to new id). Links that don't
+ * map, or that would point at the exercise itself, are left out (stay null).
+ */
+internal fun remapAlternativeLinks(pending: List<Pair<Long, Long>>, idMappings: Map<String, Long>): Map<Long, Long> =
+    pending.mapNotNull { (id, oldAlt) ->
+        idMappings[oldAlt.toString()]?.takeIf { it != id }?.let { id to it }
+    }.toMap()

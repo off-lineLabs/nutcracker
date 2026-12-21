@@ -64,7 +64,7 @@ class Migration25To26Test {
     }
 
     private fun open() = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-        .addMigrations(DatabaseMigrations.MIGRATION_25_26)
+        .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
         .allowMainThreadQueries()
         .build()
 
@@ -140,6 +140,8 @@ class Migration25To26Test {
             val routineA = db.routineDao().upsertRoutine(Routine(name = "Legs", gymId = gymId, isVisible = false))
             val routineB = db.routineDao().upsertRoutine(Routine(name = "Push", gymId = gymId))
             val ex = db.exerciseDao().upsertExercise(Exercise(name = "Squat"))
+            db.routineDao().insertRoutineExercise(com.offlinelabs.nutcracker.data.model.RoutineExercise(routineA, ex, 0))
+            db.routineDao().insertRoutineExercise(com.offlinelabs.nutcracker.data.model.RoutineExercise(routineB, ex, 0))
             val logs = db.exerciseLogDao()
             fun log(date: String, time: String, routine: Long?) = ExerciseLog(
                 exerciseId = ex, logDate = date, logDateTime = "$date $time",
@@ -151,12 +153,14 @@ class Migration25To26Test {
             logs.insertLogWithUniformSets(log("2026-12-06", "09:00:00", null))
 
             val wdao = db.workoutDao()
-            val perRoutine = wdao.observeRoutineLastCheckIns().first().associate { it.routineId to it.lastCheckIn }
+            val days = wdao.observeRoutineDayCompletions().first()
+            val perRoutine = com.offlinelabs.nutcracker.data.workout.routineLastDoneCheckIns(days)
+                .associate { it.routineId to it.lastCheckIn }
             assertEquals(2, perRoutine.size)
             assertEquals("2026-12-03 09:00:00", perRoutine[routineA])
             assertEquals("2026-12-05 09:00:00", perRoutine[routineB])
 
-            val last = wdao.observeLastRoutineCheckIn().first()!!
+            val last = com.offlinelabs.nutcracker.data.workout.lastWorkoutOfDays(days)!!
             assertEquals(routineB, last.routineId)
             assertEquals("Push", last.routineName)
             assertEquals("Uni", last.gymName)
@@ -180,8 +184,7 @@ class Migration25To26Test {
         createV25()
         val db = open()
         try {
-            assertNull(db.workoutDao().observeLastRoutineCheckIn().first())
-            assertEquals(0, db.workoutDao().observeRoutineLastCheckIns().first().size)
+            assertEquals(0, db.workoutDao().observeRoutineDayCompletions().first().size)
         } finally {
             db.close()
         }

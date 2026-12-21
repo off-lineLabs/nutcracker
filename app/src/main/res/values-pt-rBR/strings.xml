@@ -806,6 +806,9 @@
     <string name="routine_name_required">Digite um nome para a rotina</string>
     <string name="routine_exercises_label">Exercícios, em ordem</string>
     <string name="routine_add_exercises">Adicionar exercícios</string>
+    <string name="routine_add_from_database">Do banco de exercícios</string>
+    <string name="routine_add_new_exercise">Novo exercício</string>
+    <string name="routine_exercise_other_gym">Exercício salvo, mas não adicionado: ele pertence a uma academia diferente da rotina.</string>
     <string name="routine_no_exercises">Ainda não há exercícios. Adicione os desta academia ou os compartilhados.</string>
     <string name="routine_empty">Ainda não há rotinas. Crie uma para planejar um treino, como “Dia de perna”.</string>
     <string name="routine_needs_gym">As rotinas pertencem a uma academia. Adicione uma academia pelo menu de academias primeiro.</string>
@@ -910,6 +913,11 @@
     <string name="workout_tempo_up">Subida</string>
     <string name="workout_tempo_down">Descida</string>
     <string name="workout_tempo_seconds">%1$d s</string>
+    <string name="workout_tempo_hold_top">Pausa em cima</string>
+    <string name="workout_tempo_hold_bottom">Pausa embaixo</string>
+    <string name="workout_tempo_motion">Movimento</string>
+    <string name="workout_tempo_motion_linear">Linear</string>
+    <string name="workout_tempo_motion_smooth">Suave</string>
     <string name="workout_setting_auto_start">Início automático após o descanso</string>
     <string name="workout_auto_start_hint">Quando o descanso termina, a próxima série começa sozinha. Senão, um cronômetro de Descanso extra corre até você tocar em Iniciar.</string>
     <string name="workout_auto_start_chip">Início automático</string>
@@ -1060,4 +1068,32 @@
     <string name="tutorial_cloud_backup_google">Fazer backup na minha conta Google</string>
     <string name="faq_cloud_backup_q">Meus dados têm backup na nuvem?</string>
     <string name="faq_cloud_backup_a">Só se você escolher. O backup do Android vem desativado, então nada sai do seu celular. Se você ativá-lo (Configurações, Backup do Android), o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos, pois ambos seguem a mesma opção. Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Ao desativar, novos backups deixam de ser feitos; um backup existente pode ser excluído da sua conta Google (Google Drive, Backups). Para guardar uma cópia completa com as fotos, use Exportar banco de dados em Configurações.</string>
+    <string name="exercise_rest_label">Descanso após cada série</string>
+    <string name="exercise_rest_placeholder">m:ss</string>
+    <string name="exercise_rest_hint">Segundos (90) ou m:ss (1:30). Deixe vazio para usar o descanso do treino.</string>
+    <string name="exercise_rir_label">Meta de RIR</string>
+    <string name="exercise_rest_workout_setting">Configuração do treino (%1$s)</string>
+    <string name="exercise_rir_not_set">Não definida</string>
+    <string name="exercise_rir_placeholder">0-5</string>
+    <string name="exercise_rir_error">Digite um número inteiro de 0 a 5</string>
+    <string name="exercise_rir_info_cd">O que é RIR?</string>
+    <string name="exercise_rir_info_title">Repetições em reserva (RIR)</string>
+    <string name="exercise_rir_info_message">Repetições em reserva: quantas repetições a mais você ainda conseguiria fazer no fim de cada série. 0 = até a falha, 2 = parar com duas repetições sobrando.</string>
+    <string name="exercise_alt_label">Alternativa</string>
+    <string name="exercise_alt_choose_cd">Escolher um exercício alternativo</string>
+    <string name="exercise_alt_picker_title">Exercício alternativo</string>
+    <string name="switch_to_alternative_action">Trocar</string>
+    <string name="switch_back_action">Voltar</string>
+    <string name="has_alternative_description">Tem uma alternativa: %1$s</string>
+    <string name="instead_of_format">Em vez de %1$s</string>
+    <string name="workout_notes_expand">Mostrar todas as notas</string>
+    <string name="workout_notes_collapse">Mostrar menos notas</string>
+    <string name="workout_rir_label">RIR %1$d</string>
+    <string name="workout_rir_cd">Meta: %1$d repetições em reserva</string>
+    <string name="workout_swap_to_cd">Trocar para %1$s</string>
+    <string name="workout_swap_back_cd">Voltar para %1$s</string>
+    <string name="workout_replace_session">Substituir nesta sessão</string>
+    <string name="workout_exercise_rest_hint">Descanso do exercício</string>
+    <string name="workout_own_rest_dialog_hint">Este é o descanso próprio do exercício. Altera apenas este descanso, não a configuração de tempo de descanso.</string>
+    <string name="workout_setting_rest_own_hint">O exercício atual tem seu próprio descanso</string>
 </resources>

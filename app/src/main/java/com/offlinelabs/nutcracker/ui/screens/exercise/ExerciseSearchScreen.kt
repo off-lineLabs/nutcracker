@@ -253,7 +253,7 @@ fun ExerciseSearchScreen(controller: ExerciseFlowController, navigator: AppNavig
             onBack = { detailsId = null },
             onImport = {
                 detailsId = null
-                controller.events.post(ExerciseFlowEvent.Import(exercise))
+                controller.events.post(controller.importEvent(exercise))
                 navigator.back()
             }
         )

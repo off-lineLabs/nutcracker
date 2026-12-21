@@ -47,6 +47,8 @@ import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import com.offlinelabs.nutcracker.data.workout.lastWorkoutOfDays
+import com.offlinelabs.nutcracker.data.workout.routineLastDoneCheckIns
 
 /**
  * Interface for data operations.
@@ -57,6 +59,8 @@ interface FoodLogRepository {
     fun getMealById(mealId: Long): Flow<Meal?>
     suspend fun insertMeal(meal: Meal): Long
     suspend fun updateMeal(meal: Meal)
+    /** Gives food [mealId] the picture at [path] unless it already has one; false if not set (gone or set meanwhile). */
+    suspend fun setMealImageIfMissing(mealId: Long, path: String): Boolean
     /** Hides the food from the list; keeps its picture and check-ins. */
     suspend fun hideMeal(meal: Meal)
     /** Makes a hidden food visible again. */
@@ -174,6 +178,10 @@ interface FoodLogRepository {
      * otherwise all of them.
      */
     suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long? = null): List<LoggedSession>
+    /** Removes a day's check-ins of [exerciseId] that stood in for [slotExerciseId] under [routineId]. */
+    suspend fun removeStandInCheckIns(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<LoggedSession>
+    /** Removes all of a day's check-ins that make routine exercise [slotExerciseId] done under [routineId]: its own and its stand-ins'. */
+    suspend fun removeSlotCheckIns(slotExerciseId: Long, date: String, routineId: Long): List<LoggedSession>
     /** Puts back check-ins removed by [removeExerciseCheckIns] (same ids, same sets). */
     suspend fun restoreExerciseLogs(sessions: List<LoggedSession>)
     /** Reps of each exercise's most recent log; exercises never logged are absent. */
@@ -204,6 +212,8 @@ interface FoodLogRepository {
     /** The session's open rest gets [plannedSeconds]. */
     suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int)
     suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>)
+    /** Stores the session's swaps (routine slot exercise id to the exercise done instead). */
+    suspend fun updateWorkoutSessionSwaps(id: Long, swaps: Map<Long, Long>)
     /** A routine by id, hidden ones included. */
     suspend fun getRoutineById(id: Long): Routine?
     /** Visible exercises of [routineId] in routine order. */
@@ -316,6 +326,8 @@ class OfflineFoodLogRepository(
         if (meal.id == 0L && meal.isVisible) meal.copy(sortOrder = mealDao.nextSortOrder()) else meal
     ).let { if (it == -1L) meal.id else it } // @Upsert returns -1 when it updated
     override suspend fun updateMeal(meal: Meal) = mealDao.updateMeal(meal)
+    override suspend fun setMealImageIfMissing(mealId: Long, path: String): Boolean =
+        mealDao.setImageIfMissing(mealId, path) > 0
     // The picture is kept so the food looks the same when restored
     override suspend fun hideMeal(meal: Meal) = mealDao.hideMeal(meal.id)
     override suspend fun restoreMeal(mealId: Long) = mealDao.unhideMeal(mealId)
@@ -346,7 +358,8 @@ class OfflineFoodLogRepository(
             com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "    imagePath $index: $path")
         }
         // New exercises go to the end of the custom order; @Upsert returns -1 when it updated
-        val toSave = if (exercise.id == 0L) exercise.copy(sortOrder = exerciseDao.nextSortOrder()) else exercise
+        val clean = exercise.withoutSelfAlternative()
+        val toSave = if (clean.id == 0L) clean.copy(sortOrder = exerciseDao.nextSortOrder()) else clean
         val id = exerciseDao.upsertExercise(toSave).let { if (it == -1L) exercise.id else it }
         com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "insertExercise returned ID: $id")
         return id
@@ -359,7 +372,8 @@ class OfflineFoodLogRepository(
         exercise.imagePaths.forEachIndexed { index, path ->
             com.offlinelabs.nutcracker.util.logger.AppLogger.i("FoodLogRepository", "    imagePath $index: $path")
         }
-        exerciseDao.updateExercise(exercise)
+        val clean = exercise.withoutSelfAlternative()
+        exerciseDao.updateExercise(clean)
         // An exercise moved to a gym can't stay in another gym's routines
         exercise.gymId?.let { routineDao.removeExerciseFromOtherGyms(exercise.id, it) }
         // Synced copies at other gyms take the same settings
@@ -376,6 +390,8 @@ class OfflineFoodLogRepository(
             exerciseImageService?.deleteImage(imagePath)
         }
         exerciseDao.hideExercise(exercise.id)
+        // Nothing may keep a link to a hidden exercise
+        exerciseDao.clearAlternativeLinksTo(exercise.id)
         // A deleted exercise leaves its sync group
         if (exercise.syncGroupId != null) unsyncExercise(exercise.id)
     }
@@ -481,6 +497,10 @@ class OfflineFoodLogRepository(
         exerciseLogDao.restoreUncheckedSet(unchecked, kcalPerSet)
     override suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long?): List<LoggedSession> =
         exerciseLogDao.removeLogsForExerciseOnDate(exerciseId, date, routineId)
+    override suspend fun removeStandInCheckIns(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<LoggedSession> =
+        exerciseLogDao.removeStandInLogsOnDate(exerciseId, date, routineId, slotExerciseId)
+    override suspend fun removeSlotCheckIns(slotExerciseId: Long, date: String, routineId: Long): List<LoggedSession> =
+        exerciseLogDao.removeSlotLogsOnDate(slotExerciseId, date, routineId)
     override suspend fun restoreExerciseLogs(sessions: List<LoggedSession>) {
         sessions.forEach { insertExerciseLogWithSets(it.log, it.sets) }
     }
@@ -516,6 +536,8 @@ class OfflineFoodLogRepository(
         workoutDao.setOpenRestPlanned(sessionId, plannedSeconds)
     override suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>) =
         workoutDao.updateSessionPointer(id, currentExerciseId, WorkoutSession.encodeSkippedIds(skippedExerciseIds))
+    override suspend fun updateWorkoutSessionSwaps(id: Long, swaps: Map<Long, Long>) =
+        workoutDao.updateSessionSwaps(id, WorkoutSession.encodeSwaps(swaps))
     override suspend fun getRoutineById(id: Long): Routine? = routineDao.getRoutineById(id)
     override suspend fun getWorkoutRoutineExercises(routineId: Long): List<Exercise> =
         workoutDao.getVisibleExercisesOfRoutine(routineId)
@@ -525,8 +547,10 @@ class OfflineFoodLogRepository(
         val setsByLog = exerciseLogDao.getSetsForLogs(logs.map { it.id }).groupBy { it.logId }
         return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
     }
-    override fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>> = workoutDao.observeRoutineLastCheckIns()
-    override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> = workoutDao.observeLastRoutineCheckIn()
+    override fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>> =
+        workoutDao.observeRoutineDayCompletions().map { routineLastDoneCheckIns(it) }
+    override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> =
+        workoutDao.observeRoutineDayCompletions().map { lastWorkoutOfDays(it) }
     override suspend fun removeMealCheckIns(mealId: Long, date: String, categoryId: Long?): List<MealCheckIn> =
         mealCheckInDao.removeCheckInsForMealOnDate(mealId, date, categoryId)
     override suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>) {
@@ -792,3 +816,7 @@ class OfflineFoodLogRepository(
         }
     }
 }
+
+/** [this] without an alternative that points at itself. */
+internal fun Exercise.withoutSelfAlternative(): Exercise =
+    if (alternativeExerciseId != null && alternativeExerciseId == id) copy(alternativeExerciseId = null) else this

@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
+import com.offlinelabs.nutcracker.data.workout.resolveAlternative
 import androidx.compose.ui.state.ToggleableState
 import com.offlinelabs.nutcracker.ui.components.ExerciseImageIcon
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,9 +102,12 @@ fun ExercisePickerContent(
      * Checks the exercise in with the main wheel's value (weight, minutes or reps), the reps wheel
      * (strength) and the routine of the group it was ticked in (null outside routine groups).
      */
-    onQuickCheckIn: (exercise: Exercise, value: Double, reps: Int, routineId: Long?) -> Unit = { _, _, _, _ -> },
-    /** Removes the exercise's check-ins of the day shown (only those of [routineId] when given). */
-    onRemoveCheckIns: (exercise: Exercise, routineId: Long?) -> Unit = { _, _ -> },
+    onQuickCheckIn: (exercise: Exercise, value: Double, reps: Int, routineId: Long?, slotExerciseId: Long?) -> Unit = { _, _, _, _, _ -> },
+    /**
+     * Removes the exercise's check-ins of the day shown (only those of [routineId] when given; with
+     * [slotExerciseId], only those that stood in for that routine exercise).
+     */
+    onRemoveCheckIns: (exercise: Exercise, routineId: Long?, slotExerciseId: Long?) -> Unit = { _, _, _ -> },
     /** The day's check-ins and their sets by check-in id (a strength row's box and set list). */
     dayLogs: List<DayLog> = emptyList(),
     daySets: Map<Long, List<ExerciseSet>> = emptyMap(),
@@ -111,11 +115,21 @@ fun ExercisePickerContent(
      * Ticks sets of a strength exercise, each with its own values: into the day's session
      * [sessionLogId], or a new check-in under the group's routine when null.
      */
-    onCheckInSets: (exercise: Exercise, sessionLogId: Long?, sets: List<PlannedSet>, routineId: Long?) -> Unit = { _, _, _, _ -> },
+    onCheckInSets: (exercise: Exercise, sessionLogId: Long?, sets: List<PlannedSet>, routineId: Long?, slotExerciseId: Long?) -> Unit = { _, _, _, _, _ -> },
     /** Unticks one set of a strength exercise's session. */
     onUncheckSet: (exercise: Exercise, logId: Long, setIndex: Int) -> Unit = { _, _, _ -> },
     /** Delete from the row's swipe panel (the caller confirms). */
-    onDeleteExercise: (Exercise) -> Unit = {}
+    onDeleteExercise: (Exercise) -> Unit = {},
+    /** All exercises by id, to find a row's alternative (none known: no row has one). */
+    exercisesById: Map<Long, Exercise> = emptyMap(),
+    /** The gym selected in the tab's dropdown (null = all gyms): an alternative must fit it. */
+    viewGymId: Long? = null,
+    /**
+     * The user's Switch choice of a row for the day shown (true = alternative, false = original,
+     * null = none), by (routine id of the group or null, original exercise id).
+     */
+    flipOverride: (routineId: Long?, exerciseId: Long) -> Boolean? = { _, _ -> null },
+    onFlipChange: (routineId: Long?, exerciseId: Long, flipped: Boolean) -> Unit = { _, _, _ -> }
 ) {
     MainExerciseSelectionContent(
         exercises = exercises,
@@ -142,7 +156,11 @@ fun ExercisePickerContent(
         daySets = daySets,
         onCheckInSets = onCheckInSets,
         onUncheckSet = onUncheckSet,
-        onDeleteExercise = onDeleteExercise
+        onDeleteExercise = onDeleteExercise,
+        exercisesById = exercisesById,
+        viewGymId = viewGymId,
+        flipOverride = flipOverride,
+        onFlipChange = onFlipChange
     )
 }
 
@@ -167,13 +185,17 @@ private fun MainExerciseSelectionContent(
     checkedInRoutineKeys: Set<Pair<Long, Long?>>,
     maxWeights: Map<Long, Double>,
     lastReps: Map<Long, Int>,
-    onQuickCheckIn: (Exercise, Double, Int, Long?) -> Unit,
-    onRemoveCheckIns: (Exercise, Long?) -> Unit,
+    onQuickCheckIn: (Exercise, Double, Int, Long?, Long?) -> Unit,
+    onRemoveCheckIns: (Exercise, Long?, Long?) -> Unit,
     dayLogs: List<DayLog>,
     daySets: Map<Long, List<ExerciseSet>>,
-    onCheckInSets: (Exercise, Long?, List<PlannedSet>, Long?) -> Unit,
+    onCheckInSets: (Exercise, Long?, List<PlannedSet>, Long?, Long?) -> Unit,
     onUncheckSet: (Exercise, Long, Int) -> Unit,
-    onDeleteExercise: (Exercise) -> Unit
+    onDeleteExercise: (Exercise) -> Unit,
+    exercisesById: Map<Long, Exercise>,
+    viewGymId: Long?,
+    flipOverride: (Long?, Long) -> Boolean?,
+    onFlipChange: (Long?, Long, Boolean) -> Unit
 ) {
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     if (showAddSheet) {
@@ -186,6 +208,8 @@ private fun MainExerciseSelectionContent(
         )
     }
     val reorder = rememberGroupedReorderState(groups, prefix = "exercise") { it.id }
+    // (slot exercise, routine) of the day's routine check-ins, a stand-in counting for its slot
+    val slotKeys = remember(dayLogs) { daySlotKeys(dayLogs) }
     // Only one row's swipe panel is open at a time
     var openRowKey by remember { mutableStateOf<String?>(null) }
     // Wheel values survive rows scrolling out of view (reset when the tab leaves composition)
@@ -276,13 +300,13 @@ private fun MainExerciseSelectionContent(
                     }
                 }
                 val draggable = canReorder(group)
-                items(group.items, key = { reorder.itemKey(group.key, it) }) { exercise ->
-                    val rowKey = reorder.itemKey(group.key, exercise)
+                items(group.items, key = { reorder.itemKey(group.key, it) }) { original ->
+                    val rowKey = reorder.itemKey(group.key, original)
                     DraggableListRow(
                         state = reorderableState,
                         key = rowKey,
                         enabled = draggable,
-                        handleDescription = stringResource(R.string.reorder_handle_description, exercise.name),
+                        handleDescription = stringResource(R.string.reorder_handle_description, original.name),
                         onDragStopped = { onReorder(group.key, reorder.groupOrder(group.key)) },
                         onMoveUp = if (draggable && reorder.canMoveBy(rowKey, -1)) {
                             { reorder.moveBy(rowKey, -1)?.let { onReorder(group.key, it) } }
@@ -293,17 +317,23 @@ private fun MainExerciseSelectionContent(
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
                     ) { handleModifier ->
-                        val maxWeight = maxWeights[exercise.id]
-                        val repsStart = quickRepsStart(exercise, lastReps[exercise.id])
                         // A routine group counts the check-ins made under it and those without a routine
                         val routineId = group.routineId
+                        // The row may show its alternative instead (flipped by the user, or a stand-in already done)
+                        val rowExercise = resolveRowExercise(
+                            original, routineId, dayLogs, exercisesById, viewGymId, flipOverride(routineId, original.id)
+                        )
+                        val exercise = rowExercise.shown
+                        val slotExerciseId = rowSlotExerciseId(rowExercise, routineId)
+                        val maxWeight = maxWeights[exercise.id]
+                        val repsStart = quickRepsStart(exercise, lastReps[exercise.id])
                         val rowWeight = wheelValues[exercise.id] ?: quickWheelStart(exercise, maxWeight)
                         val rowReps = repsValues[exercise.id] ?: repsStart
                         val isStrength = com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper.getExerciseType(exercise.category) ==
                             com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH
 
                         // Strength rows: the box and the set list follow the sets of the day's session
-                        val session = if (isStrength) sessionLog(dayLogs, exercise.id, routineId) else null
+                        val session = if (isStrength) sessionLog(dayLogs, exercise.id, routineId, original.id) else null
                         val doneSets = session?.let { daySets[it.logId] }.orEmpty().associateBy { it.setIndex }
                         val planned = plannedSetCount(exercise.defaultSets, doneSets.keys, addedSets[exercise.id] ?: 0)
                         fun plannedSet(index: Int) = PlannedSet(
@@ -314,7 +344,11 @@ private fun MainExerciseSelectionContent(
                         val tick: ToggleableState
                         val onTickClick: () -> Unit
                         if (isStrength) {
-                            val state = setsTick(doneSets.size, planned)
+                            // A done slot (its own or a stand-in's check-in) shows fully done, whatever the
+                            // shown exercise's own sets are; partly done sets keep the dash
+                            val slotDone = routineId != null && rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
+                            val setsState = setsTick(doneSets.size, planned)
+                            val state = if (slotDone && setsState == SetsTick.NONE) SetsTick.ALL else setsState
                             tick = when (state) {
                                 SetsTick.NONE -> ToggleableState.Off
                                 SetsTick.PARTIAL -> ToggleableState.Indeterminate
@@ -323,24 +357,20 @@ private fun MainExerciseSelectionContent(
                             onTickClick = {
                                 when (state) {
                                     // All sets at once, each with its own values
-                                    SetsTick.NONE -> onCheckInSets(exercise, null, (0 until planned).map(::plannedSet), routineId)
+                                    SetsTick.NONE -> onCheckInSets(exercise, null, (0 until planned).map(::plannedSet), routineId, slotExerciseId)
                                     // The sets still to do
                                     SetsTick.PARTIAL -> onCheckInSets(
-                                        exercise, session?.logId, (0 until planned).filter { it !in doneSets }.map(::plannedSet), routineId
+                                        exercise, session?.logId, (0 until planned).filter { it !in doneSets }.map(::plannedSet), routineId, slotExerciseId
                                     )
-                                    SetsTick.ALL -> onRemoveCheckIns(exercise, routineId)
+                                    SetsTick.ALL -> onRemoveCheckIns(exercise, routineId, slotExerciseId)
                                 }
                             }
                         } else {
-                            val checked = if (routineId != null) {
-                                (exercise.id to routineId) in checkedInRoutineKeys || (exercise.id to null) in checkedInRoutineKeys
-                            } else {
-                                exercise.id in checkedInIds
-                            }
+                            val checked = rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
                             tick = ToggleableState(checked)
                             onTickClick = {
-                                if (checked) onRemoveCheckIns(exercise, routineId)
-                                else onQuickCheckIn(exercise, rowWeight, rowReps, routineId)
+                                if (checked) onRemoveCheckIns(exercise, routineId, slotExerciseId)
+                                else onQuickCheckIn(exercise, rowWeight, rowReps, routineId, slotExerciseId)
                             }
                         }
                         val expanded = isStrength && expandedRowKey == rowKey
@@ -364,10 +394,15 @@ private fun MainExerciseSelectionContent(
                                 expandable = isStrength,
                                 expanded = expanded,
                                 onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
-                                time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId),
+                                time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId, original.id),
                                 onClick = { onSelectExercise(exercise) },
                                 onEdit = { openRowKey = null; onEditExercise(exercise) },
-                                onDelete = { openRowKey = null; onDeleteExercise(exercise) }
+                                onDelete = { openRowKey = null; onDeleteExercise(exercise) },
+                                originalName = original.name.takeIf { rowExercise.flipped },
+                                alternativeName = resolveAlternative(original, exercisesById, viewGymId)?.name
+                                    ?.takeIf { rowExercise.hasAlternative && !rowExercise.flipped },
+                                canSwitch = rowExercise.canSwitch,
+                                onSwitch = { openRowKey = null; onFlipChange(routineId, original.id, !rowExercise.flipped) }
                             )
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = expanded,
@@ -385,7 +420,7 @@ private fun MainExerciseSelectionContent(
                                     weightSteps = remember(rowWeight) { quickWheelValues(rowWeight, 300) },
                                     onWeightChange = { i, w -> weightChanges[exercise.id] = weightChanges[exercise.id].orEmpty() + (i to w) },
                                     onRepsChange = { i, r -> repsChanges[exercise.id] = repsChanges[exercise.id].orEmpty() + (i to r) },
-                                    onTick = { i -> onCheckInSets(exercise, session?.logId, listOf(plannedSet(i)), routineId) },
+                                    onTick = { i -> onCheckInSets(exercise, session?.logId, listOf(plannedSet(i)), routineId, slotExerciseId) },
                                     onUntick = { i -> session?.let { onUncheckSet(exercise, it.logId, i) } },
                                     onAddSet = { addedSets[exercise.id] = (addedSets[exercise.id] ?: 0) + 1 }
                                 )
@@ -657,7 +692,14 @@ private fun ExerciseRow(
     time: String?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    /** Name of the exercise this row stands in for when it shows its alternative (else null). */
+    originalName: String? = null,
+    /** Name of the alternative when this row has one and shows its own exercise (the badge). */
+    alternativeName: String? = null,
+    /** A Switch (or, when showing the alternative, Switch back) action is offered. */
+    canSwitch: Boolean = false,
+    onSwitch: () -> Unit = {}
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
     val accent = com.offlinelabs.nutcracker.ui.components.form.FormDefaults.colors().accent
@@ -678,12 +720,13 @@ private fun ExerciseRow(
     val isStrength = type == com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH
     val repsUnit = stringResource(R.string.reps_unit)
     val repsSteps = remember { (1..MAX_QUICK_REPS).map { it.toDouble() } }
+    val switchLabel = stringResource(if (originalName != null) R.string.switch_back_action else R.string.switch_to_alternative_action)
 
     QuickCheckRow(
         controlsFirst = controlsFirst,
         open = open,
         onOpenChange = onOpenChange,
-        actionCount = if (draggable) 3 else 2,
+        actionCount = 2 + (if (draggable) 1 else 0) + (if (canSwitch) 1 else 0),
         actions = {
             if (draggable) {
                 ReorderSwipeAction(
@@ -693,23 +736,49 @@ private fun ExerciseRow(
                     handleModifier = handleModifier
                 )
             }
+            if (canSwitch) {
+                SwipeAction(Icons.Filled.AltRoute, switchLabel, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, onClick = onSwitch)
+            }
             SwipeAction(Icons.Filled.Edit, stringResource(R.string.edit), accent, onAccent, onClick = onEdit)
             SwipeAction(Icons.Filled.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError, onClick = onDelete)
         },
-        accessibilityActions = listOf(
+        accessibilityActions = listOfNotNull(
+            if (canSwitch) CustomAccessibilityAction(switchLabel) { onSwitch(); true } else null,
             CustomAccessibilityAction(stringResource(R.string.edit)) { onEdit(); true },
             CustomAccessibilityAction(stringResource(R.string.delete)) { onDelete(); true }
         ),
         onClick = onClick,
         title = {
-            Text(
-                text = exercise.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = textColor,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = exercise.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (alternativeName != null) {
+                        Icon(
+                            imageVector = Icons.Filled.AltRoute,
+                            contentDescription = stringResource(R.string.has_alternative_description, alternativeName),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 6.dp).size(16.dp)
+                        )
+                    }
+                }
+                if (originalName != null) {
+                    Text(
+                        text = stringResource(R.string.instead_of_format, originalName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+            }
         },
         controls = {
             QuickControls(

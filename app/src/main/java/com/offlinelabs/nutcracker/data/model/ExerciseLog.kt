@@ -36,7 +36,12 @@ data class ExerciseLog(
      * null. A routine group only shows its own check-ins as done. No foreign key: routines are only
      * hidden, never deleted.
      */
-    val routineId: Long? = null
+    val routineId: Long? = null,
+    /**
+     * The routine exercise this log stood in for (an alternative or a session replacement), so that
+     * exercise's slot counts as done. Null when the log is the slot's own exercise or outside routines.
+     */
+    val routineSlotExerciseId: Long? = null
 ) {
     companion object {
         fun create(
@@ -47,7 +52,8 @@ data class ExerciseLog(
             caloriesBurned: Double,
             notes: String? = null,
             customDateTime: Date? = null, // Optional custom timestamp
-            routineId: Long? = null
+            routineId: Long? = null,
+            routineSlotExerciseId: Long? = null
         ): ExerciseLog {
             val dateTime = customDateTime ?: Date() // Use custom or current time
             val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
@@ -62,7 +68,8 @@ data class ExerciseLog(
                 sets = sets,
                 caloriesBurned = caloriesBurned,
                 notes = notes,
-                routineId = routineId
+                routineId = routineId,
+                routineSlotExerciseId = routineSlotExerciseId
             )
         }
     }

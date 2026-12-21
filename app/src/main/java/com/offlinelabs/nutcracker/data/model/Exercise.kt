@@ -48,7 +48,16 @@ data class Exercise(
      * Copies at other gyms that stay in sync share this id (a UUID); saving one updates the others'
      * settings. Null when not synced.
      */
-    val syncGroupId: String? = null
+    val syncGroupId: String? = null,
+    /** Seconds to rest after each set of this exercise; overrides the global workout rest setting. Null = use the global one. */
+    val restSeconds: Int? = null,
+    /** Target reps in reserve (0-5) for this exercise; null = not set. */
+    val rirTarget: Int? = null,
+    /**
+     * One other exercise to do instead when this one is unavailable (one-way link). No foreign key:
+     * integrity (hidden, own id, other gym) is handled in code; links are cleared when the target is hidden.
+     */
+    val alternativeExerciseId: Long? = null
 )
 
 // UI Exercise Types for user interface (mapped from database categories)

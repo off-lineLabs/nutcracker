@@ -255,7 +255,7 @@ object ImportValidators {
             ))
         }
         val visible = row.getValue("isVisible")
-        if (!visible.isNullOrEmpty() && visible.toBooleanStrictOrNull() == null) {
+        if (!visible.isNullOrBlank() && parseImportBoolean(visible) == null) {
             errors.add(ImportError(
                 tableName = "gyms",
                 rowNumber = row.rowNumber,
