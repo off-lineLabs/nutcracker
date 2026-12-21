@@ -105,19 +105,22 @@ interface WorkoutDao {
     /**
      * One row per (routine, training day): how many of the routine's current exercises (slots) were
      * logged that day. A stand-in counts for its slot (`COALESCE(routineSlotExerciseId, exerciseId)`);
-     * logs for exercises no longer in the routine are ignored. Hidden routines and gyms are included.
+     * logs for exercises no longer in the routine are ignored. Like the routine editor and workout
+     * mode, only visible (not deleted) exercises make up the routine. Hidden routines and gyms are included.
      * The ranking and threshold live in `RoutineCompletion.kt`.
      */
     @Query("""
         SELECT l.routineId AS routineId, r.name AS routineName, r.gymId AS gymId,
                g.name AS gymName, g.unit AS gymUnit, l.logDate AS logDate,
                COUNT(DISTINCT re.exerciseId) AS slotsDone,
-               (SELECT COUNT(*) FROM routine_exercises x WHERE x.routineId = l.routineId) AS size,
+               (SELECT COUNT(*) FROM routine_exercises x INNER JOIN exercises xe ON xe.id = x.exerciseId
+                WHERE x.routineId = l.routineId AND xe.isVisible = 1) AS size,
                MAX(l.logDateTime) AS lastDateTime
         FROM exercise_logs l
         INNER JOIN routines r ON r.id = l.routineId
         INNER JOIN routine_exercises re
             ON re.routineId = l.routineId AND re.exerciseId = COALESCE(l.routineSlotExerciseId, l.exerciseId)
+        INNER JOIN exercises se ON se.id = re.exerciseId AND se.isVisible = 1
         LEFT JOIN gyms g ON g.id = r.gymId
         WHERE l.routineId IS NOT NULL
         GROUP BY l.routineId, l.logDate

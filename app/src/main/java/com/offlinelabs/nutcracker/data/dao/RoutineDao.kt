@@ -19,11 +19,12 @@ interface RoutineDao {
     @Query("SELECT * FROM routines WHERE isVisible = 1 ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
     fun getVisibleRoutines(): Flow<List<Routine>>
 
-    /** Memberships of visible routines. */
+    /** Memberships of visible routines, for exercises that aren't deleted (hidden). */
     @Query("""
         SELECT re.* FROM routine_exercises re
         INNER JOIN routines r ON r.id = re.routineId
-        WHERE r.isVisible = 1
+        INNER JOIN exercises e ON e.id = re.exerciseId
+        WHERE r.isVisible = 1 AND e.isVisible = 1
         ORDER BY re.routineId, re.position
     """)
     fun getVisibleRoutineExercises(): Flow<List<RoutineExercise>>
