@@ -210,6 +210,8 @@ interface FoodLogRepository {
     /** The session's open rest gets [plannedSeconds]. */
     suspend fun setOpenWorkoutRestPlanned(sessionId: Long, plannedSeconds: Int)
     suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>)
+    /** Stores the session's swaps (routine slot exercise id to the exercise done instead). */
+    suspend fun updateWorkoutSessionSwaps(id: Long, swaps: Map<Long, Long>)
     /** A routine by id, hidden ones included. */
     suspend fun getRoutineById(id: Long): Routine?
     /** Visible exercises of [routineId] in routine order. */
@@ -532,6 +534,8 @@ class OfflineFoodLogRepository(
         workoutDao.setOpenRestPlanned(sessionId, plannedSeconds)
     override suspend fun updateWorkoutSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: List<Long>) =
         workoutDao.updateSessionPointer(id, currentExerciseId, WorkoutSession.encodeSkippedIds(skippedExerciseIds))
+    override suspend fun updateWorkoutSessionSwaps(id: Long, swaps: Map<Long, Long>) =
+        workoutDao.updateSessionSwaps(id, WorkoutSession.encodeSwaps(swaps))
     override suspend fun getRoutineById(id: Long): Routine? = routineDao.getRoutineById(id)
     override suspend fun getWorkoutRoutineExercises(routineId: Long): List<Exercise> =
         workoutDao.getVisibleExercisesOfRoutine(routineId)

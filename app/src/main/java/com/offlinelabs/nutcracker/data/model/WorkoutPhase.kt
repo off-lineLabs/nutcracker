@@ -85,6 +85,9 @@ data class WorkoutPhase(
         const val END_REST_NOW = "REST_NOW"
         const val END_SKIP = "SKIP"
         const val END_JUMP = "JUMP"
+
+        /** An ACTIVE set ended because its exercise was swapped for another one for the session. */
+        const val END_SWAP = "SWAP"
         const val END_FINISH = "FINISH"
 
         /** A PAUSE row ended because the workout was resumed. */

@@ -71,6 +71,10 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET currentExerciseId = :currentExerciseId, skippedExerciseIds = :skippedExerciseIds WHERE id = :id")
     suspend fun updateSessionPointer(id: Long, currentExerciseId: Long?, skippedExerciseIds: String)
 
+    /** Stores session [id]'s swaps (see [WorkoutSession.swaps]). */
+    @Query("UPDATE workout_sessions SET swaps = :swaps WHERE id = :id")
+    suspend fun updateSessionSwaps(id: Long, swaps: String)
+
     /** Visible exercises of routine [routineId], in routine order (what a workout walks through). */
     @Query("""
         SELECT e.* FROM exercises e INNER JOIN routine_exercises re ON re.exerciseId = e.id
