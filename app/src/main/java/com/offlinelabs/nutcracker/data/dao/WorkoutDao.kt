@@ -102,22 +102,42 @@ interface WorkoutDao {
 
     // ----- Routine "last done" (from exercise_logs, so check-ins made before workout mode count) -----
 
-    @Query("SELECT routineId, MAX(logDateTime) AS lastCheckIn FROM exercise_logs WHERE routineId IS NOT NULL GROUP BY routineId")
-    fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>>
-
-    /** The newest check-in made under a routine, with its routine and gym (hidden ones included). */
+    /**
+     * One row per (routine, training day): how many of the routine's current exercises (slots) were
+     * logged that day. A stand-in counts for its slot (`COALESCE(routineSlotExerciseId, exerciseId)`);
+     * logs for exercises no longer in the routine are ignored. Hidden routines and gyms are included.
+     * The ranking and threshold live in `RoutineCompletion.kt`.
+     */
     @Query("""
         SELECT l.routineId AS routineId, r.name AS routineName, r.gymId AS gymId,
-               g.name AS gymName, g.unit AS gymUnit, l.logDateTime AS logDateTime
+               g.name AS gymName, g.unit AS gymUnit, l.logDate AS logDate,
+               COUNT(DISTINCT re.exerciseId) AS slotsDone,
+               (SELECT COUNT(*) FROM routine_exercises x WHERE x.routineId = l.routineId) AS size,
+               MAX(l.logDateTime) AS lastDateTime
         FROM exercise_logs l
         INNER JOIN routines r ON r.id = l.routineId
+        INNER JOIN routine_exercises re
+            ON re.routineId = l.routineId AND re.exerciseId = COALESCE(l.routineSlotExerciseId, l.exerciseId)
         LEFT JOIN gyms g ON g.id = r.gymId
         WHERE l.routineId IS NOT NULL
-        ORDER BY l.logDateTime DESC, l.id DESC
-        LIMIT 1
+        GROUP BY l.routineId, l.logDate
     """)
-    fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?>
+    fun observeRoutineDayCompletions(): Flow<List<RoutineDayCompletion>>
 }
+
+/** A routine's completion on one training day (see [WorkoutDao.observeRoutineDayCompletions]). */
+data class RoutineDayCompletion(
+    val routineId: Long,
+    val routineName: String,
+    val gymId: Long?,
+    val gymName: String?,
+    val gymUnit: String?,
+    val logDate: String,
+    val slotsDone: Int,
+    val size: Int,
+    /** MAX(logDateTime) of that day's counted logs, "yyyy-MM-dd HH:mm:ss". */
+    val lastDateTime: String
+)
 
 /** The last check-in of a routine ([lastCheckIn] is "yyyy-MM-dd HH:mm:ss"). */
 data class RoutineLastCheckIn(

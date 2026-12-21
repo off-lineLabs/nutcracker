@@ -47,6 +47,8 @@ import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import com.offlinelabs.nutcracker.data.workout.lastWorkoutOfDays
+import com.offlinelabs.nutcracker.data.workout.routineLastDoneCheckIns
 
 /**
  * Interface for data operations.
@@ -545,8 +547,10 @@ class OfflineFoodLogRepository(
         val setsByLog = exerciseLogDao.getSetsForLogs(logs.map { it.id }).groupBy { it.logId }
         return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
     }
-    override fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>> = workoutDao.observeRoutineLastCheckIns()
-    override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> = workoutDao.observeLastRoutineCheckIn()
+    override fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>> =
+        workoutDao.observeRoutineDayCompletions().map { routineLastDoneCheckIns(it) }
+    override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> =
+        workoutDao.observeRoutineDayCompletions().map { lastWorkoutOfDays(it) }
     override suspend fun removeMealCheckIns(mealId: Long, date: String, categoryId: Long?): List<MealCheckIn> =
         mealCheckInDao.removeCheckInsForMealOnDate(mealId, date, categoryId)
     override suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>) {
