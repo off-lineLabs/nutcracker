@@ -189,6 +189,7 @@ private fun DashboardState.AddExerciseDialogHost() {
         },
         onUnsync = edited?.let { { coroutineScope.launch { foodLogRepository.unsyncExercise(it.id) } } },
         routines = routines,
+        alternativeChoices = exercises,
         selectedRoutineIds = chosenRoutineIds,
         onSelectedRoutineIdsChange = { chosenRoutineIds = it },
         onDismiss = { close() },
@@ -289,6 +290,8 @@ private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) 
         exercise = exercise,
         gym = exerciseGym,
         gyms = gyms,
+        exercises = exercises,
+        viewGymId = selectedGymForList,
         onCopyToGym = { targetGymId, sync ->
             // Close the dialog so the confirmation snackbar is visible.
             showUnifiedExerciseDetailDialog = null

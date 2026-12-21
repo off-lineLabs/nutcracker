@@ -10,6 +10,12 @@ import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
 import com.offlinelabs.nutcracker.ui.components.form.parseDecimal
 import com.offlinelabs.nutcracker.ui.components.form.validateDecimal
 import com.offlinelabs.nutcracker.ui.components.form.validateRequiredText
+import com.offlinelabs.nutcracker.R
+import androidx.annotation.StringRes
+import com.offlinelabs.nutcracker.ui.components.workout.RestInputError
+import com.offlinelabs.nutcracker.ui.components.workout.formatRestMinSec
+import com.offlinelabs.nutcracker.ui.components.workout.restSecondsOrNull
+import com.offlinelabs.nutcracker.ui.components.workout.validateRestInput
 import java.util.Locale
 
 /*
@@ -33,8 +39,50 @@ data class ExerciseFormInput(
     /** Gym the exercise belongs to; null means shared (All gyms). */
     val gymId: Long? = null,
     /** Primary muscle groups, normalized with [normalizeMuscle]. */
-    val primaryMuscles: List<String> = emptyList()
+    val primaryMuscles: List<String> = emptyList(),
+    /** Rest after each set, as typed ("90" or "1:30"); blank = use the workout's rest setting. */
+    val rest: String = "",
+    /** Reps-in-reserve target as typed (0-5); blank = not set. Not used for cardio. */
+    val rir: String = "",
+    /** The exercise to do instead when this one isn't available; null = none. */
+    val alternativeId: Long? = null
 )
+
+/** Why a typed RIR target is rejected. */
+enum class RirInputError(@param:StringRes val messageRes: Int) {
+    INVALID(R.string.exercise_rir_error)
+}
+
+/** Highest RIR target the form accepts. */
+const val MAX_RIR_TARGET = 5
+
+/** The RIR typed in [text] (a whole number 0..[MAX_RIR_TARGET]), or null when blank or invalid. */
+fun rirOrNull(text: String): Int? =
+    text.trim().takeIf { Regex("\\d{1,2}").matches(it) }?.toIntOrNull()?.takeIf { it in 0..MAX_RIR_TARGET }
+
+/** Validation of a typed RIR target; blank is valid (not set). */
+fun validateRirInput(text: String): RirInputError? =
+    if (text.isBlank() || rirOrNull(text) != null) null else RirInputError.INVALID
+
+/** Validation of the typed rest; blank is valid (use the workout's setting). */
+fun validateExerciseRest(text: String): RestInputError? =
+    if (text.isBlank()) null else validateRestInput(text)
+
+/** Whether the form shows the RIR field for [type] (not meaningful for cardio). */
+fun showsRirField(type: ExerciseType): Boolean = type != ExerciseType.CARDIO
+
+/**
+ * Exercises that can be picked as the alternative of exercise [exerciseId] used at [gymId]: visible
+ * ones available at that gym (its own and shared ones; every one when [gymId] is null), never the
+ * exercise itself. Sorted by name.
+ */
+fun alternativeCandidates(exercises: List<Exercise>, exerciseId: Long?, gymId: Long?): List<Exercise> =
+    exercises.filter { it.isVisible && it.id != exerciseId && (gymId == null || it.gymId == null || it.gymId == gymId) }
+        .sortedBy { foldForSearch(it.name) }
+
+/** [alternativeId] if it is among [candidates], otherwise null (a stale pick is dropped). */
+fun validAlternativeId(alternativeId: Long?, candidates: List<Exercise>): Long? =
+    alternativeId?.takeIf { id -> candidates.any { it.id == id } }
 
 /** Muscle names are stored trimmed, lower-case and with single spaces, like the exercise database. */
 fun normalizeMuscle(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
@@ -125,7 +173,11 @@ fun exerciseFormErrors(input: ExerciseFormInput): Map<ExerciseFormField, FieldEr
         }
     }
 
-fun isExerciseFormValid(input: ExerciseFormInput): Boolean = exerciseFormErrors(input).isEmpty()
+/** Whether the form can be saved: the fields of [exerciseFormErrors] plus the rest and RIR inputs. */
+fun isExerciseFormValid(input: ExerciseFormInput): Boolean =
+    exerciseFormErrors(input).isEmpty() &&
+        validateExerciseRest(input.rest) == null &&
+        (!showsRirField(input.type) || validateRirInput(input.rir) == null)
 
 private fun wholeOrZero(text: String): Int = text.trim().toIntOrNull() ?: 0
 
@@ -149,7 +201,10 @@ fun applyExerciseForm(base: Exercise, input: ExerciseFormInput): Exercise = base
     },
     notes = input.notes.takeIf { it.isNotBlank() },
     gymId = input.gymId,
-    primaryMuscles = input.primaryMuscles
+    primaryMuscles = input.primaryMuscles,
+    restSeconds = if (input.rest.isBlank()) null else restSecondsOrNull(input.rest),
+    rirTarget = if (showsRirField(input.type)) rirOrNull(input.rir) else null,
+    alternativeExerciseId = input.alternativeId?.takeIf { it != base.id }
 )
 
 private fun whole(value: Int): String = value.toString()
@@ -168,7 +223,10 @@ fun exerciseFormFrom(existing: Exercise, locale: Locale = Locale.getDefault()): 
         bodyweightReps = if (type == ExerciseType.BODYWEIGHT) whole(existing.defaultReps) else "",
         notes = existing.notes ?: "",
         gymId = existing.gymId,
-        primaryMuscles = existing.primaryMuscles.map(::normalizeMuscle).filter { it.isNotEmpty() }.distinct()
+        primaryMuscles = existing.primaryMuscles.map(::normalizeMuscle).filter { it.isNotEmpty() }.distinct(),
+        rest = existing.restSeconds?.let(::formatRestMinSec) ?: "",
+        rir = if (type == ExerciseType.CARDIO) "" else existing.rirTarget?.toString() ?: "",
+        alternativeId = existing.alternativeExerciseId
     )
 }
 

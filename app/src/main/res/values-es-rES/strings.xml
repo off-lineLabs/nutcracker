@@ -1060,4 +1060,16 @@
     <string name="tutorial_cloud_backup_google">Copia de seguridad en mi cuenta de Google</string>
     <string name="faq_cloud_backup_q">¿Se hace copia de mis datos en la nube?</string>
     <string name="faq_cloud_backup_a">Solo si tú lo eliges. La copia de seguridad de Android está desactivada por defecto, así que nada sale de tu teléfono. Si la activas (Ajustes, Copia de seguridad de Android), Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos, porque ambos siguen el mismo interruptor. Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Al desactivarla se detienen las copias nuevas; una copia existente se puede borrar de tu cuenta de Google (Google Drive, Copias de seguridad). Para conservar una copia completa con fotos, usa Exportar base de datos en Ajustes.</string>
+    <string name="exercise_rest_label">Descanso tras cada serie</string>
+    <string name="exercise_rest_placeholder">m:ss</string>
+    <string name="exercise_rest_hint">Segundos (90) o m:ss (1:30). Déjalo vacío para usar el descanso del entrenamiento.</string>
+    <string name="exercise_rir_label">Objetivo de RIR</string>
+    <string name="exercise_rir_placeholder">0-5</string>
+    <string name="exercise_rir_error">Introduce un número entero del 0 al 5</string>
+    <string name="exercise_rir_info_cd">¿Qué es el RIR?</string>
+    <string name="exercise_rir_info_title">Repeticiones en reserva (RIR)</string>
+    <string name="exercise_rir_info_message">Repeticiones en reserva: cuántas repeticiones más podrías hacer al final de cada serie. 0 = hasta el fallo, 2 = parar cuando te quedan dos repeticiones.</string>
+    <string name="exercise_alt_label">Alternativa</string>
+    <string name="exercise_alt_choose_cd">Elegir un ejercicio alternativo</string>
+    <string name="exercise_alt_picker_title">Ejercicio alternativo</string>
 </resources>

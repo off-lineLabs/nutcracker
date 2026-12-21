@@ -1060,4 +1060,16 @@
     <string name="tutorial_cloud_backup_google">Fazer backup na minha conta Google</string>
     <string name="faq_cloud_backup_q">Meus dados têm backup na nuvem?</string>
     <string name="faq_cloud_backup_a">Só se você escolher. O backup do Android vem desativado, então nada sai do seu celular. Se você ativá-lo (Configurações, Backup do Android), o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos, pois ambos seguem a mesma opção. Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Ao desativar, novos backups deixam de ser feitos; um backup existente pode ser excluído da sua conta Google (Google Drive, Backups). Para guardar uma cópia completa com as fotos, use Exportar banco de dados em Configurações.</string>
+    <string name="exercise_rest_label">Descanso após cada série</string>
+    <string name="exercise_rest_placeholder">m:ss</string>
+    <string name="exercise_rest_hint">Segundos (90) ou m:ss (1:30). Deixe vazio para usar o descanso do treino.</string>
+    <string name="exercise_rir_label">Meta de RIR</string>
+    <string name="exercise_rir_placeholder">0-5</string>
+    <string name="exercise_rir_error">Digite um número inteiro de 0 a 5</string>
+    <string name="exercise_rir_info_cd">O que é RIR?</string>
+    <string name="exercise_rir_info_title">Repetições em reserva (RIR)</string>
+    <string name="exercise_rir_info_message">Repetições em reserva: quantas repetições a mais você ainda conseguiria fazer no fim de cada série. 0 = até a falha, 2 = parar com duas repetições sobrando.</string>
+    <string name="exercise_alt_label">Alternativa</string>
+    <string name="exercise_alt_choose_cd">Escolher um exercício alternativo</string>
+    <string name="exercise_alt_picker_title">Exercício alternativo</string>
 </resources>

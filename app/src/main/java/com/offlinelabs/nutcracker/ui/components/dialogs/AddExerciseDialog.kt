@@ -79,6 +79,11 @@ fun AddExerciseDialog(
     muscleChoices: List<String> = emptyList(),
     /** Visible routines; the form offers those of its gym (all of them for a shared exercise). */
     routines: List<Routine> = emptyList(),
+    /**
+     * Every exercise, the pool for the alternative picker (filtered by the form's gym; the exercise
+     * itself is excluded). Null hides the alternative row and keeps the stored alternative.
+     */
+    alternativeChoices: List<Exercise>? = null,
     /** Routines picked in the form (hoisted, so every save path can store them). */
     selectedRoutineIds: Set<Long> = emptySet(),
     onSelectedRoutineIdsChange: (Set<Long>) -> Unit = {},
@@ -110,14 +115,18 @@ fun AddExerciseDialog(
     var unsynced by remember(existingExercise) { mutableStateOf(false) }
     var confirmUnsync by remember { mutableStateOf(false) }
 
-    val errors = exerciseFormErrors(input)
-    val valid = errors.isEmpty()
+    val valid = isExerciseFormValid(input)
     val isEdit = existingExercise != null
+    // Alternatives offered at the form's gym; an alternative outside it isn't kept
+    val alternatives = remember(alternativeChoices, existingExercise?.id, input.gymId) {
+        alternativeChoices?.let { alternativeCandidates(it, existingExercise?.id, input.gymId) }
+    }
 
     // Edit keeps everything the form doesn't show; import starts from the external exercise.
     fun createExercise(): Exercise {
         val base = existingExercise ?: externalExercise?.toInternalExercise() ?: Exercise(name = "")
-        val form = applyExerciseForm(base, input)
+        val checked = if (alternatives != null) input.copy(alternativeId = validAlternativeId(input.alternativeId, alternatives)) else input
+        val form = applyExerciseForm(base, checked)
         return if (unsynced) form.copy(syncGroupId = null) else form
     }
 
@@ -159,12 +168,23 @@ fun AddExerciseDialog(
                     val offered = routinesForGym(routines, new.gymId).map { it.id }.toSet()
                     onSelectedRoutineIdsChange(selectedRoutineIds intersect offered)
                 }
-                input = new
+                // Another gym offers other exercises: drop an alternative that isn't offered there
+                input = if (new.gymId != input.gymId && alternativeChoices != null) {
+                    new.copy(
+                        alternativeId = validAlternativeId(
+                            new.alternativeId, alternativeCandidates(alternativeChoices, existingExercise?.id, new.gymId)
+                        )
+                    )
+                } else {
+                    new
+                }
             },
             showNameError = nameTouched,
             colors = FormDefaults.colors(),
             gymOptions = gymPickerOptions(gyms),
-            muscleChoices = muscleChoices
+            muscleChoices = muscleChoices,
+            alternatives = alternatives,
+            gyms = gyms
         )
         val offeredRoutines = routinesForGym(routines, input.gymId)
         if (offeredRoutines.isNotEmpty()) {
@@ -274,7 +294,10 @@ private fun ExerciseFormBody(
     showNameError: Boolean,
     colors: FormColors,
     gymOptions: List<GymPickerOption>? = null,
-    muscleChoices: List<String> = emptyList()
+    muscleChoices: List<String> = emptyList(),
+    /** Exercises offered as the alternative; null hides that row. */
+    alternatives: List<Exercise>? = null,
+    gyms: List<Gym> = emptyList()
 ) {
     val nameError = if (showNameError) {
         validateExerciseFormField(ExerciseFormField.NAME, input)?.messageRes
@@ -374,6 +397,33 @@ private fun ExerciseFormBody(
     }
 
     Spacer(Modifier.height(12.dp))
+    FormSection {
+        ExerciseRestRow(
+            value = input.rest,
+            onValueChange = { onInputChange(input.copy(rest = it)) },
+            colors = colors
+        )
+        if (showsRirField(input.type)) {
+            FormSectionDivider()
+            ExerciseRirRow(
+                value = input.rir,
+                onValueChange = { onInputChange(input.copy(rir = it)) },
+                colors = colors
+            )
+        }
+        if (alternatives != null) {
+            FormSectionDivider()
+            ExerciseAlternativeRow(
+                selectedId = input.alternativeId,
+                candidates = alternatives,
+                gyms = gyms,
+                onSelected = { onInputChange(input.copy(alternativeId = it)) },
+                colors = colors
+            )
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
     FormTextField(
         value = input.notes,
         onValueChange = { onInputChange(input.copy(notes = it)) },
@@ -452,7 +502,7 @@ private fun ExerciseFormPreview(initial: ExerciseFormInput) {
                     confirmText = stringResource(R.string.add),
                     onConfirm = {},
                     onDismiss = {},
-                    confirmEnabled = exerciseFormErrors(input).isEmpty()
+                    confirmEnabled = isExerciseFormValid(input)
                 )
             }
         ) {

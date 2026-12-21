@@ -47,6 +47,8 @@ import com.offlinelabs.nutcracker.data.service.ExerciseImageService
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
+import com.offlinelabs.nutcracker.data.workout.resolveAlternative
+import com.offlinelabs.nutcracker.ui.components.workout.formatRestMinSec
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +66,10 @@ fun UnifiedExerciseDetailsDialog(
      * exercise. When null the copy action is hidden.
      */
     onCopyToGym: ((Long?, Boolean) -> Unit)? = null,
+    /** All exercises, to look up the alternative's name (see [resolveAlternative]). */
+    exercises: List<Exercise> = emptyList(),
+    /** Gym being viewed (null = all gyms), used to judge whether the alternative is available. */
+    viewGymId: Long? = null,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onCheckIn: () -> Unit
@@ -134,7 +140,15 @@ fun UnifiedExerciseDetailsDialog(
                 
                 // Personal Data card (moved from swipable content)
                 item {
-                    PersonalDataCard(exercise = exercise, foodLogRepository = foodLogRepository, onEdit = onEdit)
+                    val alternativeName = remember(exercise, exercises, viewGymId) {
+                        resolveAlternative(exercise, exercises.associateBy { it.id }, viewGymId)?.name
+                    }
+                    PersonalDataCard(
+                        exercise = exercise,
+                        foodLogRepository = foodLogRepository,
+                        alternativeName = alternativeName,
+                        onEdit = onEdit
+                    )
                 }
                 
                 if (onCopyToGym != null && copyTargets.isNotEmpty()) {
@@ -265,7 +279,12 @@ private fun ExerciseDetailsCard(exercise: Exercise) {
 }
 
 @Composable
-private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepository? = null, onEdit: () -> Unit) {
+private fun PersonalDataCard(
+    exercise: Exercise,
+    foodLogRepository: FoodLogRepository? = null,
+    alternativeName: String? = null,
+    onEdit: () -> Unit
+) {
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
     
@@ -330,9 +349,21 @@ private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepos
                     ExerciseType.CARDIO -> stringResource(R.string.kcal_per_minute)
                     ExerciseType.BODYWEIGHT -> stringResource(R.string.kcal_per_rep)
                 }
-                PersonalDataRow(label, it.toString(), contrastingTextColor) 
+                PersonalDataRow(label, it.toString(), contrastingTextColor)
             }
-            
+
+            exercise.restSeconds?.let {
+                PersonalDataRow(stringResource(R.string.exercise_rest_label), formatRestMinSec(it), contrastingTextColor)
+            }
+            if (showsRirField(ExerciseCategoryMapper.getExerciseType(exercise.category))) {
+                exercise.rirTarget?.let {
+                    PersonalDataRow(stringResource(R.string.exercise_rir_label), it.toString(), contrastingTextColor)
+                }
+            }
+            alternativeName?.let {
+                PersonalDataRow(stringResource(R.string.exercise_alt_label), it, contrastingTextColor, icon = Icons.Filled.AltRoute)
+            }
+
             exercise.notes?.takeIf { it.isNotBlank() }?.let { notes ->
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -352,11 +383,20 @@ private fun PersonalDataCard(exercise: Exercise, foodLogRepository: FoodLogRepos
 }
 
 @Composable
-private fun PersonalDataRow(label: String, value: String, contrastingTextColor: Color) {
+private fun PersonalDataRow(
+    label: String,
+    value: String,
+    contrastingTextColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = contrastingTextColor.copy(alpha = 0.7f), modifier = Modifier.padding(end = 6.dp).size(16.dp))
+        }
         Text(
             text = "$label:",
             style = MaterialTheme.typography.bodyMedium,
@@ -366,7 +406,9 @@ private fun PersonalDataRow(label: String, value: String, contrastingTextColor: 
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = contrastingTextColor
+            color = contrastingTextColor,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 12.dp)
         )
     }
 }

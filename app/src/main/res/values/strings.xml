@@ -1131,4 +1131,16 @@
     <string name="tutorial_cloud_backup_google">Back up to my Google account</string>
     <string name="faq_cloud_backup_q">Is my data backed up to the cloud?</string>
     <string name="faq_cloud_backup_a">Not unless you choose it. Android backup is off by default, so nothing leaves your phone. If you turn it on (Settings, Android backup), Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer, because both follow the same switch. Photos, exported backup files and app logs are never included. Turning it off stops new backups; an existing backup can be deleted from your Google account (Google Drive, Backups). To keep a full copy including photos, use Export database in Settings.</string>
+    <string name="exercise_rest_label">Rest after each set</string>
+    <string name="exercise_rest_placeholder">m:ss</string>
+    <string name="exercise_rest_hint">Seconds (90) or m:ss (1:30). Leave empty to use the workout rest setting.</string>
+    <string name="exercise_rir_label">RIR target</string>
+    <string name="exercise_rir_placeholder">0-5</string>
+    <string name="exercise_rir_error">Enter a whole number from 0 to 5</string>
+    <string name="exercise_rir_info_cd">What is RIR?</string>
+    <string name="exercise_rir_info_title">Reps in reserve (RIR)</string>
+    <string name="exercise_rir_info_message">Reps in reserve: how many more reps you could still do at the end of each set. 0 = to failure, 2 = stop with two reps left.</string>
+    <string name="exercise_alt_label">Alternative</string>
+    <string name="exercise_alt_choose_cd">Choose an alternative exercise</string>
+    <string name="exercise_alt_picker_title">Alternative exercise</string>
 </resources>

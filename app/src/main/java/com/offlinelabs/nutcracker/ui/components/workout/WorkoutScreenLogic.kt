@@ -162,6 +162,12 @@ fun validateRestInput(text: String): RestInputError? {
     return if (seconds in WorkoutSettingsDefaults.REST_RANGE) null else RestInputError.OUT_OF_RANGE
 }
 
+/** Rest seconds as "m:ss" without a leading zero ("1:30", "0:45", "60:00"), the form typed in the field. */
+fun formatRestMinSec(seconds: Int): String {
+    val s = seconds.coerceAtLeast(0)
+    return "%d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60)
+}
+
 /** The valid rest in seconds typed in [text], or null when [validateRestInput] rejects it. */
 fun restSecondsOrNull(text: String): Int? =
     if (validateRestInput(text) == null) parseRestInput(text) else null
