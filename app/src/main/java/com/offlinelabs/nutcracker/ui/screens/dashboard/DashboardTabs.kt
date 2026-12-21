@@ -154,15 +154,19 @@ internal fun DashboardState.ExerciseTab() {
         checkedInRoutineKeys = remember(dailyExerciseLogs) { dailyExerciseLogs.map { it.exerciseId to it.routineId }.toSet() },
         maxWeights = exerciseMaxWeights,
         lastReps = exerciseLastReps,
-        onQuickCheckIn = { exercise, value, reps, routineId -> quickCheckInExercise(exercise, value, reps, routineId) },
-        onRemoveCheckIns = { exercise, routineId -> removeDayCheckIns(exercise, routineId) },
+        onQuickCheckIn = { exercise, value, reps, routineId, slot -> quickCheckInExercise(exercise, value, reps, routineId, slot) },
+        onRemoveCheckIns = { exercise, routineId, slot -> removeDayCheckIns(exercise, routineId, slot) },
         dayLogs = remember(dailyExerciseLogs) {
-            dailyExerciseLogs.map { DayLog(it.logId, it.exerciseId, it.routineId, it.logDateTime) }
+            dailyExerciseLogs.map { DayLog(it.logId, it.exerciseId, it.routineId, it.logDateTime, it.routineSlotExerciseId) }
         },
         daySets = dailyExerciseSets,
-        onCheckInSets = { exercise, sessionLogId, sets, routineId -> checkInExerciseSets(exercise, sessionLogId, sets, routineId) },
+        onCheckInSets = { exercise, sessionLogId, sets, routineId, slot -> checkInExerciseSets(exercise, sessionLogId, sets, routineId, slot) },
         onUncheckSet = { exercise, logId, setIndex -> uncheckSetWithUndo(exercise, logId, setIndex) },
-        onDeleteExercise = { confirmDeleteExercise(it) }
+        onDeleteExercise = { confirmDeleteExercise(it) },
+        exercisesById = remember(exercises) { exercises.associateBy { it.id } },
+        viewGymId = selectedGymForList,
+        flipOverride = { routineId, exerciseId -> rowFlipOverride(routineId, exerciseId) },
+        onFlipChange = { routineId, exerciseId, flipped -> setRowFlip(routineId, exerciseId, flipped) }
     )
 }
 
@@ -206,7 +210,7 @@ private fun DashboardState.ExerciseTabHeader() {
  * Quick check-in from the row: the wheels' values plus the exercise's defaults, on the day shown,
  * remembering the routine group it was ticked in (if any).
  */
-private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Double, reps: Int, routineId: Long?) {
+private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Double, reps: Int, routineId: Long?, slotExerciseId: Long? = null) {
     coroutineScope.launch {
         try {
             val quick = quickCheckIn(exercise, value, reps)
@@ -219,7 +223,8 @@ private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Doubl
                     caloriesBurned = quick.caloriesBurned,
                     notes = null,
                     customDateTime = newCheckInDateTime(),
-                    routineId = routineId
+                    routineId = routineId,
+                    routineSlotExerciseId = slotExerciseId
                 )
             )
             showCheckInLoggedSnackbar(context.getString(R.string.exercise_check_in_completed_success))
@@ -234,9 +239,14 @@ private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Doubl
  * Unticking removes that day's check-ins of the exercise, with Undo: in a routine group the ones
  * made under that routine (and those without one, which show there too), elsewhere all of them.
  */
-private fun DashboardState.removeDayCheckIns(exercise: Exercise, routineId: Long?) {
+private fun DashboardState.removeDayCheckIns(exercise: Exercise, routineId: Long?, slotExerciseId: Long? = null) {
     coroutineScope.launch {
-        val removed = foodLogRepository.removeExerciseCheckIns(exercise.id, selectedDateString, routineId)
+        // In a routine group the slot is cleared: the original's logs and every stand-in for it
+        val removed = if (routineId != null) {
+            foodLogRepository.removeSlotCheckIns(slotExerciseId ?: exercise.id, selectedDateString, routineId)
+        } else {
+            foodLogRepository.removeExerciseCheckIns(exercise.id, selectedDateString, routineId)
+        }
         if (removed.isNotEmpty()) {
             clearSnackbarsForUndo()
             val result = snackbarHostState.showSnackbar(
@@ -277,7 +287,7 @@ private fun DashboardState.uncheckSetWithUndo(exercise: Exercise, logId: Long, s
  * on the day shown (the tick time is kept per set): into the day's session, or a new check-in
  * under the group's routine. Starting a session shows the "Logged" message.
  */
-private fun DashboardState.checkInExerciseSets(exercise: Exercise, sessionLogId: Long?, sets: List<PlannedSet>, routineId: Long?) {
+private fun DashboardState.checkInExerciseSets(exercise: Exercise, sessionLogId: Long?, sets: List<PlannedSet>, routineId: Long?, slotExerciseId: Long? = null) {
     if (sets.isEmpty()) return
     coroutineScope.launch {
         try {
@@ -291,7 +301,8 @@ private fun DashboardState.checkInExerciseSets(exercise: Exercise, sessionLogId:
                 sets = sets.size,
                 caloriesBurned = 0.0,
                 customDateTime = at,
-                routineId = routineId
+                routineId = routineId,
+                routineSlotExerciseId = slotExerciseId
             )
             foodLogRepository.checkInSets(
                 sessionLogId,

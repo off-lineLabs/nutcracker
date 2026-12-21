@@ -18,6 +18,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -140,6 +141,22 @@ internal class DashboardState(
     var userGoal by mutableStateOf(UserGoal.default())
     var dailyMealCheckIns by mutableStateOf(emptyList<DailyNutritionEntry>())
     var dailyExerciseLogs by mutableStateOf(emptyList<DailyExerciseEntry>())
+    /**
+     * Exercise rows the user switched to their alternative (true) or back (false), by (day,
+     * routine id of the group or null, original exercise id). Only the day shown is kept.
+     */
+    val exerciseRowFlips = mutableStateMapOf<Triple<String, Long?, Long>, Boolean>()
+
+    /** The Switch choice of a row on the day shown (null = none). */
+    fun rowFlipOverride(routineId: Long?, exerciseId: Long): Boolean? =
+        exerciseRowFlips[Triple(selectedDateString, routineId, exerciseId)]
+
+    fun setRowFlip(routineId: Long?, exerciseId: Long, flipped: Boolean) {
+        val day = selectedDateString
+        exerciseRowFlips.keys.filter { it.first != day }.forEach { exerciseRowFlips.remove(it) }
+        exerciseRowFlips[Triple(day, routineId, exerciseId)] = flipped
+    }
+
     /** Sets of the day's exercise check-ins, by check-in id. */
     var dailyExerciseSets by mutableStateOf<Map<Long, List<com.offlinelabs.nutcracker.data.model.ExerciseSet>>>(emptyMap())
     /** Heaviest logged weight per exercise: one query for the whole Exercise tab. */
@@ -731,6 +748,8 @@ internal fun DashboardState.CollectDashboardData(
         foodLogRepository.getCheckInsByDate(selectedDateString).collectLatest { dailyMealCheckIns = it }
     }
     LaunchedEffect(selectedDateString) {
+        // Switch choices are for one day: leaving the day forgets them
+        exerciseRowFlips.keys.filter { it.first != selectedDateString }.forEach { exerciseRowFlips.remove(it) }
         launch { foodLogRepository.getExerciseLogsByDate(selectedDateString).collectLatest { dailyExerciseLogs = it } }
         launch { foodLogRepository.getSetsForDate(selectedDateString).collectLatest { sets -> dailyExerciseSets = sets.groupBy { it.logId } } }
         launch { foodLogRepository.getDailyExerciseCalories(selectedDateString).collectLatest { exerciseCaloriesBurned = it } }

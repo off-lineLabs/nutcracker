@@ -176,6 +176,10 @@ interface FoodLogRepository {
      * otherwise all of them.
      */
     suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long? = null): List<LoggedSession>
+    /** Removes a day's check-ins of [exerciseId] that stood in for [slotExerciseId] under [routineId]. */
+    suspend fun removeStandInCheckIns(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<LoggedSession>
+    /** Removes all of a day's check-ins that make routine exercise [slotExerciseId] done under [routineId]: its own and its stand-ins'. */
+    suspend fun removeSlotCheckIns(slotExerciseId: Long, date: String, routineId: Long): List<LoggedSession>
     /** Puts back check-ins removed by [removeExerciseCheckIns] (same ids, same sets). */
     suspend fun restoreExerciseLogs(sessions: List<LoggedSession>)
     /** Reps of each exercise's most recent log; exercises never logged are absent. */
@@ -489,6 +493,10 @@ class OfflineFoodLogRepository(
         exerciseLogDao.restoreUncheckedSet(unchecked, kcalPerSet)
     override suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long?): List<LoggedSession> =
         exerciseLogDao.removeLogsForExerciseOnDate(exerciseId, date, routineId)
+    override suspend fun removeStandInCheckIns(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<LoggedSession> =
+        exerciseLogDao.removeStandInLogsOnDate(exerciseId, date, routineId, slotExerciseId)
+    override suspend fun removeSlotCheckIns(slotExerciseId: Long, date: String, routineId: Long): List<LoggedSession> =
+        exerciseLogDao.removeSlotLogsOnDate(slotExerciseId, date, routineId)
     override suspend fun restoreExerciseLogs(sessions: List<LoggedSession>) {
         sessions.forEach { insertExerciseLogWithSets(it.log, it.sets) }
     }

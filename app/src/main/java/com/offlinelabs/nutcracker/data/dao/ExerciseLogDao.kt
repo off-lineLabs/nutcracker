@@ -223,6 +223,45 @@ interface ExerciseLogDao {
         return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
     }
 
+    @Query("SELECT * FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND routineId = :routineId AND routineSlotExerciseId = :slotExerciseId")
+    suspend fun getStandInLogsOnDate(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<ExerciseLog>
+
+    @Query("DELETE FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND routineId = :routineId AND routineSlotExerciseId = :slotExerciseId")
+    suspend fun deleteStandInLogsOnDate(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long)
+
+    /**
+     * Removes the logs of [date] where [exerciseId] stood in for the routine exercise
+     * [slotExerciseId] under [routineId], with their sets, and returns them (for undo). The
+     * slot's own exercise keeps its logs.
+     */
+    @Transaction
+    suspend fun removeStandInLogsOnDate(exerciseId: Long, date: String, routineId: Long, slotExerciseId: Long): List<LoggedSession> {
+        val logs = getStandInLogsOnDate(exerciseId, date, routineId, slotExerciseId)
+        val setsByLog = getSetsForLogs(logs.map { it.id }).groupBy { it.logId }
+        deleteStandInLogsOnDate(exerciseId, date, routineId, slotExerciseId)
+        return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
+    }
+
+    @Query("SELECT * FROM exercise_logs WHERE logDate = :date AND ((exerciseId = :slotExerciseId AND routineSlotExerciseId IS NULL AND (routineId = :routineId OR routineId IS NULL)) OR (routineId = :routineId AND routineSlotExerciseId = :slotExerciseId))")
+    suspend fun getSlotLogsOnDate(slotExerciseId: Long, date: String, routineId: Long): List<ExerciseLog>
+
+    @Query("DELETE FROM exercise_logs WHERE id IN (:ids)")
+    suspend fun deleteLogsByIds(ids: List<Long>)
+
+    /**
+     * Removes everything that makes the routine exercise [slotExerciseId] done under [routineId] on
+     * [date]: its own logs (under that routine or without one) and every log that stood in for it.
+     * Returns them with their sets (for undo).
+     */
+    @Transaction
+    suspend fun removeSlotLogsOnDate(slotExerciseId: Long, date: String, routineId: Long): List<LoggedSession> {
+        val logs = getSlotLogsOnDate(slotExerciseId, date, routineId)
+        if (logs.isEmpty()) return emptyList()
+        val setsByLog = getSetsForLogs(logs.map { it.id }).groupBy { it.logId }
+        deleteLogsByIds(logs.map { it.id })
+        return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
+    }
+
     /** Reps of each exercise's most recent log (where the row's reps wheel starts). */
     @Query("""
         SELECT el.exerciseId AS exerciseId, el.reps AS reps FROM exercise_logs el

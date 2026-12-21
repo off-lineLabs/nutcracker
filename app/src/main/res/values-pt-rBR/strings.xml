@@ -1072,4 +1072,8 @@
     <string name="exercise_alt_label">Alternativa</string>
     <string name="exercise_alt_choose_cd">Escolher um exercício alternativo</string>
     <string name="exercise_alt_picker_title">Exercício alternativo</string>
+    <string name="switch_to_alternative_action">Trocar</string>
+    <string name="switch_back_action">Voltar</string>
+    <string name="has_alternative_description">Tem uma alternativa: %1$s</string>
+    <string name="instead_of_format">Em vez de %1$s</string>
 </resources>
