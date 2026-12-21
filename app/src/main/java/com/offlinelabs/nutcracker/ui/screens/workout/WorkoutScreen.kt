@@ -28,6 +28,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.DropdownMenu
@@ -175,6 +179,9 @@ import com.offlinelabs.nutcracker.ui.components.workout.WEIGHT_STEP_KG
 import com.offlinelabs.nutcracker.ui.components.workout.validateWeight
 import com.offlinelabs.nutcracker.ui.components.workout.validateWholeNumber
 import com.offlinelabs.nutcracker.workout.WorkoutState
+import com.offlinelabs.nutcracker.data.model.Exercise
+import com.offlinelabs.nutcracker.data.model.Gym
+import com.offlinelabs.nutcracker.ui.components.dialogs.SingleExercisePickerDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -204,7 +211,15 @@ class WorkoutActions(
     /** Edits the last done set (null = keep; reps, or minutes for cardio / weight in kg). */
     val onEditLast: (Int?, Double?) -> Unit = { _, _ -> },
     /** Stepper taps on the last done set: deltas applied to its then-current values. */
-    val onAdjustLast: (Int, Double) -> Unit = { _, _ -> }
+    val onAdjustLast: (Int, Double) -> Unit = { _, _ -> },
+    /** Swaps the current exercise to its alternative, or back to the slot's own exercise (this session only). */
+    val onSwap: () -> Unit = {},
+    /** Does the exercise with this id instead of the current one (this session only). */
+    val onReplace: (Long) -> Unit = {},
+    /** The exercises "Replace for this session" can offer (loaded when the picker opens). */
+    val loadReplacementCandidates: suspend () -> List<Exercise> = { emptyList() },
+    /** Gyms for the picker's gym labels. */
+    val gyms: List<Gym> = emptyList()
 )
 
 /** Workout settings kept outside [WorkoutState] (read from and written to the app settings). */
@@ -300,7 +315,8 @@ fun WorkoutScreen(
         return
     }
 
-    val actions = remember(controller, onNavigateBack, onFinished) {
+    val gyms by remember(app) { app.foodLogRepository.getVisibleGyms() }.collectAsStateWithLifecycle(emptyList())
+    val actions = remember(controller, onNavigateBack, onFinished, gyms) {
         WorkoutActions(
             onDone = controller::done,
             onStartNow = controller::startNow,
@@ -330,7 +346,11 @@ fun WorkoutScreen(
             onPause = controller::pause,
             onResume = controller::resume,
             onEditLast = controller::editLastDone,
-            onAdjustLast = { reps, weight -> controller.adjustLastDone(reps, weight) }
+            onAdjustLast = { reps, weight -> controller.adjustLastDone(reps, weight) },
+            onSwap = controller::swapToAlternative,
+            onReplace = controller::replaceCurrent,
+            loadReplacementCandidates = controller::replacementCandidates,
+            gyms = gyms
         )
     }
     WorkoutContent(
@@ -368,6 +388,7 @@ fun WorkoutContent(
     var showSkipConfirm by rememberSaveable { mutableStateOf(false) }
     var showRestEdit by rememberSaveable { mutableStateOf(false) }
     var restDraft by rememberSaveable { mutableStateOf("") }
+    var showReplace by rememberSaveable { mutableStateOf(false) }
 
     // Caffeine: the display stays on while this screen is shown (no permission needed)
     val view = LocalView.current
@@ -376,10 +397,10 @@ fun WorkoutContent(
         onDispose { view.keepScreenOn = false }
     }
     val openRestEdit = {
-        restDraft = state.settings.restSeconds.toString()
+        restDraft = state.shownRestSeconds.toString()
         showRestEdit = true
     }
-    val skippedCount = state.items.count { state.isSkipped(it.exerciseId) }
+    val skippedCount = state.items.count { state.isSkipped(it) }
     var editTarget by rememberSaveable { mutableIntStateOf(EDIT_NONE) }
     var draft by rememberSaveable { mutableStateOf("") }
     val item = state.currentItem
@@ -410,6 +431,8 @@ fun WorkoutContent(
                     onCaffeine = actions.onKeepScreenOn,
                     onJumpList = { showJumpList = true },
                     jumpEnabled = !state.isPaused,
+                    onReplace = { showReplace = true },
+                    replaceEnabled = !state.isPaused && state.currentItem != null,
                     onSettings = { showSettings = true },
                     extraActions = topBarActions
                 )
@@ -485,6 +508,22 @@ fun WorkoutContent(
             onDismiss = { showJumpList = false }
         )
     }
+    if (showReplace) {
+        // Loaded when the picker opens (and again after rotation); closes itself if the set went away
+        val candidates by produceState<List<Exercise>?>(null) { value = actions.loadReplacementCandidates() }
+        val loaded = candidates
+        if (loaded != null && item != null && !state.isPaused) {
+            SingleExercisePickerDialog(
+                title = stringResource(R.string.workout_replace_session),
+                candidates = loaded,
+                gyms = actions.gyms,
+                selectedId = null,
+                onSelected = { showReplace = false; actions.onReplace(it) },
+                onClear = {},
+                onDismiss = { showReplace = false }
+            )
+        }
+    }
     if (showSkipConfirm) {
         val colors = FormDefaults.colors()
         FormDialog(
@@ -509,6 +548,7 @@ fun WorkoutContent(
         RestEditDialog(
             draft = restDraft,
             onDraftChange = { restDraft = it },
+            ownRest = state.usesOwnRest,
             onSave = { actions.onSetRest(it); showRestEdit = false },
             onDismiss = { showRestEdit = false }
         )
@@ -623,6 +663,8 @@ private fun WorkoutTopBar(
     onCaffeine: (Boolean) -> Unit,
     onJumpList: () -> Unit,
     jumpEnabled: Boolean,
+    onReplace: () -> Unit,
+    replaceEnabled: Boolean,
     onSettings: () -> Unit,
     extraActions: @Composable RowScope.() -> Unit
 ) {
@@ -673,6 +715,13 @@ private fun WorkoutTopBar(
                             role = Role.Switch
                             stateDescription = stateText
                         }
+                    )
+                    // The engine ignores replacing while paused or when the routine is complete
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.workout_replace_session)) },
+                        leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+                        enabled = replaceEnabled,
+                        onClick = { menuOpen = false; onReplace() }
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.workout_settings_cd)) },
@@ -867,7 +916,9 @@ private fun PhaseCard(
                     )
                 }
             }
-            RestChips(state.settings.restSeconds, content, actions.onAdjustRest, onEditRest)
+            // While exercising, an exercise's own rest can't be changed (the engine ignores it)
+            val restEditable = !(state.usesOwnRest && state.phase != WorkoutPhaseKind.REST)
+            RestChips(state.shownRestSeconds, state.usesOwnRest, restEditable, content, actions.onAdjustRest, onEditRest)
             if (cue == PhaseCue.REST || cue == PhaseCue.EXTRA_REST) {
                 FilterChip(
                     selected = state.settings.autoStart,
@@ -894,7 +945,14 @@ private fun PhaseCard(
 }
 
 @Composable
-private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> Unit, onEditRest: () -> Unit) {
+private fun RestChips(
+    restSeconds: Int,
+    ownRest: Boolean,
+    editable: Boolean,
+    content: Color,
+    onAdjustRest: (Int) -> Unit,
+    onEditRest: () -> Unit
+) {
     val editRestLabel = stringResource(R.string.workout_rest_dialog_title)
     val chipColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = content.copy(alpha = 0.12f),
@@ -904,6 +962,16 @@ private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> U
     val restDescription = stringResource(R.string.workout_rest_time, formatRestSetting(restSeconds))
     val minusDescription = stringResource(R.string.workout_rest_minus_cd)
     val plusDescription = stringResource(R.string.workout_rest_plus_cd)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (ownRest) {
+        Text(
+            text = stringResource(R.string.workout_exercise_rest_hint),
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -911,6 +979,7 @@ private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> U
     ) {
         FilledTonalButton(
             onClick = { onAdjustRest(-REST_STEP_SECONDS) },
+            enabled = editable,
             modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = minusDescription },
             colors = chipColors,
             contentPadding = padding
@@ -921,11 +990,13 @@ private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> U
             Modifier.weight(1.2f).heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(content.copy(alpha = 0.08f))
-                .clickable(onClick = onEditRest)
+                .clickable(enabled = editable, onClick = onEditRest)
                 .clearAndSetSemantics {
                     contentDescription = restDescription
-                    role = Role.Button
-                    onClick(label = editRestLabel) { onEditRest(); true }
+                    if (editable) {
+                        role = Role.Button
+                        onClick(label = editRestLabel) { onEditRest(); true }
+                    }
                 },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
@@ -942,12 +1013,14 @@ private fun RestChips(restSeconds: Int, content: Color, onAdjustRest: (Int) -> U
         }
         FilledTonalButton(
             onClick = { onAdjustRest(REST_STEP_SECONDS) },
+            enabled = editable,
             modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = plusDescription },
             colors = chipColors,
             contentPadding = padding
         ) {
             ShrinkText(stringResource(R.string.workout_rest_plus), MaterialTheme.typography.titleMedium, content, minSize = 11.sp, modifier = Modifier.fillMaxWidth())
         }
+    }
     }
 }
 
@@ -976,15 +1049,57 @@ private fun SetAndValues(
         )
     } else item.name
     // The "Next:" row of the Done/Next card says this while resting
-    if (nextUp(state) == null) {
-    Text(
-        text = line,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 4,
-        modifier = Modifier.fillMaxWidth()
-    )
+    val showName = nextUp(state) == null
+    val canSwap = item.alternativeExerciseId != null || item.isSwapped
+    val showRir = item.type != ExerciseType.CARDIO && item.rirTarget != null
+    if (showName || canSwap || showRir || item.isSwapped) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
+                if (showName) {
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 4
+                    )
+                }
+                if (item.isSwapped) {
+                    Text(
+                        text = stringResource(R.string.instead_of_format, item.slotName),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+                if (showRir) {
+                    val rirText = stringResource(R.string.workout_rir_label, item.rirTarget!!)
+                    val rirDescription = stringResource(R.string.workout_rir_cd, item.rirTarget)
+                    Text(
+                        text = rirText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.semantics { contentDescription = rirDescription }
+                    )
+                }
+            }
+            if (canSwap) {
+                val swapDescription = if (item.isSwapped) {
+                    stringResource(R.string.workout_swap_back_cd, item.slotName)
+                } else {
+                    stringResource(R.string.workout_swap_to_cd, item.alternativeName.orEmpty())
+                }
+                // A slot already done (e.g. revisited for an extra set) keeps the exercise it was done with
+                IconButton(onClick = actions.onSwap, enabled = !state.isPaused && !item.isDone, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Filled.AltRoute,
+                        contentDescription = swapDescription,
+                        tint = if (state.isPaused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else FormDefaults.colors().accent
+                    )
+                }
+            }
+        }
     }
     when (item.type) {
         ExerciseType.STRENGTH -> {
@@ -1335,11 +1450,55 @@ private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
     }
 }
 
+/**
+ * The exercise's notes above its picture: at most 3 lines; when longer, tap to show or hide the rest.
+ */
+@Composable
+private fun ExerciseNotes(notes: String) {
+    val colors = FormDefaults.colors()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var overflows by remember(notes) { mutableStateOf(false) }
+    val expandable = overflows || expanded
+    val toggleLabel = stringResource(if (expanded) R.string.workout_notes_collapse else R.string.workout_notes_expand)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.section)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (expandable) Modifier.clickable(onClickLabel = toggleLabel) { expanded = !expanded } else Modifier)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = notes,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.content,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+                modifier = Modifier.weight(1f)
+            )
+            if (expandable) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = colors.contentSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
 /** Images and instructions of the current exercise; each is skipped when the exercise has none. */
 @Composable
 private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseImageService?) {
     val item = state.currentItem ?: return
     androidx.compose.runtime.key(item.exerciseId) {
+        item.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNotes(it) }
         if (item.imagePaths.isNotEmpty()) {
             ExerciseImageSlideshow(
                 imagePaths = item.imagePaths,
@@ -1458,14 +1617,23 @@ private fun WorkoutSettingsSheet(
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = editLabel, onClick = onEditRest),
+                    .clickable(enabled = !state.usesOwnRest, onClickLabel = editLabel, onClick = onEditRest),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(R.string.workout_setting_rest),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.workout_setting_rest),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    // The rest controls act on the exercise's own rest now; the setting can't be edited from here
+                    if (state.usesOwnRest) {
+                        Text(
+                            stringResource(R.string.workout_setting_rest_own_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Spacer(Modifier.width(8.dp))
                 Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(4.dp))
@@ -1589,7 +1757,7 @@ private fun WorkoutJumpSheet(
             )
             state.items.forEachIndexed { index, item ->
                 val current = index == state.currentIndex
-                val skipped = state.isSkipped(item.exerciseId)
+                val skipped = state.isSkipped(item)
                 val status = when {
                     current -> R.string.workout_jump_current
                     skipped -> R.string.workout_jump_skipped
@@ -1605,7 +1773,7 @@ private fun WorkoutJumpSheet(
                         .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (current) scheme.primaryContainer else Color.Transparent)
-                        .clickable { onJump(item.exerciseId) }
+                        .clickable { onJump(item.slotExerciseId) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1617,6 +1785,14 @@ private fun WorkoutJumpSheet(
                             color = textColor,
                             maxLines = 2
                         )
+                        if (item.isSwapped) {
+                            Text(
+                                stringResource(R.string.instead_of_format, item.slotName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textColor.copy(alpha = 0.8f),
+                                maxLines = 2
+                            )
+                        }
                         Text(detail, style = MaterialTheme.typography.bodyMedium, color = textColor)
                     }
                     val icon = when {
@@ -1653,6 +1829,7 @@ private fun WorkoutJumpSheet(
 private fun RestEditDialog(
     draft: String,
     onDraftChange: (String) -> Unit,
+    ownRest: Boolean,
     onSave: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1673,6 +1850,14 @@ private fun RestEditDialog(
             )
         }
     ) {
+        if (ownRest) {
+            Text(
+                stringResource(R.string.workout_own_rest_dialog_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.contentSecondary
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

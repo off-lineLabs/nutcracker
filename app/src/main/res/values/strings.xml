@@ -1150,4 +1150,14 @@
     <string name="switch_back_action">Switch back</string>
     <string name="has_alternative_description">Has an alternative: %1$s</string>
     <string name="instead_of_format">Instead of %1$s</string>
+    <string name="workout_notes_expand">Show all notes</string>
+    <string name="workout_notes_collapse">Show fewer notes</string>
+    <string name="workout_rir_label">RIR %1$d</string>
+    <string name="workout_rir_cd">Target: %1$d reps in reserve</string>
+    <string name="workout_swap_to_cd">Switch to %1$s</string>
+    <string name="workout_swap_back_cd">Switch back to %1$s</string>
+    <string name="workout_replace_session">Replace for this session</string>
+    <string name="workout_exercise_rest_hint">Exercise rest</string>
+    <string name="workout_own_rest_dialog_hint">This is the exercise\'s own rest. It changes only this rest, not the rest time setting.</string>
+    <string name="workout_setting_rest_own_hint">The current exercise has its own rest time</string>
 </resources>

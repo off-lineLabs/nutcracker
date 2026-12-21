@@ -1079,4 +1079,14 @@
     <string name="switch_back_action">Volver</string>
     <string name="has_alternative_description">Tiene una alternativa: %1$s</string>
     <string name="instead_of_format">En lugar de %1$s</string>
+    <string name="workout_notes_expand">Mostrar todas las notas</string>
+    <string name="workout_notes_collapse">Mostrar menos notas</string>
+    <string name="workout_rir_label">RIR %1$d</string>
+    <string name="workout_rir_cd">Objetivo: %1$d repeticiones en reserva</string>
+    <string name="workout_swap_to_cd">Cambiar a %1$s</string>
+    <string name="workout_swap_back_cd">Volver a %1$s</string>
+    <string name="workout_replace_session">Reemplazar en esta sesión</string>
+    <string name="workout_exercise_rest_hint">Descanso del ejercicio</string>
+    <string name="workout_own_rest_dialog_hint">Este es el descanso propio del ejercicio. Cambia solo este descanso, no el ajuste de tiempo de descanso.</string>
+    <string name="workout_setting_rest_own_hint">El ejercicio actual tiene su propio descanso</string>
 </resources>
