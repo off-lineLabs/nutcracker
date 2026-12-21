@@ -24,10 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Workout mode starts each set at the weight of the set you just did, so a weight you raised (or lowered) carries over
 - Workout mode shows the exercise's notes above its picture
 - The rest chips in workout mode show the rest that actually applies, marked when it's the exercise's own
+- The workout screen's timer, buttons and values are a little smaller, so notes, picture and controls fit together; the RIR target shows while resting too
+- An exercise's details always show its rest (its own or the workout setting) and its RIR target
 
 ### Fixed
 - Saving a food from Open Food Facts could take several seconds with no sign of progress, because it waited for the product photo; the food is now saved at once and the photo follows
 - Deleted exercises were still counted in a routine's number of exercises
+- Editing an exercise during a workout (name, notes, rest, RIR, alternative) only showed up after restarting the workout
 - Importing a backup edited on Windows lost the last column of every row, and some tables misread TRUE/FALSE or 1/0; both are accepted now
 
 ## [2.3.0] - 2026-12-16
