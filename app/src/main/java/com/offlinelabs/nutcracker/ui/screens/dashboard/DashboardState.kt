@@ -18,6 +18,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -216,6 +217,12 @@ internal class DashboardState(
     // Routines dialogs: the list, and the editor (NEW_ROUTINE_ID = creating one)
     var showRoutines by saved.showRoutines
     var editingRoutineId by saved.editingRoutineId
+    /**
+     * Set while the "Add exercise" form was opened from the routine editor, to that routine's gym:
+     * plain save only, and the new exercise joins the open editor through [routineIncomingExerciseIds].
+     */
+    var routineExerciseGymId by mutableStateOf<Long?>(null)
+    val routineIncomingExerciseIds = mutableStateListOf<Long>()
 
     // Meal whose definition is being edited. Only the id is saved across rotation; the Meal is
     // re-resolved from [meals] (the in-session copy is preferred, as it may be newer than [meals]).

@@ -806,6 +806,9 @@
     <string name="routine_name_required">Introduce un nombre para la rutina</string>
     <string name="routine_exercises_label">Ejercicios, en orden</string>
     <string name="routine_add_exercises">Añadir ejercicios</string>
+    <string name="routine_add_from_database">Desde la base de ejercicios</string>
+    <string name="routine_add_new_exercise">Nuevo ejercicio</string>
+    <string name="routine_exercise_other_gym">Ejercicio guardado, pero no añadido: pertenece a otro gimnasio distinto al de la rutina.</string>
     <string name="routine_no_exercises">Aún no hay ejercicios. Añade los de este gimnasio o los compartidos.</string>
     <string name="routine_empty">Aún no hay rutinas. Crea una para planificar un entrenamiento, como «Día de pierna».</string>
     <string name="routine_needs_gym">Las rutinas pertenecen a un gimnasio. Añade primero un gimnasio desde el menú de gimnasios.</string>

@@ -23,4 +23,17 @@ class RoutineLogicTest {
         assertEquals(listOf(2L, 1L), routinesForGym(routines, 10).map { it.id })
         assertEquals(listOf(2L, 3L, 1L), routinesForGym(routines, null).map { it.id })
     }
+
+    @Test
+    fun appendExerciseIdsKeepsOrderAndSkipsDuplicates() {
+        assertEquals(listOf(1L, 2L, 3L, 4L), appendExerciseIds(listOf(1L, 2L), listOf(2L, 3L, 4L, 3L)))
+        assertEquals(listOf(1L), appendExerciseIds(listOf(1L), emptyList()))
+    }
+
+    @Test
+    fun fitsRoutineGymAcceptsSharedAndSameGymOnly() {
+        assertEquals(true, fitsRoutineGym(null, 5L))
+        assertEquals(true, fitsRoutineGym(5L, 5L))
+        assertEquals(false, fitsRoutineGym(6L, 5L))
+    }
 }

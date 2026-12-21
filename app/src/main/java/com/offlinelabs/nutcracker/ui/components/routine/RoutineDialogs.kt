@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,7 @@ import com.offlinelabs.nutcracker.ui.components.lists.ListCard
 import com.offlinelabs.nutcracker.ui.components.lists.ListDialogFrame
 import com.offlinelabs.nutcracker.ui.components.lists.ListHint
 import com.offlinelabs.nutcracker.ui.components.lists.movedBy
+import com.offlinelabs.nutcracker.ui.screens.exercise.RoutineDraft
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -172,15 +174,24 @@ fun RoutineEditorDialog(
     defaultGymId: Long?,
     onDismiss: () -> Unit,
     onSave: (Routine, List<Long>) -> Unit,
-    onDelete: (() -> Unit)?
+    onDelete: (() -> Unit)?,
+    /** "New exercise": the host opens the exercise form for the editor's current gym. Null hides the entry. */
+    onNewExercise: ((gymId: Long) -> Unit)? = null,
+    /** "From exercise database": the host opens the search for the editor's current gym. Null hides the entry. */
+    onPickFromDatabase: ((RoutineDraft) -> Unit)? = null,
+    /** State to start from when the editor is reopened after the exercise database. */
+    draft: RoutineDraft? = null,
+    /** Ids of exercises the host just saved for this routine; appended once, then [onIncomingConsumed] is called. */
+    incomingExerciseIds: List<Long> = emptyList(),
+    onIncomingConsumed: () -> Unit = {}
 ) {
     val colors = FormDefaults.colors()
-    var name by rememberSaveable { mutableStateOf(routine?.name ?: "") }
+    var name by rememberSaveable { mutableStateOf(draft?.name ?: routine?.name ?: "") }
     var nameTouched by rememberSaveable { mutableStateOf(false) }
     var gymId by rememberSaveable {
-        mutableStateOf(routine?.gymId ?: defaultGymId?.takeIf { id -> gyms.any { it.id == id } } ?: gyms.firstOrNull()?.id)
+        mutableStateOf(draft?.gymId ?: routine?.gymId ?: defaultGymId?.takeIf { id -> gyms.any { it.id == id } } ?: gyms.firstOrNull()?.id)
     }
-    var exerciseIds by rememberSaveable { mutableStateOf(ArrayList(initialExerciseIds)) }
+    var exerciseIds by rememberSaveable { mutableStateOf(ArrayList(draft?.exerciseIds ?: initialExerciseIds)) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -188,6 +199,14 @@ fun RoutineEditorDialog(
     val chosen = exerciseIds.mapNotNull { byId[it] }
     val gymsById = remember(gyms) { gyms.associateBy { it.id } }
     val valid = name.isNotBlank() && gymId != null
+
+    // Exercises the host just created for this routine join the end of the list
+    LaunchedEffect(incomingExerciseIds.toList()) {
+        if (incomingExerciseIds.isNotEmpty()) {
+            exerciseIds = ArrayList(appendExerciseIds(exerciseIds, incomingExerciseIds))
+            onIncomingConsumed()
+        }
+    }
 
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
@@ -302,6 +321,13 @@ fun RoutineEditorDialog(
             candidates = candidates,
             gymsById = gymsById,
             onDismiss = { showPicker = false },
+            onNewExercise = onNewExercise?.let { go -> { showPicker = false; gymId?.let(go) } },
+            onPickFromDatabase = onPickFromDatabase?.let { go ->
+                {
+                    showPicker = false
+                    go(RoutineDraft(routine?.id, name, gymId, exerciseIds.toList()))
+                }
+            },
             onAdd = { ids ->
                 exerciseIds = ArrayList(exerciseIds + ids)
                 showPicker = false
@@ -326,6 +352,8 @@ private fun ExerciseMultiPickerSheet(
     candidates: List<Exercise>,
     gymsById: Map<Long, Gym>,
     onDismiss: () -> Unit,
+    onNewExercise: (() -> Unit)?,
+    onPickFromDatabase: (() -> Unit)?,
     onAdd: (List<Long>) -> Unit
 ) {
     val colors = FormDefaults.colors()
@@ -342,6 +370,20 @@ private fun ExerciseMultiPickerSheet(
         title = { Text(text = stringResource(R.string.routine_add_exercises)) },
         text = {
             Column {
+                if (onPickFromDatabase != null) {
+                    OutlinedButton(onClick = onPickFromDatabase, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.routine_add_from_database), color = colors.accent)
+                    }
+                }
+                if (onNewExercise != null) {
+                    OutlinedButton(onClick = onNewExercise, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.routine_add_new_exercise), color = colors.accent)
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },

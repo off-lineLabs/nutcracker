@@ -880,6 +880,9 @@
     <string name="routine_name_required">Enter a routine name</string>
     <string name="routine_exercises_label">Exercises, in order</string>
     <string name="routine_add_exercises">Add exercises</string>
+    <string name="routine_add_from_database">From exercise database</string>
+    <string name="routine_add_new_exercise">New exercise</string>
+    <string name="routine_exercise_other_gym">Exercise saved, but not added: it belongs to a different gym than the routine.</string>
     <string name="routine_no_exercises">No exercises yet. Add this gym’s exercises or shared ones.</string>
     <string name="routine_empty">No routines yet. Create one to plan a workout, like “Leg day”.</string>
     <string name="routine_needs_gym">Routines belong to a gym. Add a gym from the gym menu first.</string>

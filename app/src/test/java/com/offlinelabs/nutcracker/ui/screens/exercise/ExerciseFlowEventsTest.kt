@@ -20,4 +20,22 @@ class ExerciseFlowEventsTest {
         assertNull(events.poll())
         assertEquals(0, events.size)
     }
+
+    @Test
+    fun importIsRoutedByTheDraft() {
+        val flow = ExerciseFlowController()
+        assertEquals(ExerciseFlowEvent.Import(ex("a"), ImportTarget.ExerciseTab), flow.importEvent(ex("a")))
+        flow.routineDraft = RoutineDraft(3L, "Legs", 7L, listOf(1L))
+        assertEquals(ExerciseFlowEvent.Import(ex("a"), ImportTarget.Routine(7L)), flow.importEvent(ex("a")))
+        flow.routineDraft = null
+        assertEquals(ImportTarget.ExerciseTab, (flow.importEvent(ex("b")) as ExerciseFlowEvent.Import).target)
+    }
+
+    @Test
+    fun draftAppendsInOrderWithoutDuplicates() {
+        val d = RoutineDraft(null, "A", 1L, listOf(5L))
+        assertEquals(listOf(5L, 9L), d.withExercise(9L).exerciseIds)
+        assertEquals(d, d.withExercise(5L))
+        assertEquals(ImportTarget.ExerciseTab, importTargetFor(RoutineDraft(null, "A", null, emptyList())))
+    }
 }
