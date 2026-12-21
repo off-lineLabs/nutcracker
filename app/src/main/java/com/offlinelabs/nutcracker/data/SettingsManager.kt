@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.offlinelabs.nutcracker.data.network.NetworkPolicy
+import com.offlinelabs.nutcracker.data.workout.PaceMotion
 import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import java.util.Locale
 
@@ -71,6 +72,9 @@ class SettingsManager(context: Context) {
     private const val KEY_WORKOUT_NOTIFICATION_ASKED = "workout_notification_permission_asked"
         private const val KEY_WORKOUT_TEMPO_UP = "workout_tempo_up_seconds"
         private const val KEY_WORKOUT_TEMPO_DOWN = "workout_tempo_down_seconds"
+        private const val KEY_WORKOUT_HOLD_TOP = "workout_hold_top_seconds"
+        private const val KEY_WORKOUT_HOLD_BOTTOM = "workout_hold_bottom_seconds"
+        private const val KEY_WORKOUT_PACE_MOTION = "workout_pace_motion"
     }
 
     private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
@@ -127,6 +131,15 @@ class SettingsManager(context: Context) {
     var workoutTempoDownSeconds: Int
         get() = WorkoutSettingsDefaults.clampTempo(prefs.getInt(KEY_WORKOUT_TEMPO_DOWN, WorkoutSettingsDefaults.TEMPO_SECONDS))
         set(value) = prefs.edit().putInt(KEY_WORKOUT_TEMPO_DOWN, WorkoutSettingsDefaults.clampTempo(value)).apply()
+    var workoutHoldTopSeconds: Int
+        get() = WorkoutSettingsDefaults.clampHold(prefs.getInt(KEY_WORKOUT_HOLD_TOP, WorkoutSettingsDefaults.HOLD_SECONDS))
+        set(value) = prefs.edit().putInt(KEY_WORKOUT_HOLD_TOP, WorkoutSettingsDefaults.clampHold(value)).apply()
+    var workoutHoldBottomSeconds: Int
+        get() = WorkoutSettingsDefaults.clampHold(prefs.getInt(KEY_WORKOUT_HOLD_BOTTOM, WorkoutSettingsDefaults.HOLD_SECONDS))
+        set(value) = prefs.edit().putInt(KEY_WORKOUT_HOLD_BOTTOM, WorkoutSettingsDefaults.clampHold(value)).apply()
+    var workoutPaceMotion: PaceMotion
+        get() = enumPref(KEY_WORKOUT_PACE_MOTION, WorkoutSettingsDefaults.PACE_MOTION)
+        set(value) = putEnumPref(KEY_WORKOUT_PACE_MOTION, value)
 
     /** Which thumb scrolls the lists (observable, so the lists follow a change right away). */
     var scrollHand by mutableStateOf(enumPref(KEY_SCROLL_HAND, ScrollHand.RIGHT))

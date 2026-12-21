@@ -913,6 +913,11 @@
     <string name="workout_tempo_up">Subida</string>
     <string name="workout_tempo_down">Bajada</string>
     <string name="workout_tempo_seconds">%1$d s</string>
+    <string name="workout_tempo_hold_top">Pausa arriba</string>
+    <string name="workout_tempo_hold_bottom">Pausa abajo</string>
+    <string name="workout_tempo_motion">Movimiento</string>
+    <string name="workout_tempo_motion_linear">Lineal</string>
+    <string name="workout_tempo_motion_smooth">Suave</string>
     <string name="workout_setting_auto_start">Inicio automático tras el descanso</string>
     <string name="workout_auto_start_hint">Al terminar el descanso, la siguiente serie empieza sola. Si no, corre un temporizador de Descanso extra hasta que toques Iniciar.</string>
     <string name="workout_auto_start_chip">Inicio automático</string>

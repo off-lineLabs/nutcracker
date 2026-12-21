@@ -984,6 +984,11 @@
     <string name="workout_tempo_up">Up</string>
     <string name="workout_tempo_down">Down</string>
     <string name="workout_tempo_seconds">%1$d s</string>
+    <string name="workout_tempo_hold_top">Pause at top</string>
+    <string name="workout_tempo_hold_bottom">Pause at bottom</string>
+    <string name="workout_tempo_motion">Motion</string>
+    <string name="workout_tempo_motion_linear">Linear</string>
+    <string name="workout_tempo_motion_smooth">Smooth</string>
     <string name="workout_setting_auto_start">Auto-start after rest</string>
     <string name="workout_auto_start_hint">When rest ends, the next set starts by itself. Otherwise an Extra rest timer runs until you tap Start.</string>
     <string name="workout_auto_start_chip">Auto-start</string>

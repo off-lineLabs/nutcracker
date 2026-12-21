@@ -18,6 +18,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -61,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import com.offlinelabs.nutcracker.data.ScrollHand
+import com.offlinelabs.nutcracker.data.workout.PaceMotion
 import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import com.offlinelabs.nutcracker.ui.components.form.CompactNumberField
 import com.offlinelabs.nutcracker.ui.components.form.FieldErrorText
@@ -203,6 +205,9 @@ class WorkoutActions(
     val onSkip: () -> Unit = {},
     val onTempoUp: (Int) -> Unit = {},
     val onTempoDown: (Int) -> Unit = {},
+    val onHoldTop: (Int) -> Unit = {},
+    val onHoldBottom: (Int) -> Unit = {},
+    val onPaceMotion: (PaceMotion) -> Unit = {},
     val onKeepScreenOn: (Boolean) -> Unit = {},
     val onSound: (Boolean) -> Unit = {},
     val onVibrate: (Boolean) -> Unit = {},
@@ -226,6 +231,9 @@ class WorkoutActions(
 data class WorkoutUiPrefs(
     val tempoUpSeconds: Int = WorkoutSettingsDefaults.TEMPO_SECONDS,
     val tempoDownSeconds: Int = WorkoutSettingsDefaults.TEMPO_SECONDS,
+    val holdTopSeconds: Int = WorkoutSettingsDefaults.HOLD_SECONDS,
+    val holdBottomSeconds: Int = WorkoutSettingsDefaults.HOLD_SECONDS,
+    val paceMotion: PaceMotion = WorkoutSettingsDefaults.PACE_MOTION,
     val keepScreenOn: Boolean = WorkoutSettingsDefaults.KEEP_SCREEN_ON,
     val sound: Boolean = WorkoutSettingsDefaults.SOUND,
     val vibrate: Boolean = WorkoutSettingsDefaults.VIBRATE
@@ -272,6 +280,9 @@ fun WorkoutScreen(
     // Seeded from the settings and written back on change (the settings aren't observable)
     var tempoUp by rememberSaveable { mutableIntStateOf(settings.workoutTempoUpSeconds) }
     var tempoDown by rememberSaveable { mutableIntStateOf(settings.workoutTempoDownSeconds) }
+    var holdTop by rememberSaveable { mutableIntStateOf(settings.workoutHoldTopSeconds) }
+    var holdBottom by rememberSaveable { mutableIntStateOf(settings.workoutHoldBottomSeconds) }
+    var paceMotion by rememberSaveable { mutableStateOf(settings.workoutPaceMotion) }
     var keepScreenOn by rememberSaveable { mutableStateOf(settings.workoutKeepScreenOn) }
     var sound by rememberSaveable { mutableStateOf(settings.workoutSound) }
     var vibrate by rememberSaveable { mutableStateOf(settings.workoutVibrate) }
@@ -340,6 +351,15 @@ fun WorkoutScreen(
                 val v = WorkoutSettingsDefaults.clampTempo(it)
                 tempoDown = v; settings.workoutTempoDownSeconds = v
             },
+            onHoldTop = {
+                val v = WorkoutSettingsDefaults.clampHold(it)
+                holdTop = v; settings.workoutHoldTopSeconds = v
+            },
+            onHoldBottom = {
+                val v = WorkoutSettingsDefaults.clampHold(it)
+                holdBottom = v; settings.workoutHoldBottomSeconds = v
+            },
+            onPaceMotion = { paceMotion = it; settings.workoutPaceMotion = it },
             onKeepScreenOn = { keepScreenOn = it; settings.workoutKeepScreenOn = it },
             onSound = { sound = it; settings.workoutSound = it },
             onVibrate = { vibrate = it; settings.workoutVibrate = it },
@@ -358,7 +378,7 @@ fun WorkoutScreen(
         exerciseImageService = app.exerciseImageService,
         actions = actions,
         onBack = onNavigateBack,
-        prefs = WorkoutUiPrefs(tempoUp, tempoDown, keepScreenOn, sound, vibrate),
+        prefs = WorkoutUiPrefs(tempoUp, tempoDown, holdTop, holdBottom, paceMotion, keepScreenOn, sound, vibrate),
         paceOnRight = settings.scrollHand == ScrollHand.RIGHT,
         topBarActions = topBarActions
     )
@@ -421,7 +441,7 @@ fun WorkoutContent(
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val landscape = maxWidth > maxHeight
             Row(Modifier.fillMaxSize()) {
-            if (!paceOnRight) PaceStrip(state, prefs.tempoUpSeconds, prefs.tempoDownSeconds)
+            if (!paceOnRight) PaceStrip(state, prefs)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 WorkoutTopBar(
                     title = state.routineName,
@@ -486,7 +506,7 @@ fun WorkoutContent(
                     }
                 }
             }
-            if (paceOnRight) PaceStrip(state, prefs.tempoUpSeconds, prefs.tempoDownSeconds)
+            if (paceOnRight) PaceStrip(state, prefs)
             }
         }
     }
@@ -1522,7 +1542,7 @@ private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseIma
  * The small number is a hint of the reps the pace has run; Done uses what the user confirms.
  */
 @Composable
-private fun PaceStrip(state: WorkoutState, upSeconds: Int, downSeconds: Int) {
+private fun PaceStrip(state: WorkoutState, prefs: WorkoutUiPrefs) {
     val item = state.currentItem
     val tracked = item != null && item.type != ExerciseType.CARDIO && state.phase != WorkoutPhaseKind.COMPLETE
     // Frozen while paused; after a pause it goes on from the unpaused elapsed time
@@ -1538,8 +1558,10 @@ private fun PaceStrip(state: WorkoutState, upSeconds: Int, downSeconds: Int) {
             withFrameMillis { value = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L) }
         }
     }
-    val reps by remember(upSeconds, downSeconds) {
-        derivedStateOf { paceReps(elapsed.value, upSeconds, downSeconds) }
+    val reps by remember(prefs.tempoUpSeconds, prefs.tempoDownSeconds, prefs.holdTopSeconds, prefs.holdBottomSeconds) {
+        derivedStateOf {
+            paceReps(elapsed.value, prefs.tempoUpSeconds, prefs.tempoDownSeconds, prefs.holdTopSeconds, prefs.holdBottomSeconds)
+        }
     }
     val accent = FormDefaults.colors().accent
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
@@ -1573,7 +1595,10 @@ private fun PaceStrip(state: WorkoutState, upSeconds: Int, downSeconds: Int) {
                     .background(track)
                     .drawBehind {
                         if (running) {
-                            val fraction = paceFill(elapsed.value, upSeconds, downSeconds)
+                            val fraction = paceFill(
+                                elapsed.value, prefs.tempoUpSeconds, prefs.tempoDownSeconds,
+                                prefs.holdTopSeconds, prefs.holdBottomSeconds, prefs.paceMotion
+                            )
                             drawRect(
                                 color = accent,
                                 topLeft = Offset(0f, size.height * (1f - fraction)),
@@ -1653,6 +1678,15 @@ private fun WorkoutSettingsSheet(
             )
             TempoRow(stringResource(R.string.workout_tempo_up), prefs.tempoUpSeconds, actions.onTempoUp)
             TempoRow(stringResource(R.string.workout_tempo_down), prefs.tempoDownSeconds, actions.onTempoDown)
+            TempoRow(
+                stringResource(R.string.workout_tempo_hold_top), prefs.holdTopSeconds, actions.onHoldTop,
+                WorkoutSettingsDefaults.HOLD_RANGE
+            )
+            TempoRow(
+                stringResource(R.string.workout_tempo_hold_bottom), prefs.holdBottomSeconds, actions.onHoldBottom,
+                WorkoutSettingsDefaults.HOLD_RANGE
+            )
+            PaceMotionChoice(prefs.paceMotion, actions.onPaceMotion)
             HorizontalDivider()
             SwitchRow(
                 label = stringResource(R.string.workout_setting_auto_start),
@@ -1668,12 +1702,17 @@ private fun WorkoutSettingsSheet(
 }
 
 @Composable
-private fun TempoRow(label: String, seconds: Int, onChange: (Int) -> Unit) {
+private fun TempoRow(
+    label: String,
+    seconds: Int,
+    onChange: (Int) -> Unit,
+    range: IntRange = WorkoutSettingsDefaults.TEMPO_RANGE
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         IconButton(
             onClick = { onChange(seconds - 1) },
-            enabled = seconds > WorkoutSettingsDefaults.TEMPO_RANGE.first
+            enabled = seconds > range.first
         ) {
             Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.workout_decrease_cd, label))
         }
@@ -1687,9 +1726,42 @@ private fun TempoRow(label: String, seconds: Int, onChange: (Int) -> Unit) {
         )
         IconButton(
             onClick = { onChange(seconds + 1) },
-            enabled = seconds < WorkoutSettingsDefaults.TEMPO_RANGE.last
+            enabled = seconds < range.last
         ) {
             Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.workout_increase_cd, label))
+        }
+    }
+}
+
+/** Linear / Smooth choice of how the pace bar moves. */
+@Composable
+private fun PaceMotionChoice(selected: PaceMotion, onSelect: (PaceMotion) -> Unit) {
+    val colors = FormDefaults.colors()
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.workout_tempo_motion), style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PaceMotion.entries.forEach { motion ->
+                FilterChip(
+                    selected = motion == selected,
+                    onClick = { onSelect(motion) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (motion == PaceMotion.LINEAR) R.string.workout_tempo_motion_linear
+                                else R.string.workout_tempo_motion_smooth
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colors.accent,
+                        selectedLabelColor = colors.onAccent
+                    ),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
         }
     }
 }
