@@ -448,7 +448,8 @@ class DatabaseImportManager(
      * Parse TSV data into rows
      */
     private fun parseCsvData(csvData: String): List<CsvRow> {
-        val lines = csvData.trim().split("\n")
+        // Files edited by hand may have a BOM and Windows (CRLF) or old Mac (CR) line endings
+        val lines = csvData.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').trim().split("\n")
         if (lines.isEmpty()) return emptyList()
         
         val headers = parseTsvLine(lines[0])
@@ -525,7 +526,7 @@ class DatabaseImportManager(
                             servingSize_value = row.getDoubleValue("servingSize_value") ?: 100.0,
                             servingSize_unit = ServingSizeUnit.fromAbbreviation(row.getValue("servingSize_unit") ?: "") ?: ServingSizeUnit.getDefault(),
                             notes = row.getValue("notes").takeIf { !it.isNullOrBlank() },
-                            isVisible = if (isPlaceholder) false else (row.getValue("isVisible")?.toBoolean() ?: true),
+                            isVisible = if (isPlaceholder) false else (row.getBooleanValue("isVisible") ?: true),
                             saturatedFat_g = row.getDoubleValue("saturatedFat_g"),
                             sugars_g = row.getDoubleValue("sugars_g"),
                             cholesterol_mg = row.getDoubleValue("cholesterol_mg"),
@@ -697,7 +698,7 @@ class DatabaseImportManager(
                             description = row.getValue("description").takeIf { !it.isNullOrBlank() },
                             imageUrl = row.getValue("imageUrl").takeIf { !it.isNullOrBlank() },
                             localImagePath = newLocalImagePath,
-                            isVisible = row.getValue("isVisible")?.toBoolean() ?: true,
+                            isVisible = row.getBooleanValue("isVisible") ?: true,
                             createdDate = row.getValueOrEmpty("createdDate")
                         )
                         
@@ -1113,7 +1114,7 @@ class DatabaseImportManager(
                             instructions = parseMuscleList(row.getValue("instructions")),
                             notes = row.getValue("notes").takeIf { !it.isNullOrBlank() },
                             imagePaths = newImagePaths,
-                            isVisible = row.getValue("isVisible")?.toBoolean() ?: true,
+                            isVisible = row.getBooleanValue("isVisible") ?: true,
                             gymId = ImportMergeKeys.resolveGymId(row.getValue("gymId")) {
                                 idMappingManager.getNewId("gyms", it)
                             },

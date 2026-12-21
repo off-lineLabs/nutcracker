@@ -59,6 +59,8 @@ class DatabaseExportManager(
         private const val RECIPES_TSV = "recipes.tsv"
         private const val RECIPE_INGREDIENTS_TSV = "recipe_ingredients.tsv"
         private const val EXPORT_INFO_TSV = "export_info.tsv"
+        /** Data files written by [writeZip] besides [EXPORT_INFO_TSV]. */
+        private const val EXPORTED_TABLE_COUNT = 18
     }
     
     /**
@@ -495,7 +497,10 @@ class DatabaseExportManager(
     private suspend fun exportMetadata(): String {
         val tsv = StringBuilder()
         tsv.appendLine("export_type\texport_date\tapp_version\tdatabase_version\ttable_count")
-        tsv.appendLine("full_export\t${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())}\t1.0\t22\t17")
+        // Informational only (import doesn't read it); read live so it can't go stale
+        val appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+        val dbVersion = runCatching { database.openHelper.readableDatabase.version }.getOrNull()?.toString() ?: ""
+        tsv.appendLine("full_export\t${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())}\t$appVersion\t$dbVersion\t$EXPORTED_TABLE_COUNT")
         tsv.appendLine("")
         tsv.appendLine("table_name\tdescription")
         tsv.appendLine("meals\tFood items with nutritional information")

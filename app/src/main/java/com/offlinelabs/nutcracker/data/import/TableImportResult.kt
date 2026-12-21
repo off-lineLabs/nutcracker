@@ -46,5 +46,15 @@ data class CsvRow(
     
     fun getDoubleValue(columnName: String): Double? = data[columnName]?.toDoubleOrNull()
     
-    fun getBooleanValue(columnName: String): Boolean? = data[columnName]?.toBooleanStrictOrNull()
+    fun getBooleanValue(columnName: String): Boolean? = parseImportBoolean(data[columnName])
+}
+
+/**
+ * A boolean cell as people may type it when editing a backup by hand: true/false, 1/0 or yes/no in
+ * any case. Null when blank or anything else (callers then use their default).
+ */
+fun parseImportBoolean(raw: String?): Boolean? = when (raw?.trim()?.lowercase(java.util.Locale.ROOT)) {
+    "true", "1", "yes" -> true
+    "false", "0", "no" -> false
+    else -> null
 }
