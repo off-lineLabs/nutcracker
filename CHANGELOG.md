@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-21
+
+### Added
+- Exercises can have their own rest time (seconds or m:ss), used for the rest after each of their sets in workout mode instead of the general rest setting
+- An RIR target (reps in reserve, 0–5) per exercise, with an explanation in the form; workout mode shows it discreetly by the set line
+- An alternative exercise for when the machine is busy: rows that have one show a fork icon, and "Switch" in the row's swipe actions turns the row into the alternative for that day. Checked in inside a routine, it counts for that routine exercise
+- In workout mode, a fork button switches to the alternative and back, and "Replace for this session" in the menu lets you do any other exercise instead; the routine still counts as done
+- The routine editor can add exercises straight from the exercise database or as a new exercise, without going to the Exercise tab first
+- Pace bar options in the workout settings: a smooth motion that slows down at the top and bottom of each rep, and pauses of up to 5 s at the top and bottom
+
+### Changed
+- Workout mode starts each set at the weight of the set you just did, so a weight you raised (or lowered) carries over
+- Workout mode shows the exercise's notes above its picture
+- The rest chips in workout mode show the rest that actually applies, marked when it's the exercise's own
+
+### Fixed
+- Saving a food from Open Food Facts could take several seconds with no sign of progress, because it waited for the product photo; the food is now saved at once and the photo follows
+
 ## [2.3.0] - 2026-12-16
 
 ### Added
