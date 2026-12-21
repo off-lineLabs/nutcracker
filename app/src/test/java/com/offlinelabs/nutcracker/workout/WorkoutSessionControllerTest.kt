@@ -500,4 +500,31 @@ class WorkoutSessionControllerTest {
         waitFor { c.state.value?.isExtraRest == true }
         assertEquals(WorkoutPhaseKind.REST, c.state.value!!.phase)
     }
+
+    @Test
+    fun editingAnExerciseDuringTheWorkout_refreshesItsItem_withoutTouchingDoneSetsOrPrefills() = runBlocking {
+        val c = controller()
+        c.start(routineId)
+        advance(30); c.done()
+        c.awaitIdle()
+        val before = c.state.value!!
+        val bench = before.items[0]
+        assertNull(bench.rirTarget)
+
+        val stored = repo.getExerciseById(benchId).first()!!
+        repo.updateExercise(stored.copy(name = "Bench press", rirTarget = 2, notes = "Pause", restSeconds = 45))
+        waitFor { c.state.value?.items?.get(0)?.rirTarget == 2 }
+
+        val after = c.state.value!!
+        val item = after.items[0]
+        assertEquals("Bench press", item.name)
+        assertEquals("Bench press", item.slotName)
+        assertEquals("Pause", item.notes)
+        assertEquals(45, item.restSeconds)
+        assertEquals(bench.doneSets, item.doneSets)
+        assertEquals(bench.prefills, item.prefills)
+        assertEquals(before.phase, after.phase)
+        assertEquals(before.restPlannedSeconds, after.restPlannedSeconds)
+        assertEquals(before.phaseStartedAt, after.phaseStartedAt)
+    }
 }

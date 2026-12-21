@@ -34,6 +34,8 @@ interface WorkoutStore {
     suspend fun getExercise(exerciseId: Long): Exercise?
     /** Every visible exercise (any gym). */
     suspend fun getVisibleExercises(): List<Exercise>
+    /** Every visible exercise (any gym), emitting again whenever one is added, edited or hidden. */
+    fun observeExercises(): Flow<List<Exercise>>
     suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String): List<ExerciseSet>
     suspend fun getRoutineLogs(routineId: Long, dates: List<String>): List<LoggedSession>
     suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double): Long
@@ -71,6 +73,7 @@ class RepositoryWorkoutStore(private val repo: FoodLogRepository) : WorkoutStore
     override suspend fun getRoutineExercises(routineId: Long) = repo.getWorkoutRoutineExercises(routineId)
     override suspend fun getExercise(exerciseId: Long) = repo.getExerciseById(exerciseId).first()
     override suspend fun getVisibleExercises() = repo.getAllExercises().first()
+    override fun observeExercises() = repo.getAllExercises()
     override suspend fun getLastSessionSets(exerciseId: Long, beforeDate: String) = repo.getLastSessionSets(exerciseId, beforeDate)
     override suspend fun getRoutineLogs(routineId: Long, dates: List<String>) = repo.getRoutineLogsWithSets(routineId, dates)
     override suspend fun checkInSets(sessionLogId: Long?, newLog: ExerciseLog, sets: List<ExerciseSet>, kcalPerSet: Double) =

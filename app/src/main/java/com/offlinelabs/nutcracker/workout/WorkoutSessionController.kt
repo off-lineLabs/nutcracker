@@ -91,6 +91,8 @@ class WorkoutSessionController(
         /** Replace the current exercise with [exerciseId], or (null) toggle its alternative / swap back. */
         data class Replace(val exerciseId: Long?, val at: Long) : Command
         data object SessionMaybeGone : Command
+        /** The visible exercises changed: refresh the items' display fields. */
+        data class ExercisesChanged(val exercises: List<Exercise>) : Command
         data class Sync(val done: CompletableDeferred<Unit>) : Command
     }
 
@@ -129,6 +131,16 @@ class WorkoutSessionController(
                 throw e
             } catch (e: Exception) {
                 AppLogger.exception(TAG, "Observing the active workout session failed", e)
+            }
+        }
+        // Exercise edits during a session (RIR, rest, notes, names, alternative...) reach the items
+        scope.launch {
+            try {
+                store.observeExercises().collect { commands.trySend(Command.ExercisesChanged(it)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.exception(TAG, "Observing the exercises failed", e)
             }
         }
     }
@@ -271,7 +283,41 @@ class WorkoutSessionController(
                     _state.value = null
                 }
             }
+            is Command.ExercisesChanged -> {
+                val s = _state.value ?: return
+                val updates = refreshesFor(s, command.exercises)
+                if (updates.isNotEmpty()) apply(WorkoutEngine.reduce(s, WorkoutEvent.RefreshItems(updates), clock()))
+            }
             is Command.Sync -> command.done.complete(Unit)
+        }
+    }
+
+    /**
+     * What each item shows now, from the visible [exercises]: the exercise being done (name, notes,
+     * RIR, rest, pictures, instructions, kcal) and its slot (name, alternative, resolved like at the
+     * start). An exercise that is gone (deleted/hidden) leaves its part of the item as it is.
+     */
+    private fun refreshesFor(s: WorkoutState, exercises: List<Exercise>): List<ItemRefresh> {
+        val visible = exercises.associateBy { it.id }
+        return s.items.mapNotNull { item ->
+            val doing = visible[item.exerciseId] ?: return@mapNotNull null
+            val slot = visible[item.slotExerciseId]
+            val alternative = slot?.let { resolveAlternative(it, visible, s.gymId) }
+            ItemRefresh(
+                slotExerciseId = item.slotExerciseId,
+                exerciseId = item.exerciseId,
+                name = doing.name,
+                imagePaths = doing.imagePaths,
+                instructions = doing.instructions,
+                kcalPerUnit = doing.kcalBurnedPerUnit ?: 0.0,
+                restSeconds = doing.restSeconds,
+                rirTarget = doing.rirTarget,
+                notes = doing.notes,
+                updatesSlot = slot != null,
+                slotName = slot?.name ?: item.slotName,
+                slotAlternativeId = alternative?.id,
+                slotAlternativeName = alternative?.name
+            )
         }
     }
 

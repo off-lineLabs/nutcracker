@@ -1143,6 +1143,8 @@
     <string name="exercise_rest_placeholder">m:ss</string>
     <string name="exercise_rest_hint">Seconds (90) or m:ss (1:30). Leave empty to use the workout rest setting.</string>
     <string name="exercise_rir_label">RIR target</string>
+    <string name="exercise_rest_workout_setting">Workout setting (%1$s)</string>
+    <string name="exercise_rir_not_set">Not set</string>
     <string name="exercise_rir_placeholder">0-5</string>
     <string name="exercise_rir_error">Enter a whole number from 0 to 5</string>
     <string name="exercise_rir_info_cd">What is RIR?</string>

@@ -76,6 +76,14 @@ sealed interface WorkoutEvent {
      */
     data class ReplaceCurrent(val item: WorkoutItem) : WorkoutEvent
 
+    /**
+     * The exercises were edited meanwhile: refreshes the display and metadata fields of the items
+     * ([ItemRefresh]) and recomputes the alternatives. Never touches done sets, prefills, target sets,
+     * the phase, the timers, the edits or the swaps; an update matching no item is ignored. Works
+     * while paused, and has no effects.
+     */
+    data class RefreshItems(val updates: List<ItemRefresh>) : WorkoutEvent
+
     /** Skips the current exercise and starts ACTIVE on the next remaining one (or completes). */
     data object Skip : WorkoutEvent
 
@@ -219,7 +227,22 @@ object WorkoutEngine {
             WorkoutEvent.Finish -> finish(state, now)
             is WorkoutEvent.SetAutoStart -> setAutoStart(state, event.enabled, now)
             is WorkoutEvent.ReplaceCurrent -> replaceCurrent(state, event.item, now)
+            is WorkoutEvent.RefreshItems -> Transition(refreshItems(state, event.updates))
         }
+    }
+
+    private fun refreshItems(s: WorkoutState, updates: List<ItemRefresh>): WorkoutState {
+        if (updates.isEmpty()) return s
+        val items = s.items.map { item ->
+            var refreshed = item
+            for (u in updates) {
+                if (u.slotExerciseId != item.slotExerciseId || u.exerciseId != item.exerciseId) continue
+                refreshed = u.applyTo(refreshed)
+            }
+            refreshed
+        }
+        val result = withSessionAlternatives(items)
+        return if (result == s.items) s else s.copy(items = result)
     }
 
     // ----- Events -----

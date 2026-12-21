@@ -49,6 +49,9 @@ import androidx.compose.ui.res.stringResource
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
 import com.offlinelabs.nutcracker.data.workout.resolveAlternative
 import com.offlinelabs.nutcracker.ui.components.workout.formatRestMinSec
+import com.offlinelabs.nutcracker.FoodLogApplication
+import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
+import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -288,6 +291,11 @@ private fun PersonalDataCard(
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
     
+    val appContext = LocalContext.current.applicationContext
+    val globalRestSeconds = remember(appContext) {
+        (appContext as? FoodLogApplication)?.settingsManager?.workoutRestSeconds ?: WorkoutSettingsDefaults.REST_SECONDS
+    }
+
     // Fetch maximum weight recorded
     var maxWeight by remember { mutableStateOf(0.0) }
     
@@ -352,13 +360,19 @@ private fun PersonalDataCard(
                 PersonalDataRow(label, it.toString(), contrastingTextColor)
             }
 
-            exercise.restSeconds?.let {
-                PersonalDataRow(stringResource(R.string.exercise_rest_label), formatRestMinSec(it), contrastingTextColor)
-            }
+            // Always shown, so the fields are discoverable: the exercise's own value or what applies instead
+            PersonalDataRow(
+                stringResource(R.string.exercise_rest_label),
+                exercise.restSeconds?.let { formatRestMinSec(it) }
+                    ?: stringResource(R.string.exercise_rest_workout_setting, formatRestMinSec(globalRestSeconds)),
+                contrastingTextColor
+            )
             if (showsRirField(ExerciseCategoryMapper.getExerciseType(exercise.category))) {
-                exercise.rirTarget?.let {
-                    PersonalDataRow(stringResource(R.string.exercise_rir_label), it.toString(), contrastingTextColor)
-                }
+                PersonalDataRow(
+                    stringResource(R.string.exercise_rir_label),
+                    exercise.rirTarget?.toString() ?: stringResource(R.string.exercise_rir_not_set),
+                    contrastingTextColor
+                )
             }
             alternativeName?.let {
                 PersonalDataRow(stringResource(R.string.exercise_alt_label), it, contrastingTextColor, icon = Icons.Filled.AltRoute)

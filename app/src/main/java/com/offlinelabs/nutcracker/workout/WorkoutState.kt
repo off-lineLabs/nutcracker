@@ -344,6 +344,38 @@ data class WorkoutState(
 }
 
 /**
+ * New display/metadata of the item filling slot [slotExerciseId] with [exerciseId] (see
+ * [WorkoutEvent.RefreshItems]). The slot fields ([slotName], [slotAlternativeId], [slotAlternativeName])
+ * are applied only when [updatesSlot] is true (the slot's exercise is still visible); otherwise the
+ * item keeps its own. Done sets, prefills and target sets are never part of it.
+ */
+data class ItemRefresh(
+    val slotExerciseId: Long,
+    val exerciseId: Long,
+    val name: String,
+    val imagePaths: List<String>,
+    val instructions: List<String>,
+    val kcalPerUnit: Double,
+    val restSeconds: Int?,
+    val rirTarget: Int?,
+    val notes: String?,
+    val updatesSlot: Boolean,
+    val slotName: String,
+    val slotAlternativeId: Long?,
+    val slotAlternativeName: String?
+) {
+    fun applyTo(item: WorkoutItem): WorkoutItem {
+        val base = item.copy(
+            name = name, imagePaths = imagePaths, instructions = instructions, kcalPerUnit = kcalPerUnit,
+            restSeconds = restSeconds, rirTarget = rirTarget, notes = notes
+        )
+        return if (updatesSlot) {
+            base.copy(slotName = slotName, slotAlternativeId = slotAlternativeId, slotAlternativeName = slotAlternativeName)
+        } else base
+    }
+}
+
+/**
  * [items] with each [WorkoutItem.alternativeExerciseId] recomputed for this session: the slot's
  * alternative, unless the item is swapped or the alternative is used by any item (as slot or exercise).
  */

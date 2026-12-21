@@ -293,4 +293,77 @@ class WorkoutEngineSwapRestTest {
             tr.effects
         )
     }
+
+    // ----- Refreshing items after an exercise edit -----
+
+    private fun refresh(
+        item: WorkoutItem,
+        rest: Int? = item.restSeconds,
+        rir: Int? = item.rirTarget,
+        notes: String? = item.notes,
+        name: String = item.name,
+        altId: Long? = item.slotAlternativeId,
+        updatesSlot: Boolean = true
+    ) = ItemRefresh(
+        item.slotExerciseId, item.exerciseId, name, item.imagePaths, item.instructions, item.kcalPerUnit,
+        rest, rir, notes, updatesSlot, item.slotName, altId, altId?.let { "Ex $it" }
+    )
+
+    @Test
+    fun refreshItems_updatesDisplayFields_butKeepsDoneSetsPrefillsAndTimers() {
+        val s0 = begin(item(1, target = 3), item(2))
+        val s1 = s0.on(EditCurrent(12, 55.0), sec(5)).state
+        val done = s1.on(Done, sec(10)).state // REST
+        val before = done.items[0]
+        val t = done.on(WorkoutEvent.RefreshItems(listOf(refresh(before, rest = 45, rir = 2, notes = "Slow", name = "Bench!"))), sec(12))
+        assertTrue(t.effects.isEmpty())
+        val after = t.state.items[0]
+        assertEquals("Bench!", after.name)
+        assertEquals(2, after.rirTarget)
+        assertEquals("Slow", after.notes)
+        assertEquals(45, after.restSeconds)
+        assertEquals(before.doneSets, after.doneSets)
+        assertEquals(before.prefills, after.prefills)
+        assertEquals(before.targetSets, after.targetSets)
+        // The running rest keeps its planned seconds and flags
+        assertEquals(done.restPlannedSeconds, t.state.restPlannedSeconds)
+        assertEquals(done.ownRest, t.state.ownRest)
+        assertEquals(done.phase, t.state.phase)
+        assertEquals(done.phaseStartedAt, t.state.phaseStartedAt)
+        assertEquals(done.shownRestSeconds, t.state.shownRestSeconds)
+    }
+
+    @Test
+    fun refreshItems_newRestAppliesFromTheNextRest() {
+        val s = begin(item(1, target = 2), item(2))
+        val r = s.on(WorkoutEvent.RefreshItems(listOf(refresh(s.items[0], rest = 30))), sec(1)).state
+        assertEquals(30, r.shownRestSeconds)
+        assertTrue(r.usesOwnRest)
+        assertEquals(30, r.on(Done, sec(10)).state.restPlannedSeconds)
+    }
+
+    @Test
+    fun refreshItems_recomputesTheAlternative_skippingOnesTheSessionUses() {
+        val s = begin(item(1), item(2))
+        assertNull(s.items[0].alternativeExerciseId)
+        val withAlt = s.on(WorkoutEvent.RefreshItems(listOf(refresh(s.items[0], altId = 9))), sec(1)).state
+        assertEquals(9L, withAlt.items[0].alternativeExerciseId)
+        assertEquals("Ex 9", withAlt.items[0].alternativeName)
+        // An alternative the session already uses is not offered
+        val used = withAlt.on(WorkoutEvent.RefreshItems(listOf(refresh(withAlt.items[0], altId = 2))), sec(2)).state
+        assertNull(used.items[0].alternativeExerciseId)
+        // Removed again
+        val gone = withAlt.on(WorkoutEvent.RefreshItems(listOf(refresh(withAlt.items[0], altId = null))), sec(2)).state
+        assertNull(gone.items[0].alternativeExerciseId)
+    }
+
+    @Test
+    fun refreshItems_ignoresUnknownItems_andKeepsSlotFieldsWhenTheSlotIsGone() {
+        val s = begin(item(1, slotAlternativeId = 7), item(2))
+        val unknown = ItemRefresh(99, 99, "X", emptyList(), emptyList(), 0.0, null, null, null, true, "X", null, null)
+        assertEquals(s, s.on(WorkoutEvent.RefreshItems(listOf(unknown)), sec(1)).state)
+        val noSlot = s.on(WorkoutEvent.RefreshItems(listOf(refresh(s.items[0], altId = null, updatesSlot = false, rir = 3))), sec(1)).state
+        assertEquals(3, noSlot.items[0].rirTarget)
+        assertEquals(7L, noSlot.items[0].slotAlternativeId)
+    }
 }

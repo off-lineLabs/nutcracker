@@ -180,6 +180,7 @@ import com.offlinelabs.nutcracker.ui.components.workout.restProgress
 import com.offlinelabs.nutcracker.ui.components.workout.WEIGHT_STEP_KG
 import com.offlinelabs.nutcracker.ui.components.workout.validateWeight
 import com.offlinelabs.nutcracker.ui.components.workout.validateWholeNumber
+import com.offlinelabs.nutcracker.workout.WorkoutItem
 import com.offlinelabs.nutcracker.workout.WorkoutState
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.Gym
@@ -266,7 +267,7 @@ private const val EDIT_LAST_MINUTES = EDIT_MINUTES + EDIT_LAST_OFFSET
 
 private const val PAUSED_DIM_ALPHA = 0.45f
 
-private val CardShapeGap = 12.dp
+private val CardShapeGap = 8.dp
 
 /**
  * The workout tracking screen, bound to the app's workout controller. Back (handled by the caller)
@@ -889,7 +890,7 @@ private fun Stopwatch(state: WorkoutState, now: Long) {
         Spacer(Modifier.width(8.dp))
         Text(
             text = formatElapsed(state.workoutElapsedMillis(now)),
-            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -952,9 +953,9 @@ private fun PhaseCard(
         } else null
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (cue) {
@@ -964,7 +965,7 @@ private fun PhaseCard(
                 }
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
@@ -978,7 +979,7 @@ private fun PhaseCard(
             if (time != null) {
                 ShrinkText(
                     text = time,
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 72.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                     color = content,
                     minSize = 28.sp,
                     modifier = Modifier.fillMaxWidth()
@@ -1139,14 +1140,15 @@ private fun SetAndValues(
     // The "Next:" row of the Done/Next card says this while resting
     val showName = nextUp(state) == null
     val canSwap = item.alternativeExerciseId != null || item.isSwapped
-    val showRir = item.type != ExerciseType.CARDIO && item.rirTarget != null
+    // While resting, the RIR sits beside the "Next:" row of the Done/Next card instead
+    val showRir = showName && hasRir(item)
     if (showName || canSwap || showRir || item.isSwapped) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
                 if (showName) {
                     Text(
                         text = line,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 4
@@ -1160,17 +1162,7 @@ private fun SetAndValues(
                         maxLines = 2
                     )
                 }
-                if (showRir) {
-                    val rirText = stringResource(R.string.workout_rir_label, item.rirTarget!!)
-                    val rirDescription = stringResource(R.string.workout_rir_cd, item.rirTarget)
-                    Text(
-                        text = rirText,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.semantics { contentDescription = rirDescription }
-                    )
-                }
+                if (showRir) RirLabel(item, MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (canSwap) {
                 val swapDescription = if (item.isSwapped) {
@@ -1209,8 +1201,8 @@ private fun SetAndValues(
                 onPlus = { actions.onAdjust(0, WEIGHT_STEP_KG) },
                 onEdit = { onEdit(EDIT_WEIGHT) },
                 buttonSize = 48.dp,
-                valueSize = 40.sp,
-                minValueSize = 20.sp
+                valueSize = 36.sp,
+                minValueSize = 18.sp
             )
         }
         ExerciseType.BODYWEIGHT -> {
@@ -1238,6 +1230,24 @@ private fun SetAndValues(
     }
 }
 
+/** Whether [item] shows its RIR target (not for cardio, and only when set). */
+private fun hasRir(item: WorkoutItem) = item.type != ExerciseType.CARDIO && item.rirTarget != null
+
+/** The discreet "RIR n" label of [item] (call only when [hasRir]). */
+@Composable
+private fun RirLabel(item: WorkoutItem, color: Color, modifier: Modifier = Modifier) {
+    val target = item.rirTarget ?: return
+    val description = stringResource(R.string.workout_rir_cd, target)
+    Text(
+        text = stringResource(R.string.workout_rir_label, target),
+        style = MaterialTheme.typography.labelLarge,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.semantics { contentDescription = description }
+    )
+}
+
 @Composable
 private fun ValueStepper(
     label: String,
@@ -1246,9 +1256,9 @@ private fun ValueStepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     onEdit: () -> Unit,
-    buttonSize: Dp = 56.dp,
-    valueSize: TextUnit = 46.sp,
-    minValueSize: TextUnit = 22.sp
+    buttonSize: Dp = 52.dp,
+    valueSize: TextUnit = 40.sp,
+    minValueSize: TextUnit = 20.sp
 ) {
     val accent = FormDefaults.colors()
     val buttonColors = IconButtonDefaults.filledIconButtonColors(containerColor = accent.accent, contentColor = accent.onAccent)
@@ -1258,10 +1268,10 @@ private fun ValueStepper(
         // Form-kit pair: readable text on its card in both themes
         colors = CardDefaults.cardColors(containerColor = accent.section)
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = accent.contentSecondary
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1276,7 +1286,7 @@ private fun ValueStepper(
                     Modifier
                         .weight(1f)
                         .clickable(onClickLabel = stringResource(R.string.workout_edit_value, label), onClick = onEdit)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -1294,7 +1304,7 @@ private fun ValueStepper(
                         color = accent.contentSecondary,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
                 FilledIconButton(onClick = onPlus, modifier = Modifier.size(buttonSize), colors = buttonColors) {
@@ -1385,14 +1395,22 @@ private fun DoneNextCard(state: WorkoutState, actions: WorkoutActions, onEdit: (
                     is NextUp.NextSet -> stringResource(R.string.workout_set_label, next.number, next.total)
                     is NextUp.NextExercise -> next.name
                 }
-                Text(
-                    text = stringResource(R.string.workout_next_row, what),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.content,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val upcoming = state.currentItem?.takeIf { hasRir(it) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.workout_next_row, what),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.content,
+                        maxLines = 3,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // The upcoming set's RIR target
+                    if (upcoming != null) {
+                        Spacer(Modifier.width(8.dp))
+                        RirLabel(upcoming, colors.contentSecondary)
+                    }
+                }
             }
         }
     }
@@ -1432,7 +1450,7 @@ private fun CompactStepper(
         ) {
             ShrinkText(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 color = colors.content,
                 minSize = 14.sp,
                 modifier = Modifier.weight(1f, fill = false)
@@ -1468,8 +1486,8 @@ private fun CompactStepper(
 private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
     val colors = FormDefaults.colors()
     val primary = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-    val labelStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-    val buttonModifier = Modifier.height(72.dp)
+    val labelStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+    val buttonModifier = Modifier.height(60.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cue = phaseCue(state)
     val paused = state.isPaused
@@ -1518,20 +1536,20 @@ private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
                 colors = primary,
                 contentPadding = PaddingValues(horizontal = 12.dp)
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(32.dp))
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(6.dp))
                 ShrinkText(stringResource(R.string.workout_resume), labelStyle, LocalContentColor.current, modifier = Modifier.weight(1f))
             }
         } else if (cue != PhaseCue.COMPLETE) {
             FilledTonalButton(
                 onClick = actions.onPause,
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(60.dp),
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Icon(
                     Icons.Filled.Pause,
                     contentDescription = stringResource(R.string.workout_pause),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             }
         }
@@ -1591,7 +1609,7 @@ private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseIma
             ExerciseImageSlideshow(
                 imagePaths = item.imagePaths,
                 exerciseImageService = exerciseImageService,
-                height = 180.dp,
+                height = 160.dp,
                 autoAdvanceMillis = 4_000L,
                 recoveryExerciseId = item.exerciseId,
                 recoveryName = item.name
