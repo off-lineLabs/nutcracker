@@ -3,6 +3,8 @@ package com.offlinelabs.nutcracker.data.service
 import com.google.gson.JsonSyntaxException
 import com.offlinelabs.nutcracker.data.network.OfflineModeException
 import java.io.IOException
+import java.io.InterruptedIOException
+import org.junit.Assert.assertNull
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -48,13 +50,30 @@ class FoodLookupErrorTest {
 
     @Test fun unknownThrowableIsOther() = assertEquals(FoodLookupError.Other, c(IllegalStateException(), true))
 
-    @Test fun retryOnlyForNetworkBlips() {
-        assertTrue(FoodLookupErrorClassifier.isRetryable(SocketTimeoutException()))
-        assertTrue(FoodLookupErrorClassifier.isRetryable(ConnectException()))
-        assertFalse(FoodLookupErrorClassifier.isRetryable(OpenFoodFactsHttpException(429)))
-        assertFalse(FoodLookupErrorClassifier.isRetryable(OfflineModeException()))
-        assertFalse(FoodLookupErrorClassifier.isRetryable(UnknownHostException()))
-        assertFalse(FoodLookupErrorClassifier.isRetryable(IllegalStateException()))
+    private fun d(e: Throwable, internet: Boolean = true) = FoodLookupErrorClassifier.retryDelayMillis(e, internet)
+
+    @Test fun busyOrDroppedRetriesAfterFourSeconds() {
+        for (e in listOf(
+            OpenFoodFactsHttpException(429), OpenFoodFactsHttpException(408), OpenFoodFactsHttpException(503),
+            JsonSyntaxException("html"), ConnectException(), IOException("reset")
+        )) assertEquals(e.toString(), 4_000L, d(e))
+    }
+
+    @Test fun retryAfterIsHonouredUpToFifteenSeconds() {
+        assertEquals(15_000L, d(OpenFoodFactsHttpException(503, retryAfterSeconds = 15)))
+        assertEquals(1_000L, d(OpenFoodFactsHttpException(503, retryAfterSeconds = 0)))
+        assertNull(d(OpenFoodFactsHttpException(429, retryAfterSeconds = 16)))
+    }
+
+    @Test fun noRetryOtherwise() {
+        assertNull(d(SocketTimeoutException()))
+        assertNull(d(InterruptedIOException("timeout")))
+        assertNull(d(OfflineModeException()))
+        assertNull(d(UnknownHostException()))
+        assertNull(d(IOException("reset"), internet = false))
+        assertNull(d(ProductNotFoundException()))
+        assertNull(d(OpenFoodFactsHttpException(400)))
+        assertNull(d(IllegalStateException()))
     }
 
     @Test fun throttleRules() {

@@ -417,7 +417,14 @@
     <string name="food_product_image">Imagen del producto alimenticio</string>
     
     <!-- Food Search -->
-    <string name="search_food_by_name">Busca alimentos por nombre</string>
+    <string name="search_food_by_name">Escribe el nombre de un alimento y pulsa Buscar</string>
+    <string name="search_submit">Buscar</string>
+    <string name="search_busy_countdown">Open Food Facts está ocupado. Nuevo intento en %1$d\u00A0s…</string>
+    <string name="search_busy_announcement">Open Food Facts está ocupado. Volveremos a intentarlo enseguida.</string>
+    <string name="search_retrying">Intentándolo de nuevo…</string>
+    <string name="search_waiting_slot">Un momento, estamos dando un respiro a Open Food Facts…</string>
+    <string name="search_more_results">Buscar más resultados</string>
+    <string name="nutrient_not_provided">%1$s: sin datos</string>
     <string name="search_food_tip">Consejo: los productos que vienen en un paquete con código de barras tienen más probabilidades de ser encontrados, ¡pero también puedes probar con algunos alimentos naturales!</string>
     <string name="search_food_placeholder">Buscar alimentos…</string>
     <string name="search_loading">Espera mientras recopilamos los resultados</string>

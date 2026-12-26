@@ -10,7 +10,16 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.OilBarrel
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Water
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.offlinelabs.nutcracker.ui.components.form.formatSaltMg
+import com.offlinelabs.nutcracker.ui.theme.getContrastingIconColor
+import com.offlinelabs.nutcracker.ui.theme.nutrientFiberColor
+import java.util.Locale
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -169,73 +178,95 @@ private fun ServingSizeContent(
             colors = colors
         )
 
-        // Same math as before: values are relative to the amount typed, from per-100 data.
-        val multiplier = parseDecimal(amount) ?: 0.0
-        val nutrition = foodInfo.nutrition
+        val values = nutritionPreviewValues(foodInfo, parseDecimal(amount) ?: 0.0)
         FormSection(header = stringResource(R.string.nutrition_preview), colors = colors) {
-            var first = true
-            @Composable
-            fun row(content: @Composable () -> Unit) {
-                if (!first) FormSectionDivider(colors = colors)
-                first = false
-                content()
-            }
-            nutrition.calories?.let {
-                row {
-                    PreviewValueRow(
-                        stringResource(R.string.calories_label),
-                        (it * multiplier / 100).toInt().toString(),
-                        stringResource(R.string.unit_kcal),
-                        Icons.Filled.LocalFireDepartment, brandAccentShade(2), colors
-                    )
-                }
-            }
-            nutrition.carbohydrates?.let {
-                row {
-                    PreviewValueRow(
-                        stringResource(R.string.carbohydrates_label),
-                        formatDecimal(it * multiplier / 100, maxFractionDigits = 1),
-                        stringResource(R.string.unit_g),
-                        Icons.Filled.Grain, nutrientCarbsColor(), colors
-                    )
-                }
-            }
-            nutrition.proteins?.let {
-                row {
-                    PreviewValueRow(
-                        stringResource(R.string.protein_label),
-                        formatDecimal(it * multiplier / 100, maxFractionDigits = 1),
-                        stringResource(R.string.unit_g),
-                        Icons.Filled.FitnessCenter, nutrientProteinColor(), colors
-                    )
-                }
-            }
-            nutrition.fat?.let {
-                row {
-                    PreviewValueRow(
-                        stringResource(R.string.fat_label),
-                        formatDecimal(it * multiplier / 100, maxFractionDigits = 1),
-                        stringResource(R.string.unit_g),
-                        Icons.Filled.OilBarrel, nutrientFatColor(), colors
-                    )
-                }
-            }
+            // The food form's order, always all six
+            PreviewValueRow(
+                stringResource(R.string.calories_label), values.calories,
+                stringResource(R.string.unit_kcal),
+                Icons.Filled.LocalFireDepartment, brandAccentShade(2), colors
+            )
+            FormSectionDivider(colors = colors)
+            PreviewValueRow(
+                stringResource(R.string.carbohydrates_label), values.carbohydrates,
+                stringResource(R.string.unit_g), Icons.Filled.Grain, nutrientCarbsColor(), colors
+            )
+            FormSectionDivider(colors = colors)
+            PreviewValueRow(
+                stringResource(R.string.protein_label), values.protein,
+                stringResource(R.string.unit_g), Icons.Filled.FitnessCenter, nutrientProteinColor(), colors
+            )
+            FormSectionDivider(colors = colors)
+            PreviewValueRow(
+                stringResource(R.string.fat_label), values.fat,
+                stringResource(R.string.unit_g), Icons.Filled.OilBarrel, nutrientFatColor(), colors
+            )
+            FormSectionDivider(colors = colors)
+            PreviewValueRow(
+                stringResource(R.string.fiber_label), values.fiber,
+                stringResource(R.string.unit_g), Icons.Filled.Park, nutrientFiberColor(), colors
+            )
+            FormSectionDivider(colors = colors)
+            PreviewValueRow(
+                stringResource(R.string.sodium_label), values.salt,
+                stringResource(R.string.unit_mg),
+                Icons.Filled.Water, getContrastingIconColor(colors.section), colors
+            )
         }
     }
 }
 
-/** Read-only counterpart of a numeric input row: `[icon] Label ........ value unit`. */
+/** The preview's values as text; null when Open Food Facts doesn't have the nutrient. */
+internal data class NutritionPreviewValues(
+    val calories: String?,
+    val carbohydrates: String?,
+    val protein: String?,
+    val fat: String?,
+    val fiber: String?,
+    val salt: String?
+)
+
+/** Taken from the food that saving [amount] would store, so the preview can't differ from it. */
+internal fun nutritionPreviewValues(
+    foodInfo: FoodInfo,
+    amount: Double,
+    locale: Locale = Locale.getDefault()
+): NutritionPreviewValues {
+    val meal = FoodInfoToMealMapper.mapToMeal(foodInfo, servingSizeValue = amount)
+    val nutrition = foodInfo.nutrition
+    fun grams(value: Double) = formatDecimal(value, locale, 1)
+    return NutritionPreviewValues(
+        calories = nutrition.calories?.let { meal.calories.toString() },
+        carbohydrates = nutrition.carbohydrates?.let { grams(meal.carbohydrates_g) },
+        protein = nutrition.proteins?.let { grams(meal.protein_g) },
+        fat = nutrition.fat?.let { grams(meal.fat_g) },
+        fiber = nutrition.fiber?.let { grams(meal.fiber_g) },
+        salt = nutrition.sodium?.let { formatSaltMg(meal.sodium_mg, locale) }
+    )
+}
+
+/** Read-only counterpart of a numeric input row: `[icon] Label ........ value unit`, or "—". */
 @Composable
 private fun PreviewValueRow(
     label: String,
-    value: String,
+    value: String?,
     unit: String,
     icon: ImageVector,
     iconTint: Color,
     colors: FormColors
 ) {
+    val missing = stringResource(R.string.nutrient_not_provided, label)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (value == null) {
+                    Modifier.clearAndSetSemantics { contentDescription = missing }
+                } else {
+                    Modifier.semantics(mergeDescendants = true) {}
+                }
+            )
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(FormDefaults.LeadingSize), contentAlignment = Alignment.Center) {
@@ -252,7 +283,7 @@ private fun PreviewValueRow(
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = stringResource(R.string.value_unit_format, value, unit),
+            text = if (value == null) "—" else stringResource(R.string.value_unit_format, value, unit),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = colors.content,

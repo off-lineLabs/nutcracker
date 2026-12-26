@@ -3,6 +3,7 @@ package com.offlinelabs.nutcracker.data.service
 import com.google.gson.JsonParseException
 import com.offlinelabs.nutcracker.data.network.OfflineModeException
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -58,19 +59,52 @@ object FoodLookupErrorClassifier {
         else -> FoodLookupError.Other
     }
 
-    /** Whether the search service should try the request again after [error]. */
-    fun isRetryable(error: Throwable): Boolean = when (error) {
-        is OfflineModeException, is OpenFoodFactsHttpException, is UnknownHostException -> false
-        is IOException -> true
-        else -> false
+    /**
+     * How long the search waits before its one retry after [error], or null when it shouldn't retry:
+     * no internet, offline mode, 404, a timeout (the user already waited long) or a server that asks
+     * for more than [MAX_RETRY_AFTER_SECONDS].
+     */
+    fun retryDelayMillis(error: Throwable, hasInternet: Boolean): Long? = when {
+        classify(error, hasInternet) != FoodLookupError.ServiceUnavailable -> null
+        // SocketTimeoutException and OkHttp's call timeout
+        error is InterruptedIOException -> null
+        error is OpenFoodFactsHttpException -> {
+            val retryAfter = error.retryAfterSeconds
+            when {
+                retryAfter == null -> RETRY_DELAY_MILLIS
+                retryAfter > MAX_RETRY_AFTER_SECONDS -> null
+                else -> retryAfter.coerceAtLeast(1) * 1000
+            }
+        }
+        else -> RETRY_DELAY_MILLIS
     }
+
+    const val RETRY_DELAY_MILLIS = 4_000L
+    const val MAX_RETRY_AFTER_SECONDS = 15L
 }
 
 /** Pure decisions about how often the food search talks to the server. */
 object FoodSearchThrottle {
-    const val DEBOUNCE_MS = 800L
     const val MIN_QUERY_LENGTH = 3
     const val MAX_PAGES = 4
+    /** Products asked for per request. */
+    const val PAGE_SIZE = 30
+    /** A first page with fewer visible results than this gets the next one without scrolling. */
+    const val NEARLY_EMPTY = 5
+
+    /**
+     * Whether the server has results after [page]. Goes by the [total] it reports: a page can come
+     * back a product short with hundreds left. Without a total, only a full page has a next one.
+     */
+    fun hasMoreResults(returnedByServer: Int, page: Int, total: Int): Boolean = when {
+        returnedByServer <= 0 -> false
+        total > 0 -> page * PAGE_SIZE < total
+        else -> returnedByServer >= PAGE_SIZE
+    }
+
+    /** Whether a submitted search fetches page 2 by itself (at most this one extra page). */
+    fun shouldLoadExtraPage(visibleResults: Int, lastPageFull: Boolean, loadedPages: Int): Boolean =
+        loadedPages == 1 && visibleResults < NEARLY_EMPTY && canLoadMore(lastPageFull, loadedPages)
 
     fun isSearchable(query: String): Boolean = query.trim().length >= MIN_QUERY_LENGTH
 

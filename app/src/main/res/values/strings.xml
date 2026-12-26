@@ -493,7 +493,14 @@
     <!-- Barcode Scanner -->
 
     <!-- Food Search -->
-    <string name="search_food_by_name">Search for food by name</string>
+    <string name="search_food_by_name">Type a food name, then press Search</string>
+    <string name="search_submit">Search</string>
+    <string name="search_busy_countdown">Open Food Facts is busy. Trying again in %1$d\u00A0s…</string>
+    <string name="search_busy_announcement">Open Food Facts is busy. Trying again shortly.</string>
+    <string name="search_retrying">Trying again…</string>
+    <string name="search_waiting_slot">Just a moment, giving Open Food Facts a short break…</string>
+    <string name="search_more_results">Search more results</string>
+    <string name="nutrient_not_provided">%1$s: not provided</string>
     <string name="search_food_tip">Tip: Items that come in a package with a barcode are more likely to be found, but you can try some natural foods too!</string>
     <string name="search_food_placeholder">Search for food…</string>
     <string name="search_loading">Please wait while we collect the results</string>

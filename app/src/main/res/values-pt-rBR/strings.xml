@@ -414,7 +414,14 @@
     <string name="food_product_image">Imagem do produto alimentício</string>
     
     <!-- Food Search -->
-    <string name="search_food_by_name">Busque alimentos por nome</string>
+    <string name="search_food_by_name">Digite o nome de um alimento e toque em Buscar</string>
+    <string name="search_submit">Buscar</string>
+    <string name="search_busy_countdown">O Open Food Facts está ocupado. Nova tentativa em %1$d\u00A0s…</string>
+    <string name="search_busy_announcement">O Open Food Facts está ocupado. Vamos tentar de novo em instantes.</string>
+    <string name="search_retrying">Tentando de novo…</string>
+    <string name="search_waiting_slot">Um momento, dando um descanso ao Open Food Facts…</string>
+    <string name="search_more_results">Buscar mais resultados</string>
+    <string name="nutrient_not_provided">%1$s: não informado</string>
     <string name="search_food_tip">Dica: itens que vêm em uma embalagem com código de barras têm mais chances de serem encontrados, mas você também pode tentar alguns alimentos naturais!</string>
     <string name="search_food_placeholder">Buscar alimentos…</string>
     <string name="search_loading">Aguarde enquanto coletamos os resultados</string>
