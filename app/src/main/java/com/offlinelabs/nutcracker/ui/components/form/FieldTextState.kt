@@ -72,6 +72,9 @@ internal class FieldTextState {
     private val guard = FocusCursorGuard()
     private var hasFocus = false
 
+    /** Gaining focus selects the whole value instead of putting the cursor at the end. */
+    var selectAllOnFocus = false
+
     fun sync(external: String) {
         if (field.text == external) return
         // First composition / unknown text: start with the cursor at the end.
@@ -96,7 +99,7 @@ internal class FieldTextState {
     fun onFocusChanged(state: FocusState) {
         val focused = state.isFocused
         if (focused && !hasFocus) {
-            field = field.copy(selection = TextRange(field.text.length))
+            field = field.copy(selection = TextRange(if (selectAllOnFocus) 0 else field.text.length, field.text.length))
             guard.onFocusGained(SystemClock.uptimeMillis())
         } else if (!focused) {
             guard.onFocusLost()

@@ -1,6 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
 import com.offlinelabs.nutcracker.data.model.Exercise
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.workout.resolveAlternative
 import com.offlinelabs.nutcracker.data.workout.routineSlotDoneKeys
 
@@ -54,17 +55,16 @@ fun resolveRowExercise(
 
 /**
  * Whether a non-strength row shows ticked. In a routine group ([routineId] set) that is when the
- * row's slot is done ([slotKeys], see `routineSlotDoneKeys`) or its own exercise was checked in
- * without a routine; elsewhere when the shown exercise has a check-in on the day.
+ * row's slot is done ([slotKeys], see `routineSlotDoneKeys`); elsewhere when the shown exercise has
+ * a check-in on the day.
  */
 fun rowChecked(
     row: RowExercise,
     routineId: Long?,
     checkedInIds: Set<Long>,
-    checkedInRoutineKeys: Set<Pair<Long, Long?>>,
     slotKeys: Set<Pair<Long, Long>>
 ): Boolean = if (routineId != null) {
-    (row.original.id to routineId) in slotKeys || (row.original.id to null) in checkedInRoutineKeys
+    (row.original.id to routineId) in slotKeys
 } else {
     row.shown.id in checkedInIds
 }
@@ -73,20 +73,34 @@ fun rowChecked(
 fun rowSlotExerciseId(row: RowExercise, routineId: Long?): Long? =
     if (row.flipped && routineId != null) row.original.id else null
 
+/**
+ * The exercise a details or check-in dialog is open for, with the routine context of the row it was
+ * opened from (both ids null outside routine groups), so a check-in made there counts for that row.
+ */
+data class ExerciseDialogTarget(val exercise: Exercise, val routineId: Long?, val slotExerciseId: Long?) {
+    /** A new check-in made from the dialog, recorded as the row's quick check-in would be. */
+    fun applyTo(log: ExerciseLog): ExerciseLog = log.copy(routineId = routineId, routineSlotExerciseId = slotExerciseId)
+}
+
+fun rowDialogTarget(row: RowExercise, routineId: Long?): ExerciseDialogTarget =
+    ExerciseDialogTarget(row.shown, routineId, rowSlotExerciseId(row, routineId))
+
 /** Slot keys of the day's logs (`routineSlotDoneKeys` over [DayLog]s). */
 fun daySlotKeys(dayLogs: List<DayLog>): Set<Pair<Long, Long>> =
     routineSlotDoneKeys(dayLogs, { it.routineId }, { it.exerciseId }, { it.routineSlotExerciseId })
 
 /**
  * Ids of the logs that unticking a row in routine group [routineId] removes: everything that makes
- * the slot of [originalId] done, i.e. the original's own logs (not those where it stood in for another slot) under that routine or without one, and
- * every log (of any exercise) that stood in for it under that routine. Mirrors
+ * the slot of [originalId] done, i.e. the original's own logs under that routine (not those where it
+ * stood in for another slot) and every log (of any exercise) that stood in for it under that routine.
+ * Logs without a routine stay. Mirrors
  * `ExerciseLogDao.removeSlotLogsOnDate`.
  */
 fun slotLogIds(dayLogs: List<DayLog>, originalId: Long, routineId: Long): List<Long> =
     dayLogs.filter {
-        (it.exerciseId == originalId && it.routineSlotExerciseId == null && (it.routineId == null || it.routineId == routineId)) ||
-            (it.routineId == routineId && it.routineSlotExerciseId == originalId)
+        it.routineId == routineId && (
+            (it.exerciseId == originalId && it.routineSlotExerciseId == null) || it.routineSlotExerciseId == originalId
+        )
     }.map { it.logId }
 
 /**

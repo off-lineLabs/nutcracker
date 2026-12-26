@@ -31,7 +31,11 @@ import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.offlinelabs.nutcracker.ui.components.LocalValueEditing
+import com.offlinelabs.nutcracker.ui.components.ValueEdit
+import com.offlinelabs.nutcracker.ui.components.ValueInputKind
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
+import com.offlinelabs.nutcracker.ui.components.rememberEditedRowKeeper
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -50,7 +54,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.GroupedReorderState
-import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeaderHeight
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -69,7 +74,7 @@ fun ExercisePickerContent(
     onAddExercise: () -> Unit,
     /** Opens the exercise database search (a screen of its own). */
     onSearchExternal: () -> Unit,
-    onSelectExercise: (Exercise) -> Unit,
+    onSelectExercise: (ExerciseDialogTarget) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     modifier: Modifier = Modifier,
     /** Extra space under the last row (e.g. so a floating button never covers it). */
@@ -89,11 +94,6 @@ fun ExercisePickerContent(
     controlsFirst: Boolean = false,
     /** Exercises with a check-in on the day shown (ticked outside routine groups). */
     checkedInIds: Set<Long> = emptySet(),
-    /**
-     * (exercise id, routine id) of the day's check-ins; the routine is null when checked in outside
-     * a routine group. A routine group ticks its own check-ins and those without a routine.
-     */
-    checkedInRoutineKeys: Set<Pair<Long, Long?>> = emptySet(),
     /** Heaviest logged weight per exercise id (shown on the row and where the weight wheel starts). */
     maxWeights: Map<Long, Double> = emptyMap(),
     /** Reps of each exercise's last check-in (where a strength row's reps wheel starts). */
@@ -147,7 +147,6 @@ fun ExercisePickerContent(
         arrangementBar = arrangementBar,
         controlsFirst = controlsFirst,
         checkedInIds = checkedInIds,
-        checkedInRoutineKeys = checkedInRoutineKeys,
         maxWeights = maxWeights,
         lastReps = lastReps,
         onQuickCheckIn = onQuickCheckIn,
@@ -169,7 +168,7 @@ fun ExercisePickerContent(
 private fun MainExerciseSelectionContent(
     exercises: List<Exercise>,
     onAddExercise: () -> Unit,
-    onSelectExercise: (Exercise) -> Unit,
+    onSelectExercise: (ExerciseDialogTarget) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     onSearchExternal: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,7 +181,6 @@ private fun MainExerciseSelectionContent(
     arrangementBar: @Composable () -> Unit,
     controlsFirst: Boolean,
     checkedInIds: Set<Long>,
-    checkedInRoutineKeys: Set<Pair<Long, Long?>>,
     maxWeights: Map<Long, Double>,
     lastReps: Map<Long, Int>,
     onQuickCheckIn: (Exercise, Double, Int, Long?, Long?) -> Unit,
@@ -216,12 +214,18 @@ private fun MainExerciseSelectionContent(
     val wheelValues = remember { mutableStateMapOf<Long, Double>() }
     val repsValues = remember { mutableStateMapOf<Long, Int>() }
     // Set lists: one open at a time; per exercise, the sets changed on their own and the added ones
-    var expandedRowKey by remember { mutableStateOf<String?>(null) }
+    var expandedRowKey by rememberSaveable { mutableStateOf<String?>(null) }
     val weightChanges = remember { mutableStateMapOf<Long, Map<Int, Double>>() }
     val repsChanges = remember { mutableStateMapOf<Long, Map<Int, Int>>() }
     val addedSets = remember { mutableStateMapOf<Long, Int>() }
     val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    val editedRow = rememberEditedRowKeeper(lazyListState)
+    // A drag auto-scrolls from below a stuck group heading
+    val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
+    val reorderableState = rememberReorderableLazyListState(
+        lazyListState,
+        scrollThresholdPadding = PaddingValues(top = stuckHeight)
+    ) { from, to ->
         reorder.move(from.key, to.key) // moves across groups are ignored
     }
 
@@ -285,9 +289,7 @@ private fun MainExerciseSelectionContent(
                 // An empty routine still shows (with a hint), so a newly created one is visible
                 if (group.items.isEmpty() && group.routineId == null) return@forEach
                 group.title?.let { title ->
-                    item(key = "exercise_header_${group.key}") {
-                        ListGroupHeader(groupTitleText(title), Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp))
-                    }
+                    stickyGroupHeader("exercise_header_${group.key}") { groupTitleText(title) }
                 }
                 if (group.items.isEmpty()) {
                     item(key = "exercise_empty_${group.key}") {
@@ -316,8 +318,8 @@ private fun MainExerciseSelectionContent(
                         } else null,
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
-                    ) { handleModifier ->
-                        // A routine group counts the check-ins made under it and those without a routine
+                    ) { handleModifier -> CompositionLocalProvider(LocalValueEditing provides editedRow(rowKey)) {
+                        // A routine group counts only the check-ins made under it
                         val routineId = group.routineId
                         // The row may show its alternative instead (flipped by the user, or a stand-in already done)
                         val rowExercise = resolveRowExercise(
@@ -346,7 +348,7 @@ private fun MainExerciseSelectionContent(
                         if (isStrength) {
                             // A done slot (its own or a stand-in's check-in) shows fully done, whatever the
                             // shown exercise's own sets are; partly done sets keep the dash
-                            val slotDone = routineId != null && rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
+                            val slotDone = routineId != null && rowChecked(rowExercise, routineId, checkedInIds, slotKeys)
                             val setsState = setsTick(doneSets.size, planned)
                             val state = if (slotDone && setsState == SetsTick.NONE) SetsTick.ALL else setsState
                             tick = when (state) {
@@ -366,7 +368,7 @@ private fun MainExerciseSelectionContent(
                                 }
                             }
                         } else {
-                            val checked = rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
+                            val checked = rowChecked(rowExercise, routineId, checkedInIds, slotKeys)
                             tick = ToggleableState(checked)
                             onTickClick = {
                                 if (checked) onRemoveCheckIns(exercise, routineId, slotExerciseId)
@@ -395,7 +397,7 @@ private fun MainExerciseSelectionContent(
                                 expanded = expanded,
                                 onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
                                 time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId, original.id),
-                                onClick = { onSelectExercise(exercise) },
+                                onClick = { onSelectExercise(rowDialogTarget(rowExercise, routineId)) },
                                 onEdit = { openRowKey = null; onEditExercise(exercise) },
                                 onDelete = { openRowKey = null; onDeleteExercise(exercise) },
                                 originalName = original.name.takeIf { rowExercise.flipped },
@@ -426,7 +428,7 @@ private fun MainExerciseSelectionContent(
                                 )
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -501,6 +503,12 @@ private fun SetList(
                         unit = kg,
                         inlineUnit = true,
                         contentDescription = stringResource(R.string.quick_wheel_description, exerciseName, formatWheelValue(set.weight), kg),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.WEIGHT,
+                            title = stringResource(R.string.value_edit_set_weight, exerciseName, i + 1),
+                            label = stringResource(R.string.exercise_weight_label),
+                            unit = kg
+                        ),
                         width = 72.dp,
                         height = 36.dp
                     )
@@ -512,6 +520,12 @@ private fun SetList(
                         unit = null,
                         inlineUnit = true,
                         contentDescription = stringResource(R.string.quick_wheel_description, exerciseName, set.reps.toString(), repsUnit),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.REPS,
+                            title = stringResource(R.string.value_edit_set_reps, exerciseName, i + 1),
+                            label = stringResource(R.string.reps),
+                            unit = repsUnit
+                        ),
                         width = 44.dp,
                         height = 36.dp
                     )
@@ -795,6 +809,29 @@ private fun ExerciseRow(
                     onValueChange = onWheelChange,
                     unit = unit,
                     contentDescription = stringResource(R.string.quick_wheel_description, exercise.name, formatWheelValue(wheelValue), unit),
+                    edit = ValueEdit(
+                        kind = when (type) {
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> ValueInputKind.WEIGHT
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> ValueInputKind.MINUTES
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> ValueInputKind.REPS
+                        },
+                        title = stringResource(
+                            when (type) {
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> R.string.value_edit_weight
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> R.string.value_edit_minutes
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> R.string.value_edit_reps
+                            },
+                            exercise.name
+                        ),
+                        label = stringResource(
+                            when (type) {
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> R.string.exercise_weight_label
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> R.string.minutes
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> R.string.reps
+                            }
+                        ),
+                        unit = unit
+                    ),
                     width = 56.dp
                 )
                 if (isStrength) {
@@ -804,6 +841,12 @@ private fun ExerciseRow(
                         onValueChange = { onRepsChange(it.toInt()) },
                         unit = repsUnit,
                         contentDescription = stringResource(R.string.quick_wheel_description, exercise.name, repsValue.toString(), repsUnit),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.REPS,
+                            title = stringResource(R.string.value_edit_reps, exercise.name),
+                            label = stringResource(R.string.reps),
+                            unit = repsUnit
+                        ),
                         width = 48.dp
                     )
                 }

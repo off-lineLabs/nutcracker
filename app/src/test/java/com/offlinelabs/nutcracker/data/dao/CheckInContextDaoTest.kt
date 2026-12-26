@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.offlinelabs.nutcracker.data.AppDatabase
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
+import com.offlinelabs.nutcracker.data.model.LoggedSession
 import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
@@ -20,8 +21,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Unticking in a routine / meal type group removes that group's check-ins plus the ones without
- * a group (they show there too), and leaves other groups' check-ins alone.
+ * Unticking in a routine group removes only that group's check-ins: those of other groups and those
+ * without a group stay. Also the "last logged" queries.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -45,7 +46,7 @@ class CheckInContextDaoTest {
     )
 
     @Test
-    fun removeExerciseLogsInRoutine_keepsOtherRoutines() = runBlocking {
+    fun removeExerciseLogsInRoutine_keepsOtherRoutinesAndRoutineless() = runBlocking {
         val bench = db.exerciseDao().upsertExercise(Exercise(name = "Bench"))
         val logs = db.exerciseLogDao()
         logs.insertExerciseLog(log(bench, 1, "10:00:00"))
@@ -53,11 +54,31 @@ class CheckInContextDaoTest {
         logs.insertExerciseLog(log(bench, null, "10:10:00", reps = 5))
 
         val removed = logs.removeLogsForExerciseOnDate(bench, day, 1)
-        assertEquals(setOf(1L, null), removed.map { it.log.routineId }.toSet())
-        assertEquals(listOf(2L), logs.getAllExerciseLogsSync().map { it.routineId })
+        assertEquals(listOf(1L), removed.map { it.log.routineId })
+        assertEquals(listOf(2L, null), logs.getAllExerciseLogsSync().map { it.routineId })
 
         // Without a routine everything of the day goes
         logs.insertExerciseLog(log(bench, null, "11:00:00", reps = 6))
+        logs.removeLogsForExerciseOnDate(bench, day, null)
+        assertEquals(0, logs.getAllExerciseLogsSync().size)
+    }
+
+    @Test
+    fun removeSlotLogs_keepsTheRoutinelessLog_andRestoreBringsBackTheRemovedOne() = runBlocking {
+        val bench = db.exerciseDao().upsertExercise(Exercise(name = "Bench"))
+        val logs = db.exerciseLogDao()
+        val inRoutine = logs.insertExerciseLog(log(bench, 1, "10:00:00"))
+        val outside = logs.insertExerciseLog(log(bench, null, "10:10:00"))
+
+        val removed = logs.removeSlotLogsOnDate(bench, day, 1)
+        assertEquals(listOf(inRoutine), removed.map { it.log.id })
+        assertEquals(listOf(outside), logs.getAllExerciseLogsSync().map { it.id })
+        assertEquals(emptyList<LoggedSession>(), logs.removeSlotLogsOnDate(bench, day, 1))
+
+        removed.forEach { logs.insertLogWithSets(it.log, it.sets) }
+        assertEquals(listOf(inRoutine, outside), logs.getAllExerciseLogsSync().map { it.id })
+
+        // Outside a routine group both go
         logs.removeLogsForExerciseOnDate(bench, day, null)
         assertEquals(0, logs.getAllExerciseLogsSync().size)
     }
@@ -71,7 +92,7 @@ class CheckInContextDaoTest {
     }
 
     @Test
-    fun removeMealCheckInsInCategory_keepsOtherCategories_andLastServing() = runBlocking {
+    fun lastServing_comesFromTheMostRecentCheckIn() = runBlocking {
         db.mealDao().insertMeal(
             Meal(name = "Banana", calories = 90, carbohydrates_g = 0.0, protein_g = 0.0, fat_g = 0.0, fiber_g = 0.0,
                 sodium_mg = 0.0, servingSize_value = 100.0, servingSize_unit = ServingSizeUnit.GRAMS)
@@ -81,8 +102,5 @@ class CheckInContextDaoTest {
         checkIns.insertMealCheckIn(MealCheckIn(mealId = banana, checkInDate = day, checkInDateTime = "$day 08:00:00", servingSize = 1.0, mealCategoryId = 1))
         checkIns.insertMealCheckIn(MealCheckIn(mealId = banana, checkInDate = day, checkInDateTime = "$day 16:00:00", servingSize = 1.5, mealCategoryId = 4))
         assertEquals(mapOf(banana to 1.5), checkIns.getLastServings().first())
-
-        checkIns.removeCheckInsForMealOnDate(banana, day, 1)
-        assertEquals(listOf(4L), checkIns.getAllMealCheckInsSync().map { it.mealCategoryId })
     }
 }

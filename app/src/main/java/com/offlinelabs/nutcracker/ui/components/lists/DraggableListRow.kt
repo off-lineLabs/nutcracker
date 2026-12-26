@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +47,12 @@ import sh.calvin.reorderable.ReorderableLazyListState
  * adds them to that surface; an empty list when there is nothing to add.
  */
 val LocalReorderActions = compositionLocalOf<List<CustomAccessibilityAction>> { emptyList() }
+
+/**
+ * Lets a control inside a [DraggableListRow] that has its own long press (a value box) switch the
+ * row's long-press drag off while it is pressed: pass true on the press and false on release.
+ */
+val LocalRowDragBlock = compositionLocalOf<(Boolean) -> Unit> { {} }
 
 /** The row's move callbacks (null = can't move that way), for the handle's tap menu (S-069). */
 class ReorderMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
@@ -107,13 +114,15 @@ fun LazyItemScope.DraggableListRow(
     onMoveDown: (() -> Unit)? = null,
     content: @Composable (handleModifier: Modifier) -> Unit
 ) {
+    // The drag gesture outlives recompositions: without this, a later drag would save the order of an old list
+    val currentOnDragStopped by rememberUpdatedState(onDragStopped)
     ReorderableItem(state, key = key, enabled = enabled) { isDragging ->
         val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "dragElevation")
         val haptics = LocalHapticFeedback.current
         val handleModifier = if (enabled) {
             Modifier.draggableHandle(
                 onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                onDragStopped = { onDragStopped() }
+                onDragStopped = { currentOnDragStopped() }
             )
         } else {
             Modifier
@@ -128,6 +137,8 @@ fun LazyItemScope.DraggableListRow(
         } else {
             emptyList()
         }
+        var dragBlocked by remember { mutableStateOf(false) }
+        val blockDrag = remember { { blocked: Boolean -> dragBlocked = blocked } }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -136,8 +147,9 @@ fun LazyItemScope.DraggableListRow(
                 .then(
                     if (enabled) {
                         Modifier.longPressDraggableHandle(
+                            enabled = !dragBlocked,
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                            onDragStopped = { onDragStopped() }
+                            onDragStopped = { currentOnDragStopped() }
                         )
                     } else {
                         Modifier
@@ -148,6 +160,7 @@ fun LazyItemScope.DraggableListRow(
             Box(modifier = Modifier.weight(1f)) {
                 CompositionLocalProvider(
                     LocalReorderActions provides moveActions,
+                    LocalRowDragBlock provides blockDrag,
                     LocalReorderMoves provides ReorderMoves(if (enabled) onMoveUp else null, if (enabled) onMoveDown else null)
                 ) { content(handleModifier) }
             }

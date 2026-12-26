@@ -48,7 +48,7 @@ class CheckInLogicTest {
         assertEquals(6, quickRepsStart(bench, lastReps = 6))
         assertEquals(8, quickRepsStart(bench, lastReps = null))
         assertEquals(8, quickRepsStart(bench, lastReps = 0))
-        assertEquals(MAX_QUICK_REPS, quickRepsStart(bench, lastReps = 500))
+        assertEquals(500, quickRepsStart(bench, lastReps = 500))
         // Cardio ignores the reps argument (its wheel is the minutes)
         val run = com.offlinelabs.nutcracker.data.model.Exercise(name = "Run", category = "cardio", defaultReps = 30, kcalBurnedPerUnit = 8.0)
         assertEquals(QuickCheckIn(0.0, 25, 1, 200.0), quickCheckIn(run, 25.0, reps = 99))
@@ -65,8 +65,8 @@ class CheckInLogicTest {
         val banana = food(100.0, com.offlinelabs.nutcracker.data.model.ServingSizeUnit.GRAMS)
         assertEquals(100.0, portionWheelStart(banana, lastMultiplier = null), 0.0)
         assertEquals(150.0, portionWheelStart(banana, lastMultiplier = 1.5), 0.0)
-        // Grams are whole numbers
-        assertEquals(133.0, portionWheelStart(banana, lastMultiplier = 1.3333), 0.0)
+        // Grams keep one decimal
+        assertEquals(133.3, portionWheelStart(banana, lastMultiplier = 1.3333), 0.0)
         assertEquals(1.5, portionMultiplier(150.0, banana), 1e-9)
         val egg = food(1.0, com.offlinelabs.nutcracker.data.model.ServingSizeUnit.PIECES)
         assertEquals(2.0, portionWheelStart(egg, lastMultiplier = 2.0), 0.0)
@@ -180,8 +180,10 @@ class CheckInLogicTest {
     }
 
     @Test
-    fun multiplierHasAMinimumAndHandlesBadBase() {
-        assertEquals(MIN_SERVING_MULTIPLIER, amountToMultiplier("1", 100.0)!!, 1e-9)
+    fun multiplierKeepsSmallAmountsAndHandlesBadBase() {
+        assertEquals(0.06, amountToMultiplier("6", 100.0)!!, 1e-9)
+        assertEquals("0.03", servingMultiplierText(0.03, java.util.Locale.US))
+        assertEquals("1.0", servingMultiplierText(1.0, java.util.Locale.US))
         assertEquals(2.0, amountToMultiplier("2", 0.0)!!, 1e-9)
         assertEquals(150.0, multiplierToAmount(1.5, 100.0), 1e-9)
         assertEquals(1.5, multiplierToAmount(1.5, 0.0), 1e-9)

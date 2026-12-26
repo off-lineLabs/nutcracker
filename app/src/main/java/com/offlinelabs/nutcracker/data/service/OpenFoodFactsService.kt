@@ -4,11 +4,14 @@ import com.offlinelabs.nutcracker.data.network.OfflineModeException
 import com.offlinelabs.nutcracker.data.model.OpenFoodFactsResponse
 import com.offlinelabs.nutcracker.data.model.Product
 import com.offlinelabs.nutcracker.data.model.SearchResponse
+import com.offlinelabs.nutcracker.data.model.hasName
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 import com.offlinelabs.nutcracker.util.logger.AppLogger
+import kotlinx.coroutines.delay
+import kotlin.coroutines.cancellation.CancellationException
 
 interface OpenFoodFactsApi {
     @GET("api/v0/product/{barcode}.json")
@@ -31,7 +34,21 @@ interface OpenFoodFactsApi {
     ): Response<SearchResponse>
 }
 
-class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
+private const val SEARCH_FIELDS =
+    "product_name,product_name_en,product_name_es,product_name_pt,brands,image_url,image_front_url," +
+        "image_nutrition_url,nutriments,nova_group,categories_tags,quantity,serving_size"
+
+/** The `User-Agent` Open Food Facts asks for: app, version and contact, nothing about the device. */
+fun openFoodFactsUserAgent(versionName: String): String = "NutCracker/$versionName (online@offline-labs.com)"
+
+class OpenFoodFactsService(
+    private val api: OpenFoodFactsApi,
+    private val hasInternet: () -> Boolean = { true },
+    clock: () -> Long = ::monotonicMillis,
+    private val sleep: suspend (Long) -> Unit = { delay(it) }
+) {
+    private val limiter = SearchRateLimiter(clock = clock, sleep = sleep)
+    private val cache = SearchCache(clock = clock)
 
     private fun httpError(response: Response<*>): Exception =
         if (response.code() == 404) ProductNotFoundException()
@@ -72,101 +89,79 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
         }
     }
     
+    /** The cached page [page] of a search, without any request; null when not cached. */
+    fun cachedPage(query: String, languageCode: String?, page: Int): SearchPage? =
+        cache.get(query, languageCode, page)?.toPage(page)
+
     /**
-     * Searches for products by text query from Open Food Facts API.
-     * Supports multilingual search, popularity sorting, whole foods filtering, and nutrition filtering.
-     * Includes retry logic for network timeouts and connection issues.
-     * 
-     * @param requireCompleteNutrition If true, only returns products with at least kcal data.
-     *                                  If false, returns all products but still filters client-side for quality.
+     * One page of a text search, from the cache or from Open Food Facts. Products without a name or
+     * calories are left out; the "whole foods" filter is the caller's ([isWholeFood]).
+     *
+     * Requests wait for the client-side cap, and a busy server or dropped connection is retried
+     * once (see [FoodLookupErrorClassifier.retryDelayMillis]). [onProgress] reports both.
      */
     suspend fun searchProducts(
-        searchTerms: String,
-        pageSize: Int = 20,
+        query: String,
         languageCode: String? = null,
-        wholeFoodsOnly: Boolean = false,
-        requireCompleteNutrition: Boolean = true,
-        page: Int = 1
-    ): Result<SearchResponse> {
-        var lastException: Exception? = null
-        
-        // Optimized fields to request - reduces payload size significantly
-        val requestedFields = "product_name,product_name_en,product_name_es,product_name_pt,brands,image_url,image_front_url,image_nutrition_url,nutriments,nova_group,categories_tags,quantity,serving_size"
-        
-        // Retry up to 3 times for network issues
-        for (attempt in 0 until 3) {
-            try {
-                // Get more results when filtering to ensure we have enough after filtering
-                val searchPageSize = if (wholeFoodsOnly || requireCompleteNutrition) pageSize * 3 else pageSize
-                
+        page: Int = 1,
+        onProgress: (SearchProgress) -> Unit = {}
+    ): Result<SearchPage> {
+        val searchTerms = query.trim()
+        cachedPage(searchTerms, languageCode, page)?.let { return Result.success(it) }
+
+        var retried = false
+        while (true) {
+            limiter.acquire { onProgress(SearchProgress.WaitingForSlot) }
+            onProgress(if (retried) SearchProgress.Retrying else SearchProgress.Requesting)
+            val error = try {
                 val response = api.searchProducts(
                     searchTerms = searchTerms,
-                    pageSize = searchPageSize,
+                    pageSize = FoodSearchThrottle.PAGE_SIZE,
                     languageCode = languageCode,
                     sortBy = "popularity",
                     page = page,
-                    fields = requestedFields
+                    fields = SEARCH_FIELDS
                 )
-                if (response.isSuccessful && response.body() != null) {
-                    val body = response.body()!!
-                    
-                    // Apply client-side filtering
-                    @Suppress("USELESS_ELVIS") // Gson leaves the list null when the field is missing
-                    val filteredProducts = (body.products ?: emptyList())
-                        .filter { product ->
-                            // Filter out products without names
-                            product.productName != null
-                        }
-                        .filter { product ->
-                            // Filter for complete nutrition if required
-                            if (requireCompleteNutrition) {
-                                hasCompleteNutrition(product, requireAllMacros = false)
-                            } else {
-                                true
-                            }
-                        }
-                        .filter { product ->
-                            // Filter for whole foods if requested
-                            if (wholeFoodsOnly) {
-                                isWholeFood(product)
-                            } else {
-                                true
-                            }
-                        }
-                        .take(pageSize)
-                    
-                    val filteredResponse = body.copy(products = filteredProducts)
-                    AppLogger.d("OpenFoodFactsService", "Search successful for '$searchTerms' (wholeFoods: $wholeFoodsOnly, nutritionFilter: $requireCompleteNutrition): ${filteredProducts.size} results found")
-                    return Result.success(filteredResponse)
-                } else {
-                    // HTTP errors (429, 503...) are not retried: that only adds load on a busy server
-                    lastException = httpError(response)
-                    break
+                val body = response.body()
+                if (response.isSuccessful && body != null) {
+                    cache.put(searchTerms, languageCode, page, body)
+                    val result = body.toPage(page)
+                    AppLogger.d("OpenFoodFactsService", "Search '$searchTerms' page $page: ${result.products.size} usable results")
+                    return Result.success(result)
                 }
+                httpError(response)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                lastException = e
-                if (e is OfflineModeException) break
-                AppLogger.w("OpenFoodFactsService", "Search attempt ${attempt + 1} failed for '$searchTerms'", e)
-                
-                // Only genuine network blips are retried
-                if (!FoodLookupErrorClassifier.isRetryable(e)) break
-                
-                // Wait before retrying (exponential backoff)
-                if (attempt < 2) {
-                    kotlinx.coroutines.delay(1000L * (attempt + 1))
-                }
+                e
             }
+
+            val wait = if (retried) null else FoodLookupErrorClassifier.retryDelayMillis(error, hasInternet())
+            if (wait == null) {
+                AppLogger.e("OpenFoodFactsService", "Search failed for '$searchTerms' page $page", error)
+                return Result.failure(error)
+            }
+            AppLogger.w("OpenFoodFactsService", "Search for '$searchTerms' failed, retrying in $wait ms", error)
+            onProgress(SearchProgress.WaitingToRetry(wait))
+            sleep(wait)
+            retried = true
         }
-        
-        AppLogger.e("OpenFoodFactsService", "Search failed for '$searchTerms' after all retries", lastException)
-        return Result.failure(lastException ?: Exception("Unknown error"))
+    }
+
+    private fun SearchResponse.toPage(page: Int): SearchPage {
+        @Suppress("USELESS_ELVIS") // Gson leaves the list null when the field is missing
+        val raw: List<Product> = products ?: emptyList()
+        return SearchPage(
+            products = raw.filter { it.hasName() && hasCompleteNutrition(it) },
+            hasMore = FoodSearchThrottle.hasMoreResults(raw.size, page, count)
+        )
     }
     
     /**
      * Determines if a product is considered a "whole food" based on NOVA classification
      * and specific category tags. Combines both approaches for maximum accuracy.
      */
-    private fun isWholeFood(product: Product): Boolean {
+    fun isWholeFood(product: Product): Boolean {
         // Primary check: NOVA classification
         product.novaGroup?.let { novaGroup ->
             // NOVA Group 1: Unprocessed or minimally processed foods
@@ -279,27 +274,9 @@ class OpenFoodFactsService(private val api: OpenFoodFactsApi) {
     }
     
     /**
-     * Checks if a product has complete nutritional information.
-     * 
-     * @param product The product to check
-     * @param requireAllMacros If true, requires kcal + carbs + fats + protein. If false, only requires kcal.
-     * @return True if the product has the required nutritional data
-     * 
-     * Note: OFF uses `_100g` suffix for both solids (per 100g) and liquids (per 100ml),
-     * so this check works for both food and beverages.
+     * A product needs at least kcal to be listed. OFF uses the `_100g` suffix for both solids (per
+     * 100 g) and liquids (per 100 ml), so this works for food and beverages.
      */
-    private fun hasCompleteNutrition(product: Product, requireAllMacros: Boolean = false): Boolean {
-        val nutriments = product.nutriments ?: return false
-        
-        // Minimum: must have kcal (works for both 100g and 100ml products)
-        val hasKcal = nutriments.energyKcal100g != null
-        
-        if (!requireAllMacros) return hasKcal
-        
-        // Ideal: must have kcal + carbs + fats + protein
-        return hasKcal && 
-               nutriments.carbohydrates100g != null &&
-               nutriments.fat100g != null &&
-               nutriments.proteins100g != null
-    }
+    private fun hasCompleteNutrition(product: Product): Boolean =
+        product.nutriments?.energyKcal100g != null
 }

@@ -12,6 +12,7 @@ import com.offlinelabs.nutcracker.data.service.ExerciseImageService
 import com.offlinelabs.nutcracker.data.service.ImageDownloadService
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsService
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsApi
+import com.offlinelabs.nutcracker.data.service.openFoodFactsUserAgent
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import com.offlinelabs.nutcracker.reminders.SupplementNotifications
 import com.offlinelabs.nutcracker.reminders.SupplementReminderScheduler
@@ -64,6 +65,7 @@ class FoodLogApplication : Application(), coil.ImageLoaderFactory {
     }
     
     val openFoodFactsService: OpenFoodFactsService by lazy {
+        val userAgent = openFoodFactsUserAgent(packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         val okHttpClient = okhttp3.OkHttpClient.Builder()
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
@@ -71,7 +73,7 @@ class FoodLogApplication : Application(), coil.ImageLoaderFactory {
             .addInterceptor(com.offlinelabs.nutcracker.data.network.OfflineModeOkHttpInterceptor())
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .addHeader("User-Agent", "NutCracker/1.0 (online@offline-labs.com) Android; ${android.os.Build.MODEL}")
+                    .header("User-Agent", userAgent)
                     .build()
                 chain.proceed(request)
             }
@@ -83,7 +85,11 @@ class FoodLogApplication : Application(), coil.ImageLoaderFactory {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
         val api = retrofit.create(OpenFoodFactsApi::class.java)
-        OpenFoodFactsService(api)
+        OpenFoodFactsService(
+            api = api,
+            hasInternet = { com.offlinelabs.nutcracker.data.network.NetworkStatus.hasInternet(this) },
+            clock = android.os.SystemClock::elapsedRealtime
+        )
     }
     
     val settingsManager: SettingsManager by lazy { SettingsManager(this) }

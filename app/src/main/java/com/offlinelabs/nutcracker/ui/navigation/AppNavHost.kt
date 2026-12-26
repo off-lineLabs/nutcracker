@@ -30,7 +30,7 @@ private const val TRANSITION_MILLIS = 250
 
 /** True when the user turned animations off (animator duration scale 0): screens then switch instantly. */
 @Composable
-private fun rememberReducedMotion(): Boolean {
+internal fun rememberReducedMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
         Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

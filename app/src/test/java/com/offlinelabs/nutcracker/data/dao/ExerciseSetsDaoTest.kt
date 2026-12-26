@@ -7,6 +7,7 @@ import com.offlinelabs.nutcracker.data.AppDatabase
 import com.offlinelabs.nutcracker.data.model.Exercise
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseSet
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -65,6 +66,31 @@ class ExerciseSetsDaoTest {
         dao.uncheckSet(logId, 0, kcalPerSet = 5.0)
         dao.uncheckSet(logId, 1, kcalPerSet = 5.0)
         assertNull(dao.getLogById(logId))
+    }
+
+    @Test
+    fun sessionNote_changesOnlyTheNote_andSurvivesLaterSets() = runBlocking {
+        val bench = db.exerciseDao().upsertExercise(Exercise(name = "Bench"))
+        val other = db.exerciseDao().upsertExercise(Exercise(name = "Row"))
+        val dao = db.exerciseLogDao()
+        val newLog = ExerciseLog(exerciseId = bench, logDate = day, logDateTime = "$day 10:00:00",
+            weight = 0.0, reps = 0, sets = 0, caloriesBurned = 0.0, routineId = 3)
+        val logId = dao.checkInSets(null, newLog, listOf(set(0, 40.0, 10)), kcalPerSet = 5.0)
+        dao.checkInSets(null, newLog.copy(exerciseId = other), listOf(set(0, 20.0, 10)), kcalPerSet = 5.0)
+        val before = dao.getLogById(logId)!!
+
+        dao.updateNote(logId, "Felt strong")
+        assertEquals(before.copy(notes = "Felt strong"), dao.getLogById(logId))
+        dao.checkInSets(logId, newLog, listOf(set(1, 45.0, 8)), kcalPerSet = 5.0)
+        assertEquals("Felt strong", dao.getLogById(logId)!!.notes)
+        assertEquals(2, dao.getSetsForLog(logId).size)
+
+        assertEquals(listOf(logId), dao.getLogsForExercises(listOf(bench)).first().map { it.id })
+        assertEquals(2, dao.getLogsForExercises(listOf(bench, other)).first().size)
+        assertEquals(0, dao.getLogsForExercises(emptyList()).first().size)
+
+        dao.updateNote(logId, null)
+        assertNull(dao.getLogById(logId)!!.notes)
     }
 
     @Test

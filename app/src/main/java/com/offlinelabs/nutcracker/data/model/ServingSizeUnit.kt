@@ -110,6 +110,13 @@ enum class ServingSizeUnit(
             return quantity / servingValue
         }
 
+        /** [quantity] of [unit] in grams (or millilitres for a volume), or null for pieces, servings etc. */
+        fun gramsOrMillilitres(quantity: Double, unit: ServingSizeUnit): Double? =
+            unit.baseAmount()?.let { quantity * it.second }
+
+        /** Whether [unit] is a weight or a volume, so an amount of it can be scaled from "per 100 g/ml". */
+        fun isMeasurable(unit: ServingSizeUnit): Boolean = unit.baseAmount() != null
+
         private enum class Dimension { MASS, VOLUME }
 
         /** Size of one unit in its dimension's base unit (grams or millilitres), or null if not convertible. */

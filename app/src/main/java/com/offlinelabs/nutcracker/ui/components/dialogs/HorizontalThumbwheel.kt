@@ -74,7 +74,7 @@ internal fun HorizontalThumbwheel(
 
     val pixelsPerStep = with(LocalDensity.current) { THUMBWHEEL_DP_PER_STEP.dp.toPx() }
     val description = stringResource(R.string.thumbwheel_description)
-    val stateText = stringResource(R.string.serving_multiplier_format, value)
+    val stateText = stringResource(R.string.serving_multiplier_format, servingMultiplierText(value))
     val currentOnValueChange by rememberUpdatedState(onValueChange)
 
     // Update currentDragValue when external value changes (e.g., from manual input)

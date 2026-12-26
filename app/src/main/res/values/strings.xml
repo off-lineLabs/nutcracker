@@ -297,9 +297,8 @@
 
     <!-- Unit names -->
 
-    <string name="app_version">App version</string>
     <string name="version_info">Version %1$s (%2$d)</string>
-    <string name="legal_information">Legal information</string>
+    <string name="information">Information</string>
     <string name="publisher_brand">OFFLINE LABS</string>
     <string name="license_info">GNU GPL v3</string>
     <string name="terms_of_use">Terms of use</string>
@@ -394,7 +393,7 @@
     <string name="analytics_month">Month</string>
     
     <!-- Additional hardcoded strings found in UI components -->
-    <string name="serving_multiplier_format">%1$.1fx</string>
+    <string name="serving_multiplier_format">%1$sx</string>
     <string name="slide_to_change">Slide to change</string>
     <string name="time_separator">:</string>
     <string name="language_change_message">Language changed. The app will restart to apply the new language.</string>
@@ -493,7 +492,14 @@
     <!-- Barcode Scanner -->
 
     <!-- Food Search -->
-    <string name="search_food_by_name">Search for food by name</string>
+    <string name="search_food_by_name">Type a food name, then press Search</string>
+    <string name="search_submit">Search</string>
+    <string name="search_busy_countdown">Open Food Facts is busy. Trying again in %1$d\u00A0s…</string>
+    <string name="search_busy_announcement">Open Food Facts is busy. Trying again shortly.</string>
+    <string name="search_retrying">Trying again…</string>
+    <string name="search_waiting_slot">Just a moment, giving Open Food Facts a short break…</string>
+    <string name="search_more_results">Search more results</string>
+    <string name="nutrient_not_provided">%1$s: not provided</string>
     <string name="search_food_tip">Tip: Items that come in a package with a barcode are more likely to be found, but you can try some natural foods too!</string>
     <string name="search_food_placeholder">Search for food…</string>
     <string name="search_loading">Please wait while we collect the results</string>
@@ -700,7 +706,6 @@
     <string name="default_weight">Default weight</string>
     <string name="maximum_weight">Maximum weight</string>
     <string name="default_minutes">Default minutes</string>
-    <string name="notes_label">Notes:</string>
     <string name="search_exercises_placeholder">Search exercises…</string>
 
     <!-- Barcode scanner -->
@@ -831,6 +836,7 @@
     <string name="reorder_handle_description">Reorder %1$s</string>
     <string name="group_meal_type">Meal</string>
     <string name="group_no_meal_type">No meal type</string>
+    <string name="check_in_meal_type_label">Meal type</string>
     <string name="meal_categories_label">Meal types</string>
     <string name="meal_categories_manage">Edit meal types</string>
     <string name="meal_category_breakfast">Breakfast</string>
@@ -1130,8 +1136,8 @@
     <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
     <string name="tutorial_offline_mode_connected">Stay connected</string>
     <string name="tutorial_offline_mode_offline">Fully offline</string>
-    <string name="settings_cloud_backup_title">Android backup</string>
-    <string name="settings_cloud_backup_switch">Android backup (Google account)</string>
+    <string name="settings_cloud_backup_title">Save to Google account</string>
+    <string name="settings_cloud_backup_switch">Android backup</string>
     <string name="settings_cloud_backup_explanation">Off by default. When on, Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer (cable or Wi-Fi). Photos, exported backup files and app logs are never included. When off, Android backs up and transfers nothing from this app. To keep your photos, use Export database.</string>
     <string name="tutorial_cloud_backup_title">By the way, back up to Google?</string>
     <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. Either way, you can export all your data yourself any time in Settings › Database, and change this choice there too.</string>
@@ -1159,6 +1165,17 @@
     <string name="instead_of_format">Instead of %1$s</string>
     <string name="workout_notes_expand">Show all notes</string>
     <string name="workout_notes_collapse">Show fewer notes</string>
+    <string name="exercise_notes_tab">Notes</string>
+    <string name="exercise_journal_tab">Journal</string>
+    <string name="exercise_notes_empty">No notes. You can add them when you edit the exercise.</string>
+    <string name="exercise_journal_empty">No session notes yet.</string>
+    <string name="exercise_journal_no_set">Finish a set to write a note for this session.</string>
+    <string name="exercise_journal_no_check_in">Check in this exercise to write its first note.</string>
+    <string name="exercise_journal_add_note">Add note · %1$s</string>
+    <string name="exercise_journal_edit_note">Edit note · %1$s</string>
+    <string name="exercise_journal_note_title">Session of %1$s</string>
+    <string name="exercise_journal_note_label">Note</string>
+    <string name="exercise_journal_note_for">Session note for %1$s</string>
     <string name="workout_rir_label">RIR %1$d</string>
     <string name="workout_rir_cd">Target: %1$d reps in reserve</string>
     <string name="workout_swap_to_cd">Switch to %1$s</string>
@@ -1167,4 +1184,11 @@
     <string name="workout_exercise_rest_hint">Exercise rest</string>
     <string name="workout_own_rest_dialog_hint">This is the exercise\'s own rest. It changes only this rest, not the rest time setting.</string>
     <string name="workout_setting_rest_own_hint">The current exercise has its own rest time</string>
+    <string name="type_value_action">Type a value</string>
+    <string name="value_edit_amount">%1$s amount</string>
+    <string name="value_edit_weight">%1$s weight</string>
+    <string name="value_edit_reps">%1$s reps</string>
+    <string name="value_edit_minutes">%1$s minutes</string>
+    <string name="value_edit_set_weight">%1$s, set %2$d weight</string>
+    <string name="value_edit_set_reps">%1$s, set %2$d reps</string>
 </resources>

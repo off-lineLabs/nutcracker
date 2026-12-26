@@ -1,22 +1,22 @@
 package com.offlinelabs.nutcracker.ui.components.exercise
 
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.Card
@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +42,32 @@ import coil.compose.AsyncImage
 import com.offlinelabs.nutcracker.R
 import com.offlinelabs.nutcracker.data.service.ExerciseImageService
 import com.offlinelabs.nutcracker.ui.theme.getContrastingTextColor
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Width ÷ height of most exercise pictures; used until the real one is known. */
+private const val DefaultAspectRatio = 1.5f
+
+/** Width ÷ height of the picture in [file] as shown (its EXIF rotation applied), or null if unreadable. */
+internal fun imageAspectRatio(file: File): Float? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val orientation = runCatching {
+        ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val ratio = bounds.outWidth.toFloat() / bounds.outHeight
+    return if (orientation >= ExifInterface.ORIENTATION_TRANSPOSE) 1 / ratio else ratio
+}
 
 /**
  * Swipeable image area of an exercise (local files via [exerciseImageService]) with page dots.
  *
- * @param height fixed height of the card (200 dp in the details dialog).
+ * @param height fixed height of the card.
+ * @param wholeImages shows the images uncropped over the full width, as tall as the tallest of them
+ *   needs ([height] is ignored).
  * @param autoAdvanceMillis when set and there are several images, flips to the next one this often.
  */
 @Composable
@@ -54,6 +76,7 @@ fun ExerciseImageSlideshow(
     exerciseImageService: ExerciseImageService?,
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
+    wholeImages: Boolean = false,
     autoAdvanceMillis: Long? = null,
     recoveryExerciseId: Long = 0L,
     recoveryName: String? = null
@@ -61,6 +84,15 @@ fun ExerciseImageSlideshow(
     val pagerState = rememberPagerState { imagePaths.size }
     // Saved files can be gone (backup restore): show the bundled thumbnail and restore them
     val recovered = if (recoveryName != null) rememberRecoveredImages(recoveryExerciseId, recoveryName, imagePaths) else null
+
+    val aspectRatio by produceState(DefaultAspectRatio, wholeImages, imagePaths, recovered?.version) {
+        if (wholeImages) {
+            value = withContext(Dispatchers.IO) {
+                imagePaths.mapNotNull { path -> exerciseImageService?.getImageFile(path)?.let(::imageAspectRatio) }
+            }.minOrNull() ?: DefaultAspectRatio
+        }
+    }
+    val contentScale = if (wholeImages) ContentScale.Fit else ContentScale.Crop
 
     if (autoAdvanceMillis != null && imagePaths.size > 1) {
         LaunchedEffect(imagePaths, autoAdvanceMillis) {
@@ -74,7 +106,7 @@ fun ExerciseImageSlideshow(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
+            .then(if (wholeImages) Modifier.aspectRatio(aspectRatio) else Modifier.height(height)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
@@ -94,7 +126,7 @@ fun ExerciseImageSlideshow(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
+                        contentScale = contentScale
                     )
                 } else if (imageFile != null) {
                     AsyncImage(
@@ -103,7 +135,7 @@ fun ExerciseImageSlideshow(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Crop
+                        contentScale = contentScale
                     )
                 } else {
                     // Fallback to a placeholder or icon
@@ -147,17 +179,11 @@ fun ExerciseImageSlideshow(
     }
 }
 
-/**
- * Numbered instructions in a card, titled "Instructions".
- *
- * @param maxListHeight when set, the list (not the title) is capped at this height and scrolls
- *   inside the card; null lets the card grow with its content (the details dialog).
- */
+/** Numbered instructions in a card, titled "Instructions". */
 @Composable
 fun InstructionsCard(
     instructions: List<String>,
-    modifier: Modifier = Modifier,
-    maxListHeight: Dp? = null
+    modifier: Modifier = Modifier
 ) {
     val cardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant
     val contrastingTextColor = getContrastingTextColor(cardBackgroundColor)
@@ -182,13 +208,8 @@ fun InstructionsCard(
                 color = contrastingTextColor
             )
 
-            val listModifier = if (maxListHeight != null) {
-                Modifier.fillMaxWidth().heightIn(max = maxListHeight).verticalScroll(rememberScrollState())
-            } else {
-                Modifier.fillMaxWidth()
-            }
             Column(
-                modifier = listModifier,
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

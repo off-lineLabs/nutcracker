@@ -97,7 +97,8 @@ fun CompactNumberField(
     keyboardType: KeyboardType = KeyboardType.Decimal,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     textAlign: TextAlign = TextAlign.End,
-    colors: FormColors = FormDefaults.colors()
+    colors: FormColors = FormDefaults.colors(),
+    selectAllOnFocus: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -112,6 +113,7 @@ fun CompactNumberField(
     val contentColor = if (enabled) colors.content else colors.content.copy(alpha = 0.38f)
 
     val textState = rememberFieldTextState(value)
+    textState.selectAllOnFocus = selectAllOnFocus
 
     BasicTextField(
         value = textState.field,
@@ -200,7 +202,8 @@ fun NumericInputRow(
     fieldWidth: Dp = FormDefaults.numberFieldWidth(),
     unitWidth: Dp = FormDefaults.UnitSuffixWidth,
     keyboardType: KeyboardType = KeyboardType.Decimal,
-    colors: FormColors = FormDefaults.colors()
+    colors: FormColors = FormDefaults.colors(),
+    selectAllOnFocus: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,6 +237,7 @@ fun NumericInputRow(
                 imeAction = imeAction,
                 keyboardActions = keyboardActions,
                 keyboardType = keyboardType,
+                selectAllOnFocus = selectAllOnFocus,
                 textStyle = if (emphasized) {
                     MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 } else {
@@ -451,6 +455,8 @@ fun QuantityUnitInput(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     fieldWidth: Dp = FormDefaults.numberFieldWidth(),
     trailing: (@Composable () -> Unit)? = null,
+    /** Which units can be picked. */
+    unitFilter: (ServingSizeUnit) -> Boolean = { true },
     colors: FormColors = FormDefaults.colors()
 ) {
     var showUnitSelector by rememberSaveable { mutableStateOf(false) }
@@ -487,6 +493,7 @@ fun QuantityUnitInput(
     if (showUnitSelector) {
         UnitSelectorDialog(
             onDismiss = { showUnitSelector = false },
+            unitFilter = unitFilter,
             onUnitSelected = {
                 onUnitChange(it)
                 showUnitSelector = false

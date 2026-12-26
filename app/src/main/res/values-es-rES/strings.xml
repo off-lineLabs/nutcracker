@@ -13,7 +13,6 @@
     <string name="all">Todo</string>
     <string name="amount">Cantidad</string>
     <string name="app_name">NutCracker</string>
-    <string name="app_version">Versión de la app</string>
     <string name="bodyweight">Peso corporal</string>
     <string name="calories">Kcal</string>
     <string name="calories_burned">Calorías quemadas</string>
@@ -144,7 +143,7 @@
     <string name="kcal_per_set">Kcal por serie</string>
     <string name="kg_unit">kg</string>
     <string name="language">Idioma</string>
-    <string name="legal_information">Información legal</string>
+    <string name="information">Información</string>
     <string name="license_info">GNU GPL v3</string>
     <string name="light_theme">Tema claro</string>
     <string name="max_weight_recorded">Peso máximo: %1$.1f kg</string>
@@ -320,7 +319,7 @@
     <string name="analytics_month">Mes</string>
     
     <!-- Additional hardcoded strings found in UI components -->
-    <string name="serving_multiplier_format">%1$.1fx</string>
+    <string name="serving_multiplier_format">%1$sx</string>
     <string name="slide_to_change">Desliza para cambiar</string>
     <string name="time_separator">:</string>
     <string name="language_change_message">Idioma cambiado. La app se reiniciará para aplicar el nuevo idioma.</string>
@@ -417,7 +416,14 @@
     <string name="food_product_image">Imagen del producto alimenticio</string>
     
     <!-- Food Search -->
-    <string name="search_food_by_name">Busca alimentos por nombre</string>
+    <string name="search_food_by_name">Escribe el nombre de un alimento y pulsa Buscar</string>
+    <string name="search_submit">Buscar</string>
+    <string name="search_busy_countdown">Open Food Facts está ocupado. Nuevo intento en %1$d\u00A0s…</string>
+    <string name="search_busy_announcement">Open Food Facts está ocupado. Volveremos a intentarlo enseguida.</string>
+    <string name="search_retrying">Intentándolo de nuevo…</string>
+    <string name="search_waiting_slot">Un momento, estamos dando un respiro a Open Food Facts…</string>
+    <string name="search_more_results">Buscar más resultados</string>
+    <string name="nutrient_not_provided">%1$s: sin datos</string>
     <string name="search_food_tip">Consejo: los productos que vienen en un paquete con código de barras tienen más probabilidades de ser encontrados, ¡pero también puedes probar con algunos alimentos naturales!</string>
     <string name="search_food_placeholder">Buscar alimentos…</string>
     <string name="search_loading">Espera mientras recopilamos los resultados</string>
@@ -627,7 +633,6 @@
     <string name="default_weight">Peso por defecto</string>
     <string name="maximum_weight">Peso máximo</string>
     <string name="default_minutes">Minutos por defecto</string>
-    <string name="notes_label">Notas:</string>
     <string name="search_exercises_placeholder">Buscar ejercicios…</string>
 
     <!-- Barcode scanner -->
@@ -757,6 +762,7 @@
     <string name="reorder_handle_description">Reordenar %1$s</string>
     <string name="group_meal_type">Comida</string>
     <string name="group_no_meal_type">Sin tipo de comida</string>
+    <string name="check_in_meal_type_label">Tipo de comida</string>
     <string name="meal_categories_label">Tipos de comida</string>
     <string name="meal_categories_manage">Editar tipos de comida</string>
     <string name="meal_category_breakfast">Desayuno</string>
@@ -1059,8 +1065,8 @@
     <string name="tutorial_offline_mode_description">Las funciones en línea (búsqueda en la base de alimentos, códigos de barras, mejores imágenes de ejercicios) necesitan internet. Puedes cambiarlo en Ajustes cuando quieras.</string>
     <string name="tutorial_offline_mode_connected">Seguir conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente sin conexión</string>
-    <string name="settings_cloud_backup_title">Copia de seguridad de Android</string>
-    <string name="settings_cloud_backup_switch">Copia de seguridad de Android (cuenta de Google)</string>
+    <string name="settings_cloud_backup_title">Guardar en la cuenta de Google</string>
+    <string name="settings_cloud_backup_switch">Copia de seguridad de Android</string>
     <string name="settings_cloud_backup_explanation">Desactivada por defecto. Si la activas, Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos (cable o Wi-Fi). Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Si está desactivada, Android no copia ni transfiere nada de esta app. Para conservar tus fotos, usa Exportar base de datos.</string>
     <string name="tutorial_cloud_backup_title">Por cierto, ¿copia de seguridad en Google?</string>
     <string name="tutorial_cloud_backup_description">Android puede copiar tu diario de comidas a tu cuenta de Google. Las fotos nunca se incluyen. En cualquier caso, puedes exportar todos tus datos cuando quieras en Configuración › Base de datos, y cambiar esta elección allí también.</string>
@@ -1088,6 +1094,17 @@
     <string name="instead_of_format">En lugar de %1$s</string>
     <string name="workout_notes_expand">Mostrar todas las notas</string>
     <string name="workout_notes_collapse">Mostrar menos notas</string>
+    <string name="exercise_notes_tab">Notas</string>
+    <string name="exercise_journal_tab">Diario</string>
+    <string name="exercise_notes_empty">Sin notas. Puedes añadirlas al editar el ejercicio.</string>
+    <string name="exercise_journal_empty">Aún no hay notas de sesiones.</string>
+    <string name="exercise_journal_no_set">Termina una serie para escribir la nota de esta sesión.</string>
+    <string name="exercise_journal_no_check_in">Registra este ejercicio para escribir la primera nota.</string>
+    <string name="exercise_journal_add_note">Añadir nota · %1$s</string>
+    <string name="exercise_journal_edit_note">Editar nota · %1$s</string>
+    <string name="exercise_journal_note_title">Sesión del %1$s</string>
+    <string name="exercise_journal_note_label">Nota</string>
+    <string name="exercise_journal_note_for">Nota de la sesión de %1$s</string>
     <string name="workout_rir_label">RIR %1$d</string>
     <string name="workout_rir_cd">Objetivo: %1$d repeticiones en reserva</string>
     <string name="workout_swap_to_cd">Cambiar a %1$s</string>
@@ -1096,4 +1113,11 @@
     <string name="workout_exercise_rest_hint">Descanso del ejercicio</string>
     <string name="workout_own_rest_dialog_hint">Este es el descanso propio del ejercicio. Cambia solo este descanso, no el ajuste de tiempo de descanso.</string>
     <string name="workout_setting_rest_own_hint">El ejercicio actual tiene su propio descanso</string>
+    <string name="type_value_action">Escribir un valor</string>
+    <string name="value_edit_amount">cantidad de %1$s</string>
+    <string name="value_edit_weight">peso de %1$s</string>
+    <string name="value_edit_reps">repeticiones de %1$s</string>
+    <string name="value_edit_minutes">minutos de %1$s</string>
+    <string name="value_edit_set_weight">peso de %1$s, serie %2$d</string>
+    <string name="value_edit_set_reps">repeticiones de %1$s, serie %2$d</string>
 </resources>

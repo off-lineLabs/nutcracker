@@ -42,6 +42,7 @@ import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.data.model.Pill
 import com.offlinelabs.nutcracker.ui.components.dialogs.SetGoalDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.UnifiedCheckInDialog
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypesOf
 import com.offlinelabs.nutcracker.ui.components.form.ConfirmDeleteDialog
 import com.offlinelabs.nutcracker.ui.components.supplements.SupplementDialog
 import com.offlinelabs.nutcracker.ui.theme.appSurfaceColor
@@ -202,7 +203,8 @@ private fun DashboardState.EditMealCheckInDialogHost(checkIn: DailyNutritionEntr
         },
         isEditMode = true,
         meal = foundMeal,
-        existingMealCheckIn = existingMealCheckIn
+        existingMealCheckIn = existingMealCheckIn,
+        mealTypes = mealTypesOf(foundMeal.id, mealCategories, mealCategoryLinks)
     )
 }
 

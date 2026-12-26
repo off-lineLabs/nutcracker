@@ -2,6 +2,7 @@ package com.offlinelabs.nutcracker.ui.components.dialogs
 
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.ui.components.form.FieldError
+import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
 import com.offlinelabs.nutcracker.ui.components.form.parseDecimal
 import com.offlinelabs.nutcracker.ui.components.form.validateDecimal
 
@@ -41,7 +42,8 @@ fun quickWheelStart(exercise: com.offlinelabs.nutcracker.data.model.Exercise, ma
  */
 fun quickWheelValues(start: Double, max: Int): List<Double> {
     val fraction = start - kotlin.math.floor(start)
-    return (0..max).map { it + fraction }
+    // Rounded so a fraction like .7 gives 44.7, not 44.70000000000001
+    return (0..max).map { kotlin.math.round((it + fraction) * 1e6) / 1e6 }
 }
 
 /** Highest value of the strength rows' reps wheel. */
@@ -49,10 +51,11 @@ const val MAX_QUICK_REPS = 100
 
 /**
  * Where a strength row's reps wheel starts: the reps of the exercise's last check-in
- * ([lastReps]), or its default reps before the first one; kept within 1..[MAX_QUICK_REPS].
+ * ([lastReps]), or its default reps before the first one; at least 1. Reps typed above the wheel's
+ * [MAX_QUICK_REPS] are kept.
  */
 fun quickRepsStart(exercise: com.offlinelabs.nutcracker.data.model.Exercise, lastReps: Int?): Int =
-    (lastReps?.takeIf { it > 0 } ?: exercise.defaultReps).coerceIn(1, MAX_QUICK_REPS)
+    (lastReps?.takeIf { it > 0 } ?: exercise.defaultReps).coerceIn(1, com.offlinelabs.nutcracker.ui.components.workout.MAX_WHOLE_VALUE)
 
 /**
  * A quick check-in with the wheel's [value] and the exercise's defaults for the rest. Strength:
@@ -86,9 +89,11 @@ fun portionStep(unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Do
 internal fun baseServing(meal: com.offlinelabs.nutcracker.data.model.Meal): Double =
     meal.servingSize_value.takeIf { it > 0 } ?: 1.0
 
-/** Whole grams / millilitres, otherwise one decimal (what the wheel can show). */
-internal fun roundPortion(amount: Double, unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Double =
-    if (portionStep(unit) >= 1.0) kotlin.math.round(amount) else kotlin.math.round(amount * 10) / 10
+/** The decimals an amount can be typed with: three for kg and L, otherwise one. */
+internal fun roundPortion(amount: Double, unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): Double {
+    val scale = if (com.offlinelabs.nutcracker.ui.components.amountDecimals(unit) == 3) 1000.0 else 10.0
+    return kotlin.math.round(amount * scale) / scale
+}
 
 /**
  * Where a food row's portion wheel starts, in the food's unit: the amount of its last check-in
@@ -102,7 +107,8 @@ fun portionWheelStart(meal: com.offlinelabs.nutcracker.data.model.Meal, lastMult
 
 /**
  * The portion wheel's values in [portionStep]s, all above zero and including [start] (125 g gives
- * 5, 15 … 125 …). Goes up to 4× the start, and at least 100 steps.
+ * 5, 15 … 125 …). Goes up to 4× the start, and at least 100 steps; for a very large start only
+ * the [PORTION_WHEEL_REACH] steps on each side of it.
  */
 fun portionWheelValues(start: Double, unit: com.offlinelabs.nutcracker.data.model.ServingSizeUnit): List<Double> {
     val step = portionStep(unit)
@@ -110,14 +116,15 @@ fun portionWheelValues(start: Double, unit: com.offlinelabs.nutcracker.data.mode
     val first = if (remainder < 1e-6 || step - remainder < 1e-6) step else remainder
     val max = maxOf(start * 4, step * 100)
     val count = ((max - first) / step).toInt() + 1
-    return (0 until count).map { kotlin.math.round((first + it * step) * 100) / 100 }
+    val from = (((start - first) / step).toInt() - PORTION_WHEEL_REACH).coerceAtLeast(0)
+    val to = minOf(count, from + 2 * PORTION_WHEEL_REACH + 1)
+    return (from until to).map { kotlin.math.round((first + it * step) * 1000) / 1000 }
 }
+
+private const val PORTION_WHEEL_REACH = 1000
 
 /** The serving multiplier stored for a check-in of [amount] (in the food's unit). */
 fun portionMultiplier(amount: Double, meal: com.offlinelabs.nutcracker.data.model.Meal): Double = amount / baseServing(meal)
-
-/** Smallest serving multiplier the meal check-in accepts (the thumbwheel's lower bound). */
-const val MIN_SERVING_MULTIPLIER = 0.1
 
 /** The inputs of the exercise check-in. For cardio, [REPS] holds the minutes. */
 enum class ExerciseField { WEIGHT, REPS, SETS }
@@ -162,15 +169,19 @@ fun validateServingAmount(text: String): FieldError? =
 
 /**
  * Converts a manually typed amount (in the meal's serving unit) to a serving multiplier, or null
- * if the text isn't a valid positive number. Never returns less than [MIN_SERVING_MULTIPLIER].
+ * if the text isn't a valid positive number. Small amounts are kept as typed.
  * A non-positive [baseServing] is treated as 1.
  */
 fun amountToMultiplier(amountText: String, baseServing: Double): Double? {
     if (validateServingAmount(amountText) != null) return null
     val amount = parseDecimal(amountText) ?: return null
     val base = if (baseServing > 0) baseServing else 1.0
-    return maxOf(MIN_SERVING_MULTIPLIER, amount / base)
+    return amount / base
 }
+
+/** "1.5" as before, but with up to three decimals below 0.1, so a small amount doesn't read "0.0". */
+internal fun servingMultiplierText(multiplier: Double, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    if (multiplier < 0.1) formatDecimal(multiplier, locale, 3) else String.format(locale, "%.1f", multiplier)
 
 /** The amount in the meal's serving unit for a [multiplier]. */
 fun multiplierToAmount(multiplier: Double, baseServing: Double): Double {
