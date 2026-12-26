@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
@@ -107,13 +108,15 @@ fun LazyItemScope.DraggableListRow(
     onMoveDown: (() -> Unit)? = null,
     content: @Composable (handleModifier: Modifier) -> Unit
 ) {
+    // The drag gesture outlives recompositions: without this, a later drag would save the order of an old list
+    val currentOnDragStopped by rememberUpdatedState(onDragStopped)
     ReorderableItem(state, key = key, enabled = enabled) { isDragging ->
         val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "dragElevation")
         val haptics = LocalHapticFeedback.current
         val handleModifier = if (enabled) {
             Modifier.draggableHandle(
                 onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                onDragStopped = { onDragStopped() }
+                onDragStopped = { currentOnDragStopped() }
             )
         } else {
             Modifier
@@ -137,7 +140,7 @@ fun LazyItemScope.DraggableListRow(
                     if (enabled) {
                         Modifier.longPressDraggableHandle(
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                            onDragStopped = { onDragStopped() }
+                            onDragStopped = { currentOnDragStopped() }
                         )
                     } else {
                         Modifier
