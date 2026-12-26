@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-26
+
+### Added
+- The food check-in dialog shows the food's meal types as tags, so you choose which meal a check-in belongs to; a food with only one has it selected already. They also show when editing a check-in, to move it to another meal
+- The nutrition preview of a food from Open Food Facts lists fiber and salt too, and shows "—" for values Open Food Facts doesn't have
+- In the Food and Exercise lists, the heading of the current group (meal type, NOVA, routine, muscle...) stays at the top while you scroll
+- Long-press a value box in the Food and Exercise lists (amount, weight, reps, minutes) to type the value instead of turning the wheel
+- Workout mode shows your max weight discreetly next to the weight
+
+### Changed
+- Searching Open Food Facts happens when you press Search instead of on every pause in typing. Recent searches are remembered for a while, each search shows more results, and the app stays below the limit of searches per minute
+- When Open Food Facts is busy, the app shows a countdown and tries once more by itself before showing an error
+- Requests to Open Food Facts no longer include the phone's model
+- An exercise checked in outside a routine no longer ticks that exercise in your routines; only check-ins made in a routine count for it
+- In Settings, the backup option is titled "Save to Google account", and the last section is now "Information" and includes the app version
+- The titles of the values in workout mode (reps, weight) are centered
+- Workout mode shows the exercise's pictures whole instead of cropped, and its instructions in full
+
+### Fixed
+- A food checked in without a meal type showed as checked in under every meal it belongs to; it now shows once, under the food's first meal type
+- Changing the amount of a checked-in food with the wheel could look saved but go back to the old value
+- Adding a food from Open Food Facts with a unit other than g or ml saved wrong nutrition values (1 kg counted as 1 g). Slices, pieces and portions are no longer offered there, since Open Food Facts doesn't say what they weigh
+- Amounts below a tenth of a serving were raised to it (5 g of a food with a 100 g serving was saved as 10 g), and amounts in g or ml were shown without their decimals
+- Dragging the same row a second time to reorder a list could lose the new order
+- Some foods from Open Food Facts showed up without a name
+- Scrolling the search results could stop loading more although Open Food Facts had many left
+
 ## [2.3.1] - 2026-12-21
 
 ### Added
