@@ -346,6 +346,7 @@ fun WorkoutScreen(
     }
 
     val gyms by remember(app) { app.foodLogRepository.getVisibleGyms() }.collectAsStateWithLifecycle(emptyList())
+    val maxWeights by remember(app) { app.foodLogRepository.getMaxWeights() }.collectAsStateWithLifecycle(emptyMap())
     val workoutGymId = current.gymId
     val actions = remember(controller, onNavigateBack, onFinished, gyms, exerciseFlow, workoutGymId) {
         WorkoutActions(
@@ -410,6 +411,7 @@ fun WorkoutScreen(
         onBack = onNavigateBack,
         prefs = WorkoutUiPrefs(tempoUp, tempoDown, holdTop, holdBottom, paceMotion, keepScreenOn, sound, vibrate),
         paceOnRight = settings.scrollHand == ScrollHand.RIGHT,
+        maxWeights = maxWeights,
         topBarActions = topBarActions
     )
 }
@@ -466,6 +468,8 @@ fun WorkoutContent(
     prefs: WorkoutUiPrefs = WorkoutUiPrefs(),
     /** Side of the screen the pace bar sits on (the scrolling thumb's side). */
     paceOnRight: Boolean = true,
+    /** Heaviest logged weight (kg) per exercise id. */
+    maxWeights: Map<Long, Double> = emptyMap(),
     topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val now by rememberSecondClock(state)
@@ -546,7 +550,7 @@ fun WorkoutContent(
                         ) {
                             Column(dim, verticalArrangement = Arrangement.spacedBy(CardShapeGap)) {
                                 DoneNextCard(state, actions, ::openEdit)
-                                SetAndValues(state, now, actions, ::openEdit)
+                                SetAndValues(state, now, maxWeights, actions, ::openEdit)
                                 ExerciseMedia(state, exerciseImageService)
                             }
                         }
@@ -561,7 +565,7 @@ fun WorkoutContent(
                         Column(dim, verticalArrangement = Arrangement.spacedBy(CardShapeGap)) {
                             PhaseCard(state, now, actions, openRestEdit, skippedCount) { showJumpList = true }
                             DoneNextCard(state, actions, ::openEdit)
-                            SetAndValues(state, now, actions, ::openEdit)
+                            SetAndValues(state, now, maxWeights, actions, ::openEdit)
                             ExerciseMedia(state, exerciseImageService)
                         }
                     }
@@ -1117,6 +1121,7 @@ private fun RestChips(
 private fun SetAndValues(
     state: WorkoutState,
     now: Long,
+    maxWeights: Map<Long, Double>,
     actions: WorkoutActions,
     onEdit: (Int) -> Unit
 ) {
@@ -1200,6 +1205,7 @@ private fun SetAndValues(
                 onMinus = { actions.onAdjust(0, -WEIGHT_STEP_KG) },
                 onPlus = { actions.onAdjust(0, WEIGHT_STEP_KG) },
                 onEdit = { onEdit(EDIT_WEIGHT) },
+                note = maxWeights[item.exerciseId]?.takeIf { it > 0 }?.let { stringResource(R.string.max_weight_display, formatDecimal(it)) },
                 buttonSize = 48.dp,
                 valueSize = 36.sp,
                 minValueSize = 18.sp
@@ -1256,6 +1262,8 @@ private fun ValueStepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     onEdit: () -> Unit,
+    /** A discreet extra at the end of the title line. */
+    note: String? = null,
     buttonSize: Dp = 52.dp,
     valueSize: TextUnit = 40.sp,
     minValueSize: TextUnit = 20.sp
@@ -1269,13 +1277,18 @@ private fun ValueStepper(
         colors = CardDefaults.cardColors(containerColor = accent.section)
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall,
-                color = accent.contentSecondary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Equal space on both sides keeps the title centred with or without a note
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                Text(text = label, style = MaterialTheme.typography.titleSmall, color = accent.contentSecondary)
+                Text(
+                    text = note.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent.contentSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FilledIconButton(onClick = onMinus, modifier = Modifier.size(buttonSize), colors = buttonColors) {
                     Icon(
@@ -1611,14 +1624,14 @@ private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseIma
             ExerciseImageSlideshow(
                 imagePaths = item.imagePaths,
                 exerciseImageService = exerciseImageService,
-                height = 160.dp,
+                wholeImages = true,
                 autoAdvanceMillis = 4_000L,
                 recoveryExerciseId = item.exerciseId,
                 recoveryName = item.name
             )
         }
         if (item.instructions.isNotEmpty()) {
-            InstructionsCard(instructions = item.instructions, maxListHeight = 96.dp)
+            InstructionsCard(instructions = item.instructions)
         }
     }
 }
