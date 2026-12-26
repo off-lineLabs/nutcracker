@@ -174,8 +174,7 @@ interface FoodLogRepository {
     suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double)
     /**
      * Removes the logs of [exerciseId] on [date] (yyyy-MM-dd) with their sets and returns them, so
-     * they can be restored: with [routineId] those of that routine and those without one,
-     * otherwise all of them.
+     * they can be restored: with [routineId] only those of that routine, otherwise all of them.
      */
     suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long? = null): List<LoggedSession>
     /** Removes a day's check-ins of [exerciseId] that stood in for [slotExerciseId] under [routineId]. */
@@ -224,12 +223,7 @@ interface FoodLogRepository {
     fun observeRoutineLastCheckIns(): Flow<List<RoutineLastCheckIn>>
     /** The newest routine check-in at any gym (hidden routines and gyms included). */
     fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?>
-    /**
-     * Removes the check-ins of [mealId] on [date] and returns them, so they can be restored: only
-     * those checked in under the meal type [categoryId] when given, otherwise all of them.
-     */
-    suspend fun removeMealCheckIns(mealId: Long, date: String, categoryId: Long? = null): List<MealCheckIn>
-    /** Puts back check-ins removed by [removeMealCheckIns] (same ids). */
+    /** Puts back removed or changed check-ins (same ids), for Undo. */
     suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>)
     /** Serving multiplier of each meal's most recent check-in; meals never checked in are absent. */
     fun getLastServings(): Flow<Map<Long, Double>>
@@ -240,6 +234,10 @@ interface FoodLogRepository {
     fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>>
     fun getRecentExerciseLogs(limit: Int = 10): Flow<List<ExerciseLog>>
     fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?>
+    /** Every check-in of these exercises, oldest first. */
+    fun getLogsForExercises(exerciseIds: List<Long>): Flow<List<ExerciseLog>>
+    /** Sets the note of one check-in (null removes it) and nothing else. */
+    suspend fun updateExerciseLogNote(logId: Long, note: String?)
     fun getMaxWeightForExercise(exerciseId: Long): Flow<Double?>
     /** Heaviest logged weight per exercise id; exercises never logged are absent. */
     fun getMaxWeights(): Flow<Map<Long, Double>>
@@ -551,8 +549,6 @@ class OfflineFoodLogRepository(
         workoutDao.observeRoutineDayCompletions().map { routineLastDoneCheckIns(it) }
     override fun observeLastRoutineCheckIn(): Flow<LastRoutineCheckIn?> =
         workoutDao.observeRoutineDayCompletions().map { lastWorkoutOfDays(it) }
-    override suspend fun removeMealCheckIns(mealId: Long, date: String, categoryId: Long?): List<MealCheckIn> =
-        mealCheckInDao.removeCheckInsForMealOnDate(mealId, date, categoryId)
     override suspend fun restoreMealCheckIns(checkIns: List<MealCheckIn>) {
         checkIns.forEach { mealCheckInDao.insertMealCheckIn(it) }
     }
@@ -566,6 +562,8 @@ class OfflineFoodLogRepository(
     override fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>> = exerciseLogDao.getDailyExerciseSummary(date)
     override fun getRecentExerciseLogs(limit: Int): Flow<List<ExerciseLog>> = exerciseLogDao.getRecentLogs(limit)
     override fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?> = exerciseLogDao.getLastLogForExercise(exerciseId)
+    override fun getLogsForExercises(exerciseIds: List<Long>): Flow<List<ExerciseLog>> = exerciseLogDao.getLogsForExercises(exerciseIds)
+    override suspend fun updateExerciseLogNote(logId: Long, note: String?) = exerciseLogDao.updateNote(logId, note)
     override fun getMaxWeightForExercise(exerciseId: Long): Flow<Double?> = exerciseLogDao.getMaxWeightForExercise(exerciseId)
     override fun getMaxWeights(): Flow<Map<Long, Double>> = exerciseLogDao.getMaxWeights()
     override fun getDailyExerciseCalories(date: String): Flow<Double> = exerciseLogDao.getDailyExerciseCalories(date)

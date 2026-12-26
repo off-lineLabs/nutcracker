@@ -43,34 +43,6 @@ interface MealCheckInDao {
     @Query("SELECT * FROM meal_check_ins WHERE mealId <= 0 ORDER BY id ASC")
     suspend fun getCheckInsWithInvalidMeal(): List<MealCheckIn>
 
-    @Query("SELECT * FROM meal_check_ins WHERE mealId = :mealId AND checkInDate = :date")
-    suspend fun getCheckInsForMealOnDate(mealId: Long, date: String): List<MealCheckIn>
-
-    @Query("DELETE FROM meal_check_ins WHERE mealId = :mealId AND checkInDate = :date")
-    suspend fun deleteCheckInsForMealOnDate(mealId: Long, date: String)
-
-    // A check-in without a meal type counts for every meal type group, so it goes too
-    @Query("SELECT * FROM meal_check_ins WHERE mealId = :mealId AND checkInDate = :date AND (mealCategoryId = :categoryId OR mealCategoryId IS NULL)")
-    suspend fun getCheckInsForMealInCategoryOnDate(mealId: Long, date: String, categoryId: Long): List<MealCheckIn>
-
-    @Query("DELETE FROM meal_check_ins WHERE mealId = :mealId AND checkInDate = :date AND (mealCategoryId = :categoryId OR mealCategoryId IS NULL)")
-    suspend fun deleteCheckInsForMealInCategoryOnDate(mealId: Long, date: String, categoryId: Long)
-
-    /**
-     * Removes [mealId]'s check-ins of [date] and returns them (for undo). With [categoryId]: those
-     * checked in under that meal type plus those without one (they show in every meal type
-     * group); otherwise all of them.
-     */
-    @Transaction
-    suspend fun removeCheckInsForMealOnDate(mealId: Long, date: String, categoryId: Long?): List<MealCheckIn> {
-        return if (categoryId == null) {
-            getCheckInsForMealOnDate(mealId, date).also { deleteCheckInsForMealOnDate(mealId, date) }
-        } else {
-            getCheckInsForMealInCategoryOnDate(mealId, date, categoryId)
-                .also { deleteCheckInsForMealInCategoryOnDate(mealId, date, categoryId) }
-        }
-    }
-
     /** Meals that recipe check-ins (notes "recipe:<id>") point at: hidden nutrition snapshots. */
     @Query("SELECT DISTINCT mealId FROM meal_check_ins WHERE notes LIKE 'recipe:%'")
     fun getRecipeSnapshotMealIds(): Flow<List<Long>>

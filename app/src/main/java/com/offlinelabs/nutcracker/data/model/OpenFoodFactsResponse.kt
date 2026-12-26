@@ -217,18 +217,24 @@ data class SearchResponse(
 )
 
 // Extension functions for language-aware display
+/** The first text that isn't blank: Open Food Facts sends "" for translations nobody filled in. */
+private fun firstFilled(vararg texts: String?): String? = texts.firstOrNull { !it.isNullOrBlank() }
+
+/** Whether the product has a name in any of the languages the app shows. */
+fun Product.hasName(): Boolean = firstFilled(productName, productNameEn, productNameEs, productNamePt) != null
+
 fun Product.getLocalizedProductName(userLanguage: com.offlinelabs.nutcracker.data.AppLanguage): String {
     return when (userLanguage) {
-        com.offlinelabs.nutcracker.data.AppLanguage.SPANISH -> productNameEs ?: productNameEn ?: productName ?: "Unknown"
-        com.offlinelabs.nutcracker.data.AppLanguage.PORTUGUESE -> productNamePt ?: productNameEn ?: productName ?: "Unknown"
-        com.offlinelabs.nutcracker.data.AppLanguage.ENGLISH -> productNameEn ?: productName ?: "Unknown"
-    }
+        com.offlinelabs.nutcracker.data.AppLanguage.SPANISH -> firstFilled(productNameEs, productNameEn, productName, productNamePt)
+        com.offlinelabs.nutcracker.data.AppLanguage.PORTUGUESE -> firstFilled(productNamePt, productNameEn, productName, productNameEs)
+        com.offlinelabs.nutcracker.data.AppLanguage.ENGLISH -> firstFilled(productNameEn, productName, productNameEs, productNamePt)
+    } ?: "Unknown"
 }
 
 fun Product.getLocalizedIngredientsText(userLanguage: com.offlinelabs.nutcracker.data.AppLanguage): String? {
     return when (userLanguage) {
-        com.offlinelabs.nutcracker.data.AppLanguage.SPANISH -> ingredientsTextEs ?: ingredientsTextEn ?: ingredientsText
-        com.offlinelabs.nutcracker.data.AppLanguage.PORTUGUESE -> ingredientsTextPt ?: ingredientsTextEn ?: ingredientsText
-        com.offlinelabs.nutcracker.data.AppLanguage.ENGLISH -> ingredientsTextEn ?: ingredientsText
+        com.offlinelabs.nutcracker.data.AppLanguage.SPANISH -> firstFilled(ingredientsTextEs, ingredientsTextEn, ingredientsText)
+        com.offlinelabs.nutcracker.data.AppLanguage.PORTUGUESE -> firstFilled(ingredientsTextPt, ingredientsTextEn, ingredientsText)
+        com.offlinelabs.nutcracker.data.AppLanguage.ENGLISH -> firstFilled(ingredientsTextEn, ingredientsText)
     }
 }

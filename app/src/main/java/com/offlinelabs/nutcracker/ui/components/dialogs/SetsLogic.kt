@@ -22,19 +22,18 @@ data class DayLog(
 
 /**
  * Whether [log] counts for a row of [exerciseId] in a routine group ([routineId] set): made under
- * that routine for the row's own slot ([slotExerciseId], the row's original exercise) or without a
- * routine. Outside routine groups every log of the exercise counts.
+ * that routine for the row's own slot ([slotExerciseId], the row's original exercise); a check-in
+ * without a routine counts in none. Outside routine groups every log of the exercise counts.
  */
 private fun DayLog.countsFor(exerciseId: Long, routineId: Long?, slotExerciseId: Long): Boolean =
     this.exerciseId == exerciseId && (
-        routineId == null || this.routineId == null ||
+        routineId == null ||
             (this.routineId == routineId && (routineSlotExerciseId ?: slotExerciseId) == slotExerciseId)
         )
 
 /**
  * The check-in that a row's sets go into: the exercise's latest of the day. In a routine group
- * ([routineId] set) only one made under that routine (for the row's [slotExerciseId]) or without a
- * routine counts.
+ * ([routineId] set) only one made under that routine (for the row's [slotExerciseId]) counts.
  */
 fun sessionLog(dayLogs: List<DayLog>, exerciseId: Long, routineId: Long?, slotExerciseId: Long = exerciseId): DayLog? =
     dayLogs.filter { it.countsFor(exerciseId, routineId, slotExerciseId) }
@@ -70,7 +69,7 @@ fun setsTick(doneCount: Int, planned: Int): SetsTick = when {
  * What the Exercise tab's box shows under it: the "HH:mm" of the exercise's first check-in of the
  * day (a set's own tick time when it has one), with "…" appended when check-ins or sets were done
  * at different times. Null when nothing is logged. In a routine group ([routineId] set) only
- * check-ins made under it or without a routine count, as for [sessionLog].
+ * check-ins made under it count, as for [sessionLog].
  */
 fun exerciseDayTime(
     dayLogs: List<DayLog>,

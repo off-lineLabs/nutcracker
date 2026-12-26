@@ -43,6 +43,7 @@ import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.ExercisePickerContent
 import com.offlinelabs.nutcracker.ui.components.dialogs.MealPickerContent
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypesOf
 import com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan
 import com.offlinelabs.nutcracker.ui.components.dialogs.toMealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.quickCheckIn
@@ -144,14 +145,13 @@ internal fun DashboardState.ExerciseTab() {
         bottomContentPadding = 96.dp,
         onAddExercise = { showAddExerciseDialog = true },
         onSearchExternal = { navigator.navigate(Screen.ExerciseSearch) },
-        onSelectExercise = { exercise -> showUnifiedExerciseDetailDialog = exercise },
+        onSelectExercise = { target -> showUnifiedExerciseDetailDialog = target },
         onEditExercise = { exercise ->
             selectedExerciseForEdit = exercise
             showAddExerciseDialog = true
         },
         controlsFirst = controlsFirst,
         checkedInIds = remember(dailyExerciseLogs) { dailyExerciseLogs.map { it.exerciseId }.toSet() },
-        checkedInRoutineKeys = remember(dailyExerciseLogs) { dailyExerciseLogs.map { it.exerciseId to it.routineId }.toSet() },
         maxWeights = exerciseMaxWeights,
         lastReps = exerciseLastReps,
         onQuickCheckIn = { exercise, value, reps, routineId, slot -> quickCheckInExercise(exercise, value, reps, routineId, slot) },
@@ -237,7 +237,7 @@ private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Doubl
 
 /**
  * Unticking removes that day's check-ins of the exercise, with Undo: in a routine group the ones
- * made under that routine (and those without one, which show there too), elsewhere all of them.
+ * made under that routine, elsewhere all of them.
  */
 private fun DashboardState.removeDayCheckIns(exercise: Exercise, routineId: Long?, slotExerciseId: Long? = null) {
     coroutineScope.launch {
@@ -318,8 +318,12 @@ private fun DashboardState.checkInExerciseSets(exercise: Exercise, sessionLogId:
     }
 }
 
-/** Quick check-in of a food from its row: the portion wheel, on the day shown, under the group's meal type. */
+/**
+ * Quick check-in of a food from its row: the portion wheel, on the day shown, under the group's meal
+ * type, or else the food's own when it has exactly one.
+ */
 private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Double, mealCategoryId: Long?) {
+    val type = mealCategoryId ?: mealTypesOf(meal.id, mealCategories, mealCategoryLinks).singleOrNull()?.id
     coroutineScope.launch {
         try {
             foodLogRepository.insertMealCheckIn(
@@ -327,7 +331,7 @@ private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Doubl
                     mealId = meal.id,
                     servingSize = servingMultiplier,
                     customDateTime = newCheckInDateTime(),
-                    mealCategoryId = mealCategoryId
+                    mealCategoryId = type
                 )
             )
             showCheckInLoggedSnackbar(context.getString(R.string.check_in_completed_success))

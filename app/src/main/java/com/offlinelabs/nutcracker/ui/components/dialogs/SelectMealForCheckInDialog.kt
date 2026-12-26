@@ -55,7 +55,12 @@ import com.offlinelabs.nutcracker.ui.components.AddActionSheet
 import com.offlinelabs.nutcracker.ui.components.EmptyState
 import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
+import com.offlinelabs.nutcracker.ui.components.LocalValueEditing
+import com.offlinelabs.nutcracker.ui.components.ValueEdit
+import com.offlinelabs.nutcracker.ui.components.ValueInputKind
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
+import com.offlinelabs.nutcracker.ui.components.amountDecimals
+import com.offlinelabs.nutcracker.ui.components.rememberEditedRowKeeper
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.ui.layout.layout
@@ -65,7 +70,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
-import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeaderHeight
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
 import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
@@ -107,8 +113,8 @@ fun MealPickerContent(
     /** Rows put their controls (the amount box) on the left, away from a scrolling right thumb. */
     controlsFirst: Boolean = false,
     /**
-     * The check-ins of the day shown. A meal type group counts its own and those without a type,
-     * other groups all of them ([groupDayLogs]).
+     * The check-ins of the day shown. A meal type group counts its own (a food's first group also
+     * those without one of its types), other groups all of them ([groupDayLogs]).
      */
     dayCheckIns: List<MealCheckIn> = emptyList(),
     /** Serving multiplier of each food's last check-in (where its wheel starts outside meal types). */
@@ -180,15 +186,23 @@ fun MealPickerContent(
 
     val reorder = rememberGroupedReorderState(groups, prefix = "meal") { it.id }
     val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    val editedRow = rememberEditedRowKeeper(lazyListState)
+    // A drag auto-scrolls from below a stuck group heading
+    val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
+    val reorderableState = rememberReorderableLazyListState(
+        lazyListState,
+        scrollThresholdPadding = PaddingValues(top = stuckHeight)
+    ) { from, to ->
         reorder.move(from.key, to.key)
     }
     // Only one row's swipe panel is open at a time, and one row's log list
     var openRowKey by remember { mutableStateOf<String?>(null) }
-    var expandedRowKey by remember { mutableStateOf<String?>(null) }
+    var expandedRowKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
     // two. They survive rows scrolling out of view (reset when the tab leaves composition).
     val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
+    // Each food's meal types in order: the first group takes the check-ins without a type of its own
+    val typeIds = remember(groups) { mealTypeIdsByMeal(groups) }
 
     // One food row (and its log list) under [categoryId]; hidden foods pass [onRestore] and are
     // logged without a meal type like the ungrouped view
@@ -199,13 +213,14 @@ fun MealPickerContent(
                 meal,
                 wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
             )
-            val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
+            val types = typeIds[meal.id].orEmpty()
+            val logs = remember(dayCheckIns, meal.id, categoryId, types) { groupDayLogs(dayCheckIns, meal.id, categoryId, types) }
             val portion = portions[portionKey] ?: start
             val expanded = logs.count > 0 && expandedRowKey == rowKey
             val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
                 logUpdateMultiplier(amount, log, meal)?.let { onUpdateCheckIn(log, it) }
             }
-            Column {
+            CompositionLocalProvider(LocalValueEditing provides editedRow(rowKey)) { Column {
                 MealRow(
                     meal = meal,
                     controlsFirst = controlsFirst,
@@ -251,7 +266,7 @@ fun MealPickerContent(
                         onLogAgain = { onQuickCheckIn(meal, amountToLogMultiplier(start, meal), categoryId) }
                     )
                 }
-            }
+            } }
         }
 
     // Rows span the full width; the other items keep the screen's side padding
@@ -300,12 +315,10 @@ fun MealPickerContent(
             }
             reorder.groups.forEach { group ->
                 group.title?.let { title ->
-                    item(key = "meal_header_${group.key}") {
-                        ListGroupHeader(groupTitleText(title), Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp))
-                    }
+                    stickyGroupHeader("meal_header_${group.key}") { groupTitleText(title) }
                 }
                 val draggable = canReorder(group)
-                // A meal type group counts the check-ins made under it and those without a type
+                // A meal type group counts the check-ins made under it (see groupDayLogs)
                 val categoryId = group.mealCategoryId
                 items(group.items, key = { reorder.itemKey(group.key, it) }) { meal ->
                     val rowKey = reorder.itemKey(group.key, meal)
@@ -329,12 +342,7 @@ fun MealPickerContent(
                 }
             }
             if (showHidden && hiddenMeals.isNotEmpty()) {
-                item(key = "hidden_header") {
-                    ListGroupHeader(
-                        stringResource(R.string.group_hidden),
-                        Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp)
-                    )
-                }
+                stickyGroupHeader("hidden_header") { stringResource(R.string.group_hidden) }
                 items(hiddenMeals, key = { "hidden_${it.id}" }) { meal ->
                     mealEntry(meal, null, "hidden_${meal.id}", false, Modifier) { onRestoreMeal(meal) }
                 }
@@ -477,6 +485,7 @@ private fun MealRow(
                         onValueChange = onPortionChange,
                         unit = unit,
                         contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(portion), unit),
+                        edit = amountEdit(meal, unit),
                         width = amountWidth,
                         inlineUnit = true
                     )
@@ -649,6 +658,16 @@ private fun novaLevelName(group: Int): Int = when (group) {
     else -> R.string.nova_level_4
 }
 
+/** How a food's amount box is typed. */
+@Composable
+private fun amountEdit(meal: Meal, unit: String) = ValueEdit(
+    kind = ValueInputKind.AMOUNT,
+    title = stringResource(R.string.value_edit_amount, meal.name),
+    label = stringResource(R.string.amount),
+    unit = unit,
+    maxDecimals = amountDecimals(meal.servingSize_unit)
+)
+
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
  * on is passed to [onUpdate] once it closes (so turning it writes one change, with one Undo).
@@ -673,6 +692,7 @@ private fun LogAmountPicker(
         onValueChange = { pending = it },
         unit = unit,
         contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(pending), unit),
+        edit = amountEdit(meal, unit),
         width = width,
         height = height,
         inlineUnit = inlineUnit,

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Favorite
@@ -237,7 +238,7 @@ fun SettingsScreen(
                                 text = stringResource(R.string.settings_cloud_backup_switch),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = appTextPrimaryColor(),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).padding(end = 16.dp)
                             )
                             Switch(checked = settingsManager.cloudBackupEnabled, onCheckedChange = null)
                         }
@@ -260,21 +261,12 @@ fun SettingsScreen(
                     }
                 }
 
-                // App Version Section
+                // Information Section: links, version and terms
                 item {
                     SettingsSection(
-                        title = stringResource(R.string.app_version)
+                        title = stringResource(R.string.information)
                     ) {
-                        AppVersionInfo()
-                    }
-                }
-                
-                // Legal Information Section
-                item {
-                    SettingsSection(
-                        title = stringResource(R.string.legal_information)
-                    ) {
-                        LegalInformation(
+                        AppInformation(
                             onTermsClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.TERMS.key)) },
                             onPrivacyClick = { navigator.navigate(Screen.LegalDoc(LegalDocumentType.PRIVACY.key)) }
                         )
@@ -587,7 +579,7 @@ private fun DatabaseButton(
 }
 
 @Composable
-private fun AppVersionInfo() {
+private fun appVersionText(): String {
     val context = LocalContext.current
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
     val versionName = packageInfo.versionName ?: "1.0"
@@ -597,23 +589,18 @@ private fun AppVersionInfo() {
         @Suppress("DEPRECATION")
         packageInfo.versionCode
     }
-    
-    Text(
-        text = stringResource(R.string.version_info, versionName, versionCode),
-        color = appTextSecondaryColor(),
-        fontSize = 14.sp
-    )
+    return stringResource(R.string.version_info, versionName, versionCode)
 }
 
 @Composable
-private fun LegalInformation(
+private fun AppInformation(
     onTermsClick: () -> Unit,
     onPrivacyClick: () -> Unit
 ) {
     val context = LocalContext.current
-    
+
     Column {
-        LegalItem(
+        InfoItem(
             title = stringResource(R.string.publisher_brand),
             icon = Icons.Filled.Info,
             isClickable = true,
@@ -622,17 +609,17 @@ private fun LegalInformation(
                 context.startActivity(intent)
             }
         )
-        LegalItem(
+        InfoItem(
             title = stringResource(R.string.privacy_policy),
             icon = Icons.Filled.Gavel,
             isClickable = true,
             onClick = onPrivacyClick
         )
-        LegalItem(
+        InfoItem(
             title = stringResource(R.string.license_info),
             icon = Icons.Filled.Balance
         )
-        LegalItem(
+        InfoItem(
             title = stringResource(R.string.github_repo),
             icon = Icons.Filled.Code,
             isClickable = true,
@@ -641,7 +628,11 @@ private fun LegalInformation(
                 context.startActivity(intent)
             }
         )
-        
+        InfoItem(
+            title = appVersionText(),
+            icon = Icons.Filled.Tag
+        )
+
         Spacer(modifier = Modifier.height(8.dp))
         
         // Terms of Use with special styling
@@ -669,7 +660,7 @@ private fun LegalInformation(
 }
 
 @Composable
-private fun LegalItem(
+private fun InfoItem(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     isClickable: Boolean = false,

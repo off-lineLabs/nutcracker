@@ -8,7 +8,7 @@ import org.junit.Test
 class SetsLogicTest {
 
     @Test
-    fun sessionLog_isTheLatestOfTheDay_inTheRoutineOrWithoutOne() {
+    fun sessionLog_isTheLatestOfTheDay_inTheRoutineOnly() {
         val logs = listOf(
             DayLog(1, exerciseId = 7, routineId = null, logDateTime = "2026-11-23 09:00:00"),
             DayLog(2, exerciseId = 7, routineId = 4, logDateTime = "2026-11-23 10:00:00"),
@@ -17,8 +17,26 @@ class SetsLogicTest {
         )
         assertEquals(3L, sessionLog(logs, 7, routineId = null)?.logId)
         assertEquals(2L, sessionLog(logs, 7, routineId = 4)?.logId)
-        assertEquals(1L, sessionLog(logs, 7, routineId = 9)?.logId)
+        assertNull(sessionLog(logs, 7, routineId = 9))
         assertNull(sessionLog(logs, 99, routineId = null))
+    }
+
+    @Test
+    fun checkInWithoutARoutine_countsInNoRoutine_butOutsideRoutines() {
+        val logs = listOf(DayLog(1, 7, null, "2026-11-23 09:00:00"))
+        val sets = mapOf(1L to listOf(ExerciseSet(logId = 1, setIndex = 0, weight = 50.0, reps = 5)))
+        assertNull(sessionLog(logs, 7, routineId = 4))
+        assertNull(exerciseDayTime(logs, sets, 7, 4))
+        assertEquals(1L, sessionLog(logs, 7, routineId = null)?.logId)
+        assertEquals("09:00", exerciseDayTime(logs, sets, 7, null))
+    }
+
+    @Test
+    fun checkInUnderOneRoutine_countsInThatRoutineOnly() {
+        val logs = listOf(DayLog(1, 7, 4, "2026-11-23 09:00:00"))
+        assertEquals(1L, sessionLog(logs, 7, routineId = 4)?.logId)
+        assertNull(sessionLog(logs, 7, routineId = 5))
+        assertNull(exerciseDayTime(logs, emptyMap(), 7, 5))
     }
 
     @Test

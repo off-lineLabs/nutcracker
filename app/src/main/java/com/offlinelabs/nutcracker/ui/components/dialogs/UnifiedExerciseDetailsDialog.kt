@@ -1,5 +1,12 @@
 ﻿package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
+import com.offlinelabs.nutcracker.ui.components.ExerciseNotesCard
+import com.offlinelabs.nutcracker.ui.components.ExerciseNotesTab
+import com.offlinelabs.nutcracker.ui.components.SessionNoteDialog
+import com.offlinelabs.nutcracker.ui.components.SessionNoteEdit
+import com.offlinelabs.nutcracker.ui.components.latestLog
+import kotlinx.coroutines.launch
 import com.offlinelabs.nutcracker.ui.components.categoryLabel
 import com.offlinelabs.nutcracker.ui.components.equipmentLabel
 import com.offlinelabs.nutcracker.ui.components.forceLabel
@@ -86,6 +93,12 @@ fun UnifiedExerciseDetailsDialog(
     // Target picked in the sheet, waiting for the "keep in sync?" answer
     var askSync by rememberSaveable { mutableStateOf(false) }
     var copyTarget by rememberSaveable { mutableStateOf<Long?>(null) }
+    val app = LocalContext.current.applicationContext as? FoodLogApplication
+    var notesTab by rememberSaveable { mutableStateOf(app?.settingsManager?.exerciseNotesTab ?: ExerciseNotesTab.NOTES) }
+    var noteEdit by rememberSaveable(stateSaver = SessionNoteEdit.NullableSaver) { mutableStateOf<SessionNoteEdit?>(null) }
+    val logs by produceState<List<ExerciseLog>?>(null, exercise.id, foodLogRepository) {
+        foodLogRepository?.getLogsForExercises(listOf(exercise.id))?.collect { value = it }
+    }
     
     // Auto-advance slideshow if there are multiple images
     LaunchedEffect(pagerState) {
@@ -135,6 +148,7 @@ fun UnifiedExerciseDetailsDialog(
                         ExerciseImageSlideshow(
                             imagePaths = imagePaths,
                             exerciseImageService = exerciseImageService,
+                            wholeImages = true,
                             recoveryExerciseId = exercise.id,
                             recoveryName = exercise.name
                         )
@@ -154,6 +168,20 @@ fun UnifiedExerciseDetailsDialog(
                     )
                 }
                 
+                item {
+                    ExerciseNotesCard(
+                        notes = exercise.notes,
+                        logs = logs,
+                        target = logs?.let(::latestLog),
+                        tab = notesTab,
+                        onTabChange = { notesTab = it; app?.settingsManager?.exerciseNotesTab = it },
+                        onEditNote = { noteEdit = it },
+                        noTargetText = stringResource(R.string.exercise_journal_no_check_in),
+                        // Like the cards around it
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+
                 if (onCopyToGym != null && copyTargets.isNotEmpty()) {
                     item {
                         // The theme's primary is navy on a navy surface in dark mode; the form
@@ -198,6 +226,15 @@ fun UnifiedExerciseDetailsDialog(
             AppDialogDismissButton(onClick = onBack, text = stringResource(R.string.close))
         }
     )
+
+    noteEdit?.let { edit ->
+        SessionNoteDialog(
+            edit = edit,
+            // App scope: the note is saved even if the dialog closes right away
+            onSave = { logId, note -> foodLogRepository?.let { repo -> app?.appScope?.launch { repo.updateExerciseLogNote(logId, note) } } },
+            onDismiss = { noteEdit = null }
+        )
+    }
 
     if (showCopyPicker && onCopyToGym != null) {
         GymPickerSheet(
@@ -376,21 +413,6 @@ private fun PersonalDataCard(
             }
             alternativeName?.let {
                 PersonalDataRow(stringResource(R.string.exercise_alt_label), it, contrastingTextColor, icon = Icons.Filled.AltRoute)
-            }
-
-            exercise.notes?.takeIf { it.isNotBlank() }?.let { notes ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.notes_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = contrastingTextColor.copy(alpha = 0.7f)
-                )
-                Text(
-                    text = notes,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contrastingTextColor
-                )
             }
         }
     }

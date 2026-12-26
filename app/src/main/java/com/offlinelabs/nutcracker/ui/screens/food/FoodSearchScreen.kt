@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,19 +45,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +92,8 @@ import com.offlinelabs.nutcracker.data.service.FoodLookupError
 import com.offlinelabs.nutcracker.data.service.FoodLookupErrorClassifier
 import com.offlinelabs.nutcracker.data.service.FoodSearchThrottle
 import com.offlinelabs.nutcracker.data.service.OpenFoodFactsService
+import com.offlinelabs.nutcracker.data.service.SearchProgress
+import com.offlinelabs.nutcracker.data.service.mergeSearchPages
 import com.offlinelabs.nutcracker.ui.components.AppTopBar
 import com.offlinelabs.nutcracker.ui.components.dialogs.FoodInfoDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.ServingSizeDialog
@@ -100,38 +101,8 @@ import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoriesDialo
 import com.offlinelabs.nutcracker.ui.navigation.AppNavigator
 import com.offlinelabs.nutcracker.ui.navigation.Screen
 import com.offlinelabs.nutcracker.util.logger.AppLogger
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
-private const val PAGE_SIZE = 10
-
-/**
- * What the search screen shows. The query and the filter are saved across rotation; the results
- * live as long as the screen does, so Food Info and the serving size dialog (shown over it) can
- * come and go without losing them (E-020).
- */
-@Stable
-internal class FoodSearchState(query: String = "", wholeFoodsOnly: Boolean = false) {
-    var query by mutableStateOf(query)
-    var wholeFoodsOnly by mutableStateOf(wholeFoodsOnly)
-    var results by mutableStateOf<List<Product>>(emptyList())
-    var isLoading by mutableStateOf(false)
-    var isLoadingMore by mutableStateOf(false)
-    var hasSearched by mutableStateOf(false)
-    /** Why the last search failed (never [FoodLookupError.NotFound]: that is an empty result). */
-    var error by mutableStateOf<FoodLookupError?>(null)
-
-    /** Bumped by Retry so the search runs again for the same query. */
-    var retryTick by mutableIntStateOf(0)
-
-    companion object {
-        val Saver: Saver<FoodSearchState, Any> = listSaver(
-            save = { listOf(it.query, it.wholeFoodsOnly) },
-            restore = { FoodSearchState(it[0] as String, it[1] as Boolean) }
-        )
-    }
-}
 
 private fun AppLanguage.searchCode(): String = when (this) {
     AppLanguage.SPANISH -> "es"
@@ -140,10 +111,11 @@ private fun AppLanguage.searchCode(): String = when (this) {
 }
 
 /**
- * Runs the debounced search for [state]'s query: the first page after a pause in typing, then
- * further pages only when the user scrolls near the end of the list (up to [FoodSearchThrottle.MAX_PAGES]),
- * so a query doesn't fire several requests at a rate-limited server. Cancelled (with any paging)
- * when the query or filter changes.
+ * Runs the search [state] submitted: the first page (and one more when that leaves almost nothing
+ * to show), then further pages only when the user scrolls near the end of the list (up to
+ * [FoodSearchThrottle.MAX_PAGES]). Cancelled, with any waiting, by the next search. After rotation
+ * the pages come back from the service's cache. The "whole foods" filter isn't a key: it only
+ * changes what is shown.
  */
 @Composable
 private fun SearchEffect(
@@ -154,82 +126,71 @@ private fun SearchEffect(
     listState: LazyListState
 ) {
     val context = LocalContext.current
-    LaunchedEffect(state.query, state.wholeFoodsOnly, state.retryTick, offline) {
-        if (offline || state.query.isBlank()) {
-            // Fully offline mode shows a notice instead of searching
-            state.results = emptyList()
-            state.hasSearched = false
-            state.error = null
-            state.isLoading = false
-            state.isLoadingMore = false
-            return@LaunchedEffect
-        }
-        if (!FoodSearchThrottle.isSearchable(state.query)) return@LaunchedEffect
-        delay(FoodSearchThrottle.DEBOUNCE_MS)
-        val query = state.query.trim()
-        state.isLoading = true
+    LaunchedEffect(state.submittedQuery, state.submitId, offline) {
+        val query = state.submittedQuery ?: return@LaunchedEffect
+        // Fully offline mode shows a notice instead of searching
+        if (offline) return@LaunchedEffect
+        val code = language.searchCode()
         state.isLoadingMore = false
-        state.error = null
-        state.results = emptyList()
-        var lastPageFull = false
-        try {
-            service.searchProducts(
-                searchTerms = query,
-                pageSize = PAGE_SIZE,
-                languageCode = language.searchCode(),
-                wholeFoodsOnly = state.wholeFoodsOnly,
-                requireCompleteNutrition = true
-            ).fold(
-                onSuccess = { response ->
-                    val products = response.products.filter { it.productName != null }
-                    state.results = products
-                    lastPageFull = products.size >= PAGE_SIZE
-                },
+
+        suspend fun loadNextPage() {
+            state.isLoadingMore = true
+            // Silent: a failure keeps the results already shown
+            val next = service.searchProducts(query, code, page = state.pages.size + 1).getOrNull()
+            if (next != null) state.pages = state.pages + next else state.pagingFailed = true
+            state.isLoadingMore = false
+        }
+
+        if (state.needsRequest) {
+            service.searchProducts(query, code, onProgress = { state.progress = it }).fold(
+                onSuccess = { state.pages = listOf(it) },
                 onFailure = { error ->
                     AppLogger.exception("FoodSearch", "Food search failed", error, mapOf("query" to query))
                     state.error = FoodLookupErrorClassifier.classify(error, NetworkStatus.hasInternet(context))
                         .takeIf { it != FoodLookupError.NotFound } ?: FoodLookupError.Other
                 }
             )
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLogger.exception("FoodSearch", "Food search failed", e, mapOf("query" to query))
-            state.error = FoodLookupErrorClassifier.classify(e, NetworkStatus.hasInternet(context))
-        } finally {
-            state.hasSearched = true
+            state.needsRequest = false
+            state.progress = SearchProgress.Requesting
+            val first = state.pages.firstOrNull()
+            if (first != null && FoodSearchThrottle.shouldLoadExtraPage(
+                    visibleResults(state, service).size, first.hasMore, state.pages.size
+                )
+            ) {
+                // Set before isLoading is cleared, so "no results" doesn't flash in between
+                state.isLoadingMore = true
+                state.isLoading = false
+                loadNextPage()
+            }
             state.isLoading = false
+        } else if (state.pages.isEmpty()) {
+            state.pages = (1..FoodSearchThrottle.MAX_PAGES).asSequence()
+                .map { service.cachedPage(query, code, it) }
+                .takeWhile { it != null }
+                .filterNotNull()
+                .toList()
         }
 
-        // Further pages on demand; a failure here is silent because the first page is shown
-        var loadedPages = 1
-        try {
-            while (FoodSearchThrottle.canLoadMore(lastPageFull, loadedPages)) {
-                snapshotFlow {
-                    val info = listState.layoutInfo
-                    FoodSearchThrottle.isNearEnd(info.visibleItemsInfo.lastOrNull()?.index ?: -1, info.totalItemsCount)
-                }.first { it }
-                state.isLoadingMore = true
-                val more = service.searchProducts(
-                    searchTerms = query,
-                    pageSize = PAGE_SIZE,
-                    languageCode = language.searchCode(),
-                    wholeFoodsOnly = state.wholeFoodsOnly,
-                    requireCompleteNutrition = true,
-                    page = loadedPages + 1
-                ).getOrNull()?.products?.filter { it.productName != null } ?: break
-                loadedPages++
-                lastPageFull = more.size >= PAGE_SIZE
-                val existing = state.results.mapNotNull { it.productName }.toSet()
-                state.results = state.results + more.filter { it.productName !in existing }
-                state.isLoadingMore = false
-                delay(300) // be gentle with the API
-            }
-        } finally {
-            state.isLoadingMore = false
+        while (!state.pagingFailed && canLoadMore(state)) {
+            snapshotFlow {
+                val info = listState.layoutInfo
+                state.moreRequested || listState.isScrollInProgress && FoodSearchThrottle.isNearEnd(
+                    info.visibleItemsInfo.lastOrNull()?.index ?: -1, info.totalItemsCount
+                )
+            }.first { it }
+            state.moreRequested = false
+            loadNextPage()
+            // One page per scroll, even when the filters kept nothing of it
+            snapshotFlow { listState.isScrollInProgress }.first { !it }
         }
     }
 }
+
+private fun canLoadMore(state: FoodSearchState): Boolean =
+    state.pages.isNotEmpty() && FoodSearchThrottle.canLoadMore(state.pages.last().hasMore, state.pages.size)
+
+private fun visibleResults(state: FoodSearchState, service: OpenFoodFactsService): List<Product> =
+    mergeSearchPages(state.pages) { !state.wholeFoodsOnly || service.isWholeFood(it) }
 
 /**
  * Search Food as a screen: a search field under the top bar, the filter, and the results. Picking a
@@ -243,7 +204,8 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
     val app = context.applicationContext as FoodLogApplication
     val language = app.settingsManager.currentAppLanguage
     val state = rememberSaveable(saver = FoodSearchState.Saver) { FoodSearchState() }
-    val listState = rememberLazyListState()
+    // A new search starts at the top; rotation keeps the position
+    val listState = rememberSaveable(state.submitId, saver = LazyListState.Saver) { LazyListState() }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -278,23 +240,36 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = { state.query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.search_food_placeholder)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { state.query = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear))
+            // Searches only on demand: the keyboard's Search key or the button
+            fun submit() {
+                if (state.submit(state.query)) keyboardController?.hide()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = state::onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(stringResource(R.string.search_food_placeholder)) },
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = { state.onQueryChange("") }) {
+                                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear))
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() })
-            )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() })
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton(
+                    onClick = { submit() },
+                    enabled = FoodSearchThrottle.isSearchable(state.query),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_submit))
+                }
+            }
 
             // The whole row is the switch (E-004)
             Row(
@@ -319,16 +294,10 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
 
             Spacer(Modifier.height(8.dp))
 
+            val results = visibleResults(state, app.openFoodFactsService)
             when {
-                state.isLoading -> CenteredMessage {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.search_loading),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                state.isLoading || results.isEmpty() && state.isLoadingMore -> CenteredMessage {
+                    SearchWaiting(state.progress)
                 }
 
                 state.error != null -> CenteredMessage {
@@ -343,10 +312,12 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { state.retryTick++ }) { Text(stringResource(R.string.retry)) }
+                    Button(onClick = { state.submittedQuery?.let { state.submit(it) } }) {
+                        Text(stringResource(R.string.retry))
+                    }
                 }
 
-                state.hasSearched && state.results.isEmpty() -> CenteredMessage {
+                state.pages.isNotEmpty() && results.isEmpty() -> CenteredMessage {
                     Icon(
                         Icons.Filled.SearchOff, contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp)
@@ -360,9 +331,15 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    // Nothing to scroll, so the next page is asked for with a button
+                    if (canLoadMore(state) && !state.pagingFailed) {
+                        TextButton(onClick = { state.moreRequested = true }) {
+                            Text(stringResource(R.string.search_more_results))
+                        }
+                    }
                 }
 
-                state.results.isNotEmpty() -> LazyColumn(
+                results.isNotEmpty() -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp),
@@ -371,7 +348,7 @@ fun FoodSearchScreen(controller: FoodFlowController, navigator: AppNavigator) {
                     if (state.wholeFoodsOnly) {
                         item { WholeFoodsHint() }
                     }
-                    items(state.results) { product ->
+                    items(results) { product ->
                         ProductSearchResultItem(
                             product = product,
                             currentLanguage = language,
@@ -477,6 +454,7 @@ private fun CenteredMessage(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(top = 32.dp),
         contentAlignment = Alignment.TopCenter
     ) {

@@ -1,8 +1,16 @@
 package com.offlinelabs.nutcracker
 
+import com.offlinelabs.nutcracker.data.MealGrouping
+import com.offlinelabs.nutcracker.data.groupMeals
+import com.offlinelabs.nutcracker.data.model.Meal
+import com.offlinelabs.nutcracker.data.model.MealCategory
+import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
-import com.offlinelabs.nutcracker.ui.components.dialogs.groupDayLogs
+import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
+import com.offlinelabs.nutcracker.ui.components.dialogs.checkInMealType
 import com.offlinelabs.nutcracker.ui.components.dialogs.inOrder
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypeIdsByMeal
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypesOf
 import com.offlinelabs.nutcracker.ui.components.dialogs.wheelStartMultiplier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,14 +31,81 @@ class MealLogLogicTest {
 
     @Test fun wheelStart_nothingIsNull() = assertNull(wheelStartMultiplier(1, 5, emptyMap(), emptyMap()))
 
-    @Test fun group_nullTypeCountsInEveryGroup() {
-        val logs = listOf(ci(1, null))
-        assertEquals(1, groupDayLogs(logs, 1, 5).count)
-        assertEquals(1, groupDayLogs(logs, 1, 6).count)
+    /** A food of the types 5 and 6, in that order. */
+    private fun groupDayLogs(logs: List<MealCheckIn>, meal: Long, cat: Long?, types: List<Long> = listOf(5L, 6L)) =
+        com.offlinelabs.nutcracker.ui.components.dialogs.groupDayLogs(logs, meal, cat, types)
+
+    private fun ids(logs: List<MealCheckIn>, cat: Long?, types: List<Long> = listOf(5L, 6L)) =
+        groupDayLogs(logs, 1, cat, types).inOrder().map { it.id }
+
+    @Test fun group_typedCountsInItsGroupOnly() {
+        val logs = listOf(ci(1, 6))
+        assertEquals(emptyList<Long>(), ids(logs, 5))
+        assertEquals(listOf(1L), ids(logs, 6))
     }
 
-    @Test fun group_otherTypeDoesNotCount() =
-        assertEquals(0, groupDayLogs(listOf(ci(1, 6)), 1, 5).count)
+    @Test fun group_untypedCountsInFirstTypeOnly() {
+        val logs = listOf(ci(1, null))
+        assertEquals(listOf(1L), ids(logs, 5))
+        assertEquals(emptyList<Long>(), ids(logs, 6))
+    }
+
+    @Test fun group_staleTypeCountsInFirstTypeOnly() {
+        val logs = listOf(ci(1, 99))
+        assertEquals(listOf(1L), ids(logs, 5))
+        assertEquals(emptyList<Long>(), ids(logs, 6))
+    }
+
+    @Test fun group_oneTypeTakesEverything() =
+        assertEquals(listOf(1L, 2L, 3L), ids(listOf(ci(1, null), ci(2, 6), ci(3, 99)), 6, listOf(6L)))
+
+    @Test fun group_noTypesHasNoTypeGroupButCountsUngrouped() {
+        val logs = listOf(ci(1, null), ci(2, 6))
+        assertEquals(emptyList<Long>(), ids(logs, 5, emptyList()))
+        assertEquals(listOf(1L, 2L), ids(logs, null, emptyList()))
+    }
+
+    @Test fun group_everyCheckInIsInExactlyOneGroup() {
+        // Breakfast 1, Dinner 3, Snack 4: 13:31 breakfast, 17:43 snack, 20:57 none, 21:31 dinner
+        val logs = listOf(
+            ci(1, 1, "2026-01-01 13:31:00"), ci(2, 4, "2026-01-01 17:43:00"),
+            ci(3, null, "2026-01-01 20:57:00"), ci(4, 3, "2026-01-01 21:31:00")
+        )
+        val types = listOf(1L, 3L, 4L)
+        assertEquals(listOf(1L, 3L), ids(logs, 1, types))
+        assertEquals(listOf(4L), ids(logs, 3, types))
+        assertEquals(listOf(2L), ids(logs, 4, types))
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids(logs, null, types))
+    }
+
+    @Test fun typeIds_followTheOrderOfTheGroups() {
+        val milk = Meal(
+            id = 1, name = "Milk", calories = 60, carbohydrates_g = 0.0, protein_g = 0.0, fat_g = 0.0, fiber_g = 0.0,
+            sodium_mg = 0.0, servingSize_value = 100.0, servingSize_unit = ServingSizeUnit.MILLILITERS
+        )
+        val categories = listOf(MealCategory(id = 9, name = "B"), MealCategory(id = 2, name = "D"), MealCategory(id = 3, name = "S"))
+        val links = listOf(MealCategoryMeal(2, 1), MealCategoryMeal(9, 1))
+        val groups = groupMeals(listOf(milk), MealGrouping.MEAL_TYPE, categories, links)
+        assertEquals(mapOf(1L to listOf(9L, 2L)), mealTypeIdsByMeal(groups))
+        assertEquals(listOf(9L, 2L), mealTypesOf(1, categories, links).map { it.id })
+        assertEquals(emptyList<MealCategory>(), mealTypesOf(7, categories, links))
+    }
+
+    @Test fun preselect_newTakesTheOnlyType() {
+        assertEquals(5L, checkInMealType(false, null, listOf(5L), false, null))
+        assertNull(checkInMealType(false, null, listOf(5L, 6L), false, null))
+        assertNull(checkInMealType(false, null, emptyList(), false, null))
+    }
+
+    @Test fun preselect_editKeepsTheStoredType() {
+        assertEquals(99L, checkInMealType(true, 99, listOf(5L), false, null))
+        assertNull(checkInMealType(true, null, listOf(5L), false, null))
+    }
+
+    @Test fun preselect_aTapWinsOverLateTypes() {
+        assertNull(checkInMealType(false, null, listOf(5L), true, null))
+        assertEquals(6L, checkInMealType(true, 5, listOf(5L, 6L), true, 6))
+    }
 
     @Test fun group_nullCategoryCountsAll() =
         assertEquals(2, groupDayLogs(listOf(ci(1, 5), ci(2, 6)), 1, null).count)

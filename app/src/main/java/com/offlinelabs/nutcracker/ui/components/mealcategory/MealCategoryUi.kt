@@ -98,32 +98,43 @@ fun MealCategoryPicker(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach { category ->
                 val selected = category.id in selectedIds
-                FilterChip(
+                MealCategoryChip(
+                    category = category,
                     selected = selected,
                     onClick = { onSelectedChange(if (selected) selectedIds - category.id else selectedIds + category.id) },
-                    label = { Text(mealCategoryLabel(category)) },
-                    leadingIcon = if (selected) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    } else {
-                        null
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = colors.field,
-                        labelColor = colors.content,
-                        selectedContainerColor = colors.accent,
-                        selectedLabelColor = colors.onAccent,
-                        selectedLeadingIconColor = colors.onAccent
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = colors.fieldBorder,
-                        selectedBorderColor = colors.accent
-                    )
+                    colors = colors
                 )
             }
         }
     }
+}
+
+/** One meal-type chip, ticked when [selected]. */
+@Composable
+fun MealCategoryChip(category: MealCategory, selected: Boolean, onClick: () -> Unit, colors: FormColors) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(mealCategoryLabel(category)) },
+        leadingIcon = if (selected) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.field,
+            labelColor = colors.content,
+            selectedContainerColor = colors.accent,
+            selectedLabelColor = colors.onAccent,
+            selectedLeadingIconColor = colors.onAccent
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = colors.fieldBorder,
+            selectedBorderColor = colors.accent
+        )
+    )
 }
 
 /**

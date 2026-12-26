@@ -2,6 +2,22 @@ package com.offlinelabs.nutcracker.ui.components.lists
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import com.offlinelabs.nutcracker.ui.theme.appBackgroundColor
+import com.offlinelabs.nutcracker.ui.theme.appSurfaceVariantColor
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -173,4 +189,59 @@ fun <G> ListArrangementBar(
 @Composable
 fun ListGroupHeader(text: String, modifier: Modifier = Modifier) {
     SectionHeader(text = text, modifier = modifier.padding(top = 6.dp, start = 4.dp))
+}
+
+/** Where the page's vertical gradient sits in the window, so a sticky heading can repaint its slice. */
+@Stable
+class PageGradient {
+    var top by mutableFloatStateOf(0f)
+    var height by mutableFloatStateOf(0f)
+}
+
+val LocalPageGradient = staticCompositionLocalOf<PageGradient?> { null }
+
+private val GroupGap = 12.dp
+private val GroupHeaderPadding = 6.dp
+
+/** Height of a stuck [stickyGroupHeader] with a one-line title (e.g. to start auto-scroll below it). */
+@Composable
+fun stickyGroupHeaderHeight(): Dp = with(LocalDensity.current) {
+    MaterialTheme.typography.titleSmall.lineHeight.toDp()
+} + GroupHeaderPadding * 2
+
+/**
+ * A group's [ListGroupHeader] that stays at the top of the list while its group scrolls, until the
+ * next one pushes it away. The space above it is an item of its own, so only the title sticks.
+ */
+fun LazyListScope.stickyGroupHeader(key: String, title: @Composable () -> String) {
+    item(key = "${key}_gap") { Spacer(Modifier.height(GroupGap)) }
+    stickyHeader(key = key) { StickyGroupHeader(title()) }
+}
+
+/**
+ * Opaque, so rows can't show through: it paints the part of the page gradient behind it, which
+ * looks like no background at all. It also takes the taps, so none reach a row underneath.
+ */
+@Composable
+private fun StickyGroupHeader(text: String) {
+    val page = LocalPageGradient.current
+    val colors = listOf(appBackgroundColor(), appSurfaceVariantColor())
+    // Read only while drawing: scrolling redraws the heading without recomposing it
+    var top by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { top = it.positionInWindow().y }
+            .drawBehind {
+                if (page == null || page.height <= 0f) {
+                    drawRect(colors.first())
+                } else {
+                    val start = page.top - top
+                    drawRect(Brush.verticalGradient(colors, startY = start, endY = start + page.height))
+                }
+            }
+            .pointerInput(Unit) { detectTapGestures() }
+    ) {
+        ListGroupHeader(text, Modifier.listSidePadding().padding(bottom = GroupHeaderPadding))
+    }
 }

@@ -1,6 +1,7 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
 import com.offlinelabs.nutcracker.data.model.Exercise
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,18 +94,23 @@ class AlternativeRowLogicTest {
     @Test fun rowChecked_inRoutine_usesSlot() {
         val slotKeys = setOf(1L to 7L)
         val row = resolve(bench, 7, emptyList(), true)
-        assertTrue(rowChecked(row, 7, emptySet(), emptySet(), slotKeys))
-        assertFalse(rowChecked(row, 8, emptySet(), emptySet(), slotKeys))
-        // A check-in of the original without a routine ticks it in every routine group
-        assertTrue(rowChecked(row, 8, emptySet(), setOf(1L to null), emptySet()))
+        assertTrue(rowChecked(row, 7, emptySet(), slotKeys))
+        assertFalse(rowChecked(row, 8, emptySet(), slotKeys))
+    }
+
+    @Test fun rowChecked_checkInWithoutARoutine_ticksNoRoutine() {
+        val slotKeys = daySlotKeys(listOf(DayLog(1, 1, null, "t")))
+        val row = resolve(bench, 7, emptyList(), null)
+        assertFalse(rowChecked(row, 7, setOf(1L), slotKeys))
+        assertTrue(rowChecked(row, null, setOf(1L), slotKeys))
     }
 
     @Test fun rowChecked_outsideRoutine_usesShownExercise() {
         val flipped = resolve(bench, null, emptyList(), true)
-        assertTrue(rowChecked(flipped, null, setOf(2L), emptySet(), emptySet()))
-        assertFalse(rowChecked(flipped, null, setOf(1L), emptySet(), emptySet()))
+        assertTrue(rowChecked(flipped, null, setOf(2L), emptySet()))
+        assertFalse(rowChecked(flipped, null, setOf(1L), emptySet()))
         val plain = resolve(bench, null, emptyList(), null)
-        assertTrue(rowChecked(plain, null, setOf(1L), emptySet(), emptySet()))
+        assertTrue(rowChecked(plain, null, setOf(1L), emptySet()))
     }
 
     @Test fun slotExerciseId_onlyForFlippedRoutineRows() {
@@ -112,6 +118,30 @@ class AlternativeRowLogicTest {
         assertEquals(1L, rowSlotExerciseId(flipped, 7))
         assertNull(rowSlotExerciseId(flipped, null))
         assertNull(rowSlotExerciseId(resolve(bench, 7, emptyList(), null), 7))
+    }
+
+    private fun dialogLog(target: ExerciseDialogTarget) =
+        target.applyTo(ExerciseLog.create(target.exercise.id, 40.0, 8, 3, 0.0))
+
+    @Test fun dialogCheckIn_fromRoutineRow_recordsTheRoutine() {
+        val log = dialogLog(rowDialogTarget(resolve(bench, 7, emptyList(), null), 7))
+        assertEquals(1L, log.exerciseId)
+        assertEquals(7L, log.routineId)
+        assertNull(log.routineSlotExerciseId)
+    }
+
+    @Test fun dialogCheckIn_fromFlippedRoutineRow_recordsTheSlot() {
+        val log = dialogLog(rowDialogTarget(resolve(bench, 7, emptyList(), true), 7))
+        assertEquals(2L, log.exerciseId)
+        assertEquals(7L, log.routineId)
+        assertEquals(1L, log.routineSlotExerciseId)
+    }
+
+    @Test fun dialogCheckIn_outsideRoutines_recordsNoRoutine() {
+        val log = dialogLog(rowDialogTarget(resolve(bench, null, emptyList(), true), null))
+        assertEquals(2L, log.exerciseId)
+        assertNull(log.routineId)
+        assertNull(log.routineSlotExerciseId)
     }
 
     @Test fun standInLogIds_onlyTheAlternativesLogsOfThatSlot() {
@@ -138,7 +168,8 @@ class AlternativeRowLogicTest {
             DayLog(4, 1, 8, "t"),
             DayLog(5, 3, 7, "t", 1)
         )
-        assertEquals(listOf(1L, 2L, 3L, 5L), slotLogIds(logs, 1, 7))
+        // Log 3 has no routine, so it stays
+        assertEquals(listOf(1L, 2L, 5L), slotLogIds(logs, 1, 7))
     }
 
     @Test fun slotLogIds_keepsLogsWhereTheOriginalStoodInForAnotherSlot() {
