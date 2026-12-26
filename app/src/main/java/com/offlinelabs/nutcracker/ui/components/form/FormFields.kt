@@ -451,6 +451,8 @@ fun QuantityUnitInput(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     fieldWidth: Dp = FormDefaults.numberFieldWidth(),
     trailing: (@Composable () -> Unit)? = null,
+    /** Which units can be picked. */
+    unitFilter: (ServingSizeUnit) -> Boolean = { true },
     colors: FormColors = FormDefaults.colors()
 ) {
     var showUnitSelector by rememberSaveable { mutableStateOf(false) }
@@ -487,6 +489,7 @@ fun QuantityUnitInput(
     if (showUnitSelector) {
         UnitSelectorDialog(
             onDismiss = { showUnitSelector = false },
+            unitFilter = unitFilter,
             onUnitSelected = {
                 onUnitChange(it)
                 showUnitSelector = false

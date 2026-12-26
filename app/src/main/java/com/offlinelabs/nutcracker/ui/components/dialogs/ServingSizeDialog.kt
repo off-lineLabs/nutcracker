@@ -167,6 +167,8 @@ private fun ServingSizeContent(
             onUnitChange = onUnitChange,
             errorText = errorText,
             imeAction = ImeAction.Done,
+            // Open Food Facts gives values per 100 g/ml: a slice or a portion can't be calculated
+            unitFilter = ServingSizeUnit::isMeasurable,
             colors = colors
         )
 
@@ -178,7 +180,7 @@ private fun ServingSizeContent(
             colors = colors
         )
 
-        val values = nutritionPreviewValues(foodInfo, parseDecimal(amount) ?: 0.0)
+        val values = nutritionPreviewValues(foodInfo, parseDecimal(amount) ?: 0.0, unit)
         FormSection(header = stringResource(R.string.nutrition_preview), colors = colors) {
             // The food form's order, always all six
             PreviewValueRow(
@@ -226,13 +228,14 @@ internal data class NutritionPreviewValues(
     val salt: String?
 )
 
-/** Taken from the food that saving [amount] would store, so the preview can't differ from it. */
+/** Taken from the food that saving [amount] of [unit] would store, so the preview can't differ from it. */
 internal fun nutritionPreviewValues(
     foodInfo: FoodInfo,
     amount: Double,
+    unit: ServingSizeUnit = ServingSizeUnit.GRAMS,
     locale: Locale = Locale.getDefault()
 ): NutritionPreviewValues {
-    val meal = FoodInfoToMealMapper.mapToMeal(foodInfo, servingSizeValue = amount)
+    val meal = FoodInfoToMealMapper.mapToMeal(foodInfo, servingSizeValue = amount, servingSizeUnit = unit)
     val nutrition = foodInfo.nutrition
     fun grams(value: Double) = formatDecimal(value, locale, 1)
     return NutritionPreviewValues(
@@ -295,6 +298,7 @@ private fun PreviewValueRow(
 @Composable
 fun UnitSelectorDialog(
     onDismiss: () -> Unit,
+    unitFilter: (ServingSizeUnit) -> Boolean = { true },
     onUnitSelected: (ServingSizeUnit) -> Unit
 ) {
     AppAlertDialog(
@@ -313,7 +317,7 @@ fun UnitSelectorDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
-                items(ServingSizeUnit.getCommonUnits()) { unit ->
+                items(ServingSizeUnit.getCommonUnits().filter(unitFilter)) { unit ->
                     UnitItem(
                         unit = unit,
                         onClick = { onUnitSelected(unit) }
@@ -329,7 +333,7 @@ fun UnitSelectorDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
-                items(ServingSizeUnit.getWeightUnits()) { unit ->
+                items(ServingSizeUnit.getWeightUnits().filter(unitFilter)) { unit ->
                     UnitItem(
                         unit = unit,
                         onClick = { onUnitSelected(unit) }
@@ -345,7 +349,7 @@ fun UnitSelectorDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
-                items(ServingSizeUnit.getVolumeUnits()) { unit ->
+                items(ServingSizeUnit.getVolumeUnits().filter(unitFilter)) { unit ->
                     UnitItem(
                         unit = unit,
                         onClick = { onUnitSelected(unit) }

@@ -26,7 +26,7 @@ object FoodInfoToMealMapper {
         
         // Calculate the multiplier to scale nutrition values from 100g/ml to the actual serving size
         // Open Food Facts nutrition values are always per 100g/ml
-        val multiplier = servingSizeValue / 100.0
+        val multiplier = (ServingSizeUnit.gramsOrMillilitres(servingSizeValue, servingSizeUnit) ?: servingSizeValue) / 100.0
         
         return Meal(
             name = foodInfo.name,
