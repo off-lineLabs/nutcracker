@@ -174,8 +174,7 @@ interface FoodLogRepository {
     suspend fun restoreUncheckedSet(unchecked: UncheckedSet, kcalPerSet: Double)
     /**
      * Removes the logs of [exerciseId] on [date] (yyyy-MM-dd) with their sets and returns them, so
-     * they can be restored: with [routineId] those of that routine and those without one,
-     * otherwise all of them.
+     * they can be restored: with [routineId] only those of that routine, otherwise all of them.
      */
     suspend fun removeExerciseCheckIns(exerciseId: Long, date: String, routineId: Long? = null): List<LoggedSession>
     /** Removes a day's check-ins of [exerciseId] that stood in for [slotExerciseId] under [routineId]. */

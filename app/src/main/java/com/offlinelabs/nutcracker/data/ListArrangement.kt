@@ -54,7 +54,7 @@ sealed interface GroupTitle {
  * One group of a list. [key] is stable and unique within the list (used for item keys).
  * [routineId] is set for routine groups, whose order is the routine's own exercise order.
  * [mealCategoryId] is set for meal type groups. Check-ins made from a routine / meal type group
- * remember it. A routine group shows its own check-ins (and those without one) as done; a meal
+ * remember it. A routine group shows only its own check-ins as done; a meal
  * type group shows its own, and the food's first group also those without a type of the food.
  */
 data class ListGroup<T>(

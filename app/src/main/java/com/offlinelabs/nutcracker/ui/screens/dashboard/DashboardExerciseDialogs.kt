@@ -32,6 +32,7 @@ import com.offlinelabs.nutcracker.ui.screens.exercise.LocalExerciseFlow
 import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
 import com.offlinelabs.nutcracker.ui.navigation.Screen
 import com.offlinelabs.nutcracker.ui.components.routine.fitsRoutineGym
+import com.offlinelabs.nutcracker.ui.components.dialogs.ExerciseDialogTarget
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -310,7 +311,8 @@ private fun DashboardState.AddExerciseDialogHost() {
 }
 
 @Composable
-private fun DashboardState.CheckInExerciseDialogHost(exerciseToCheckIn: Exercise) {
+private fun DashboardState.CheckInExerciseDialogHost(target: ExerciseDialogTarget) {
+    val exerciseToCheckIn = target.exercise
     fun close() {
         showCheckInExerciseDialog = null
         selectedExerciseForCheckIn = null
@@ -326,7 +328,7 @@ private fun DashboardState.CheckInExerciseDialogHost(exerciseToCheckIn: Exercise
         onCheckIn = { checkInData ->
             coroutineScope.launch {
                 try {
-                    foodLogRepository.insertExerciseLog(checkInData.exerciseLog)
+                    foodLogRepository.insertExerciseLog(target.applyTo(checkInData.exerciseLog))
                     showCheckInLoggedSnackbar(context.getString(R.string.exercise_check_in_completed_success))
                 } catch (e: Exception) {
                     AppLogger.exception("DashboardScreen", "Failed to complete exercise check-in", e, mapOf(
@@ -342,7 +344,8 @@ private fun DashboardState.CheckInExerciseDialogHost(exerciseToCheckIn: Exercise
 }
 
 @Composable
-private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) {
+private fun DashboardState.UnifiedExerciseDetailsDialogHost(target: ExerciseDialogTarget) {
+    val exercise = target.exercise
     // Includes hidden gyms, so the header still names a deleted gym.
     val exerciseGym by produceState<Gym?>(null, exercise.gymId) {
         value = exercise.gymId?.let { foodLogRepository.getGymById(it) }
@@ -389,7 +392,7 @@ private fun DashboardState.UnifiedExerciseDetailsDialogHost(exercise: Exercise) 
                     selectedExerciseForCheckIn = exercise
                     lastExerciseLog = lastLog
                     maxExerciseWeight = maxWeight
-                    showCheckInExerciseDialog = exercise
+                    showCheckInExerciseDialog = target
                 } catch (e: Exception) {
                     AppLogger.exception("DashboardScreen", "Failed to get exercise data for check-in", e)
                     snackbarHostState.showSnackbar(message = context.getString(R.string.failed_to_load_exercise_data))

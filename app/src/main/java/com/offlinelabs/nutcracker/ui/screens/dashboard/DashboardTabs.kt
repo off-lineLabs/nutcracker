@@ -145,14 +145,13 @@ internal fun DashboardState.ExerciseTab() {
         bottomContentPadding = 96.dp,
         onAddExercise = { showAddExerciseDialog = true },
         onSearchExternal = { navigator.navigate(Screen.ExerciseSearch) },
-        onSelectExercise = { exercise -> showUnifiedExerciseDetailDialog = exercise },
+        onSelectExercise = { target -> showUnifiedExerciseDetailDialog = target },
         onEditExercise = { exercise ->
             selectedExerciseForEdit = exercise
             showAddExerciseDialog = true
         },
         controlsFirst = controlsFirst,
         checkedInIds = remember(dailyExerciseLogs) { dailyExerciseLogs.map { it.exerciseId }.toSet() },
-        checkedInRoutineKeys = remember(dailyExerciseLogs) { dailyExerciseLogs.map { it.exerciseId to it.routineId }.toSet() },
         maxWeights = exerciseMaxWeights,
         lastReps = exerciseLastReps,
         onQuickCheckIn = { exercise, value, reps, routineId, slot -> quickCheckInExercise(exercise, value, reps, routineId, slot) },
@@ -238,7 +237,7 @@ private fun DashboardState.quickCheckInExercise(exercise: Exercise, value: Doubl
 
 /**
  * Unticking removes that day's check-ins of the exercise, with Undo: in a routine group the ones
- * made under that routine (and those without one, which show there too), elsewhere all of them.
+ * made under that routine, elsewhere all of them.
  */
 private fun DashboardState.removeDayCheckIns(exercise: Exercise, routineId: Long?, slotExerciseId: Long? = null) {
     coroutineScope.launch {

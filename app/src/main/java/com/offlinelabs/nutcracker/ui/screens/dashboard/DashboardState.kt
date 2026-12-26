@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import com.offlinelabs.nutcracker.ui.components.dialogs.ExerciseDialogTarget
 import com.offlinelabs.nutcracker.ui.components.supplements.SupplementLogic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -207,8 +208,8 @@ internal class DashboardState(
             checkInMealId = meal?.id
         }
     var showAddExerciseDialog by mutableStateOf(false)
-    var showCheckInExerciseDialog by mutableStateOf<Exercise?>(null)
-    var showUnifiedExerciseDetailDialog by mutableStateOf<Exercise?>(null)
+    var showCheckInExerciseDialog by mutableStateOf<ExerciseDialogTarget?>(null)
+    var showUnifiedExerciseDetailDialog by mutableStateOf<ExerciseDialogTarget?>(null)
     var showUnifiedMealDetailDialog by mutableStateOf<Meal?>(null)
     var selectedExternalExercise by mutableStateOf<ExternalExercise?>(null)
     var selectedExerciseForEdit by mutableStateOf<Exercise?>(null)

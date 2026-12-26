@@ -69,7 +69,7 @@ fun ExercisePickerContent(
     onAddExercise: () -> Unit,
     /** Opens the exercise database search (a screen of its own). */
     onSearchExternal: () -> Unit,
-    onSelectExercise: (Exercise) -> Unit,
+    onSelectExercise: (ExerciseDialogTarget) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     modifier: Modifier = Modifier,
     /** Extra space under the last row (e.g. so a floating button never covers it). */
@@ -89,11 +89,6 @@ fun ExercisePickerContent(
     controlsFirst: Boolean = false,
     /** Exercises with a check-in on the day shown (ticked outside routine groups). */
     checkedInIds: Set<Long> = emptySet(),
-    /**
-     * (exercise id, routine id) of the day's check-ins; the routine is null when checked in outside
-     * a routine group. A routine group ticks its own check-ins and those without a routine.
-     */
-    checkedInRoutineKeys: Set<Pair<Long, Long?>> = emptySet(),
     /** Heaviest logged weight per exercise id (shown on the row and where the weight wheel starts). */
     maxWeights: Map<Long, Double> = emptyMap(),
     /** Reps of each exercise's last check-in (where a strength row's reps wheel starts). */
@@ -147,7 +142,6 @@ fun ExercisePickerContent(
         arrangementBar = arrangementBar,
         controlsFirst = controlsFirst,
         checkedInIds = checkedInIds,
-        checkedInRoutineKeys = checkedInRoutineKeys,
         maxWeights = maxWeights,
         lastReps = lastReps,
         onQuickCheckIn = onQuickCheckIn,
@@ -169,7 +163,7 @@ fun ExercisePickerContent(
 private fun MainExerciseSelectionContent(
     exercises: List<Exercise>,
     onAddExercise: () -> Unit,
-    onSelectExercise: (Exercise) -> Unit,
+    onSelectExercise: (ExerciseDialogTarget) -> Unit,
     onEditExercise: (Exercise) -> Unit,
     onSearchExternal: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,7 +176,6 @@ private fun MainExerciseSelectionContent(
     arrangementBar: @Composable () -> Unit,
     controlsFirst: Boolean,
     checkedInIds: Set<Long>,
-    checkedInRoutineKeys: Set<Pair<Long, Long?>>,
     maxWeights: Map<Long, Double>,
     lastReps: Map<Long, Int>,
     onQuickCheckIn: (Exercise, Double, Int, Long?, Long?) -> Unit,
@@ -317,7 +310,7 @@ private fun MainExerciseSelectionContent(
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
                     ) { handleModifier ->
-                        // A routine group counts the check-ins made under it and those without a routine
+                        // A routine group counts only the check-ins made under it
                         val routineId = group.routineId
                         // The row may show its alternative instead (flipped by the user, or a stand-in already done)
                         val rowExercise = resolveRowExercise(
@@ -346,7 +339,7 @@ private fun MainExerciseSelectionContent(
                         if (isStrength) {
                             // A done slot (its own or a stand-in's check-in) shows fully done, whatever the
                             // shown exercise's own sets are; partly done sets keep the dash
-                            val slotDone = routineId != null && rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
+                            val slotDone = routineId != null && rowChecked(rowExercise, routineId, checkedInIds, slotKeys)
                             val setsState = setsTick(doneSets.size, planned)
                             val state = if (slotDone && setsState == SetsTick.NONE) SetsTick.ALL else setsState
                             tick = when (state) {
@@ -366,7 +359,7 @@ private fun MainExerciseSelectionContent(
                                 }
                             }
                         } else {
-                            val checked = rowChecked(rowExercise, routineId, checkedInIds, checkedInRoutineKeys, slotKeys)
+                            val checked = rowChecked(rowExercise, routineId, checkedInIds, slotKeys)
                             tick = ToggleableState(checked)
                             onTickClick = {
                                 if (checked) onRemoveCheckIns(exercise, routineId, slotExerciseId)
@@ -395,7 +388,7 @@ private fun MainExerciseSelectionContent(
                                 expanded = expanded,
                                 onToggleExpanded = { expandedRowKey = if (expanded) null else rowKey },
                                 time = exerciseDayTime(dayLogs, daySets, exercise.id, routineId, original.id),
-                                onClick = { onSelectExercise(exercise) },
+                                onClick = { onSelectExercise(rowDialogTarget(rowExercise, routineId)) },
                                 onEdit = { openRowKey = null; onEditExercise(exercise) },
                                 onDelete = { openRowKey = null; onDeleteExercise(exercise) },
                                 originalName = original.name.takeIf { rowExercise.flipped },

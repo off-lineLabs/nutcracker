@@ -195,17 +195,15 @@ interface ExerciseLogDao {
     @Query("DELETE FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date")
     suspend fun deleteLogsForExerciseOnDate(exerciseId: Long, date: String)
 
-    // A log without a routine counts for every routine group, so it goes too
-    @Query("SELECT * FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND (routineId = :routineId OR routineId IS NULL)")
+    @Query("SELECT * FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND routineId = :routineId")
     suspend fun getLogsForExerciseInRoutineOnDate(exerciseId: Long, date: String, routineId: Long): List<ExerciseLog>
 
-    @Query("DELETE FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND (routineId = :routineId OR routineId IS NULL)")
+    @Query("DELETE FROM exercise_logs WHERE exerciseId = :exerciseId AND logDate = :date AND routineId = :routineId")
     suspend fun deleteLogsForExerciseInRoutineOnDate(exerciseId: Long, date: String, routineId: Long)
 
     /**
      * Removes [exerciseId]'s logs of [date] with their sets and returns them (for undo). With
-     * [routineId]: those checked in under that routine plus those without a routine (they show in
-     * every routine group); otherwise all of them.
+     * [routineId]: only those checked in under that routine; otherwise all of them.
      */
     @Transaction
     suspend fun removeLogsForExerciseOnDate(exerciseId: Long, date: String, routineId: Long?): List<LoggedSession> {
@@ -242,7 +240,7 @@ interface ExerciseLogDao {
         return logs.map { LoggedSession(it, setsByLog[it.id].orEmpty()) }
     }
 
-    @Query("SELECT * FROM exercise_logs WHERE logDate = :date AND ((exerciseId = :slotExerciseId AND routineSlotExerciseId IS NULL AND (routineId = :routineId OR routineId IS NULL)) OR (routineId = :routineId AND routineSlotExerciseId = :slotExerciseId))")
+    @Query("SELECT * FROM exercise_logs WHERE logDate = :date AND ((exerciseId = :slotExerciseId AND routineSlotExerciseId IS NULL AND routineId = :routineId) OR (routineId = :routineId AND routineSlotExerciseId = :slotExerciseId))")
     suspend fun getSlotLogsOnDate(slotExerciseId: Long, date: String, routineId: Long): List<ExerciseLog>
 
     @Query("DELETE FROM exercise_logs WHERE id IN (:ids)")
@@ -250,7 +248,7 @@ interface ExerciseLogDao {
 
     /**
      * Removes everything that makes the routine exercise [slotExerciseId] done under [routineId] on
-     * [date]: its own logs (under that routine or without one) and every log that stood in for it.
+     * [date]: its own logs under that routine and every log that stood in for it.
      * Returns them with their sets (for undo).
      */
     @Transaction
