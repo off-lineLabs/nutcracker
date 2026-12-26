@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the Food and Exercise lists, the heading of the current group (meal type, NOVA, routine, muscle...) stays at the top while you scroll
 - Long-press a value box in the Food and Exercise lists (amount, weight, reps, minutes) to type the value instead of turning the wheel
 - Workout mode shows your max weight discreetly next to the weight
+- A journal for each exercise: its notes card, in workout mode and in the exercise's details, switches between "Notes" and "Journal", which lists the notes of your sessions by date and opens at the latest one. Add or edit a session's note there, or with the note button next to the set you just finished
 
 ### Changed
 - Searching Open Food Facts happens when you press Search instead of on every pause in typing. Recent searches are remembered for a while, each search shows more results, and the app stays below the limit of searches per minute

@@ -1,5 +1,12 @@
 package com.offlinelabs.nutcracker.ui.screens.workout
 
+import com.offlinelabs.nutcracker.data.model.ExerciseLog
+import com.offlinelabs.nutcracker.ui.components.ExerciseNotesCard
+import com.offlinelabs.nutcracker.ui.components.ExerciseNotesTab
+import com.offlinelabs.nutcracker.ui.components.SessionNoteDialog
+import com.offlinelabs.nutcracker.ui.components.SessionNoteEdit
+import com.offlinelabs.nutcracker.ui.components.workoutLogOf
+import androidx.compose.material.icons.filled.EditNote
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -252,6 +259,16 @@ data class WorkoutUiPrefs(
     val vibrate: Boolean = WorkoutSettingsDefaults.VIBRATE
 )
 
+/** The journal shown in the workout: past and current check-ins of the exercises on screen. */
+class WorkoutJournal(
+    /** Check-ins of the current and the last done exercise; null while loading. */
+    val logs: List<ExerciseLog>? = null,
+    val tab: ExerciseNotesTab = ExerciseNotesTab.NOTES,
+    val onTabChange: (ExerciseNotesTab) -> Unit = {},
+    /** Saves the note of a check-in (null removes it). */
+    val onSaveNote: (Long, String?) -> Unit = { _, _ -> }
+)
+
 private val PaceStripWidth = 28.dp
 
 // Which value the edit dialog is open for (saved across rotation as an int).
@@ -347,6 +364,10 @@ fun WorkoutScreen(
 
     val gyms by remember(app) { app.foodLogRepository.getVisibleGyms() }.collectAsStateWithLifecycle(emptyList())
     val maxWeights by remember(app) { app.foodLogRepository.getMaxWeights() }.collectAsStateWithLifecycle(emptyMap())
+    val journalIds = setOfNotNull(current.currentItem?.exerciseId, current.lastDoneSet?.item?.exerciseId).sorted()
+    val journalLogs by remember(app, journalIds) { app.foodLogRepository.getLogsForExercises(journalIds) }
+        .collectAsStateWithLifecycle(null)
+    var notesTab by rememberSaveable { mutableStateOf(settings.exerciseNotesTab) }
     val workoutGymId = current.gymId
     val actions = remember(controller, onNavigateBack, onFinished, gyms, exerciseFlow, workoutGymId) {
         WorkoutActions(
@@ -412,6 +433,13 @@ fun WorkoutScreen(
         prefs = WorkoutUiPrefs(tempoUp, tempoDown, holdTop, holdBottom, paceMotion, keepScreenOn, sound, vibrate),
         paceOnRight = settings.scrollHand == ScrollHand.RIGHT,
         maxWeights = maxWeights,
+        journal = WorkoutJournal(
+            logs = journalLogs,
+            tab = notesTab,
+            onTabChange = { notesTab = it; settings.exerciseNotesTab = it },
+            // App scope: the note is saved even if the screen is left right away
+            onSaveNote = { logId, note -> app.appScope.launch { app.foodLogRepository.updateExerciseLogNote(logId, note) } }
+        ),
         topBarActions = topBarActions
     )
 }
@@ -470,6 +498,7 @@ fun WorkoutContent(
     paceOnRight: Boolean = true,
     /** Heaviest logged weight (kg) per exercise id. */
     maxWeights: Map<Long, Double> = emptyMap(),
+    journal: WorkoutJournal = WorkoutJournal(),
     topBarActions: @Composable RowScope.() -> Unit = {}
 ) {
     val now by rememberSecondClock(state)
@@ -478,6 +507,8 @@ fun WorkoutContent(
     var showJumpList by rememberSaveable { mutableStateOf(false) }
     var showSkipConfirm by rememberSaveable { mutableStateOf(false) }
     var showRestEdit by rememberSaveable { mutableStateOf(false) }
+    // Holds what it needs itself: the workout may move on to the next exercise while a note is written
+    var noteEdit by rememberSaveable(stateSaver = SessionNoteEdit.NullableSaver) { mutableStateOf<SessionNoteEdit?>(null) }
     var restDraft by rememberSaveable { mutableStateOf("") }
     var showReplace by rememberSaveable { mutableStateOf(false) }
 
@@ -549,9 +580,9 @@ fun WorkoutContent(
                             verticalArrangement = Arrangement.spacedBy(CardShapeGap)
                         ) {
                             Column(dim, verticalArrangement = Arrangement.spacedBy(CardShapeGap)) {
-                                DoneNextCard(state, actions, ::openEdit)
+                                DoneNextCard(state, actions, journal, ::openEdit) { noteEdit = it }
                                 SetAndValues(state, now, maxWeights, actions, ::openEdit)
-                                ExerciseMedia(state, exerciseImageService)
+                                ExerciseMedia(state, exerciseImageService, journal) { noteEdit = it }
                             }
                         }
                     }
@@ -564,9 +595,9 @@ fun WorkoutContent(
                         if (state.isPaused) PausedBanner()
                         Column(dim, verticalArrangement = Arrangement.spacedBy(CardShapeGap)) {
                             PhaseCard(state, now, actions, openRestEdit, skippedCount) { showJumpList = true }
-                            DoneNextCard(state, actions, ::openEdit)
+                            DoneNextCard(state, actions, journal, ::openEdit) { noteEdit = it }
                             SetAndValues(state, now, maxWeights, actions, ::openEdit)
-                            ExerciseMedia(state, exerciseImageService)
+                            ExerciseMedia(state, exerciseImageService, journal) { noteEdit = it }
                         }
                     }
                 }
@@ -582,6 +613,9 @@ fun WorkoutContent(
         }
     }
 
+    noteEdit?.let { edit ->
+        SessionNoteDialog(edit = edit, onSave = journal.onSaveNote, onDismiss = { noteEdit = null })
+    }
     if (showSettings) {
         WorkoutSettingsSheet(
             state = state,
@@ -1327,7 +1361,13 @@ private fun ValueStepper(
  * checked in, and "Next: ..." for what Start begins. Each row is left out when it doesn't apply.
  */
 @Composable
-private fun DoneNextCard(state: WorkoutState, actions: WorkoutActions, onEdit: (Int) -> Unit) {
+private fun DoneNextCard(
+    state: WorkoutState,
+    actions: WorkoutActions,
+    journal: WorkoutJournal,
+    onEdit: (Int) -> Unit,
+    onEditNote: (SessionNoteEdit) -> Unit
+) {
     val last = if (showDoneRow(state)) state.lastDoneSet else null
     val next = nextUp(state)
     if (last == null && next == null) return
@@ -1342,17 +1382,30 @@ private fun DoneNextCard(state: WorkoutState, actions: WorkoutActions, onEdit: (
         ) {
             if (last != null) {
                 val setText = stringResource(R.string.workout_set_label, last.number, last.total)
-                Text(
-                    text = stringResource(
-                        R.string.workout_last_done_row,
-                        stringResource(R.string.workout_set_with_name, last.item.name, setText)
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.content,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Its session note: the card below already belongs to the next exercise after the last set
+                val doneLog = journal.logs?.let { workoutLogOf(it, state, last.item) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            R.string.workout_last_done_row,
+                            stringResource(R.string.workout_set_with_name, last.item.name, setText)
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.content,
+                        maxLines = 3,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (doneLog != null) {
+                        IconButton(onClick = { onEditNote(SessionNoteEdit.of(doneLog)) }) {
+                            Icon(
+                                Icons.Filled.EditNote,
+                                contentDescription = stringResource(R.string.exercise_journal_note_for, last.item.name),
+                                tint = if (doneLog.notes.isNullOrBlank()) colors.contentSecondary else colors.accent
+                            )
+                        }
+                    }
+                }
                 when (last.item.type) {
                     ExerciseType.STRENGTH -> {
                         CompactStepper(
@@ -1559,55 +1612,26 @@ private fun MainButtons(state: WorkoutState, actions: WorkoutActions) {
     }
 }
 
-/**
- * The exercise's notes above its picture: at most 3 lines; when longer, tap to show or hide the rest.
- */
+/** Notes or journal, images and instructions of the current exercise; the last two are skipped when it has none. */
 @Composable
-private fun ExerciseNotes(notes: String) {
-    val colors = FormDefaults.colors()
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var overflows by remember(notes) { mutableStateOf(false) }
-    val expandable = overflows || expanded
-    val toggleLabel = stringResource(if (expanded) R.string.workout_notes_collapse else R.string.workout_notes_expand)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.section)
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .then(if (expandable) Modifier.clickable(onClickLabel = toggleLabel) { expanded = !expanded } else Modifier)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = notes,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.content,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
-                modifier = Modifier.weight(1f)
-            )
-            if (expandable) {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = colors.contentSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-    }
-}
-
-/** Images and instructions of the current exercise; each is skipped when the exercise has none. */
-@Composable
-private fun ExerciseMedia(state: WorkoutState, exerciseImageService: ExerciseImageService?) {
+private fun ExerciseMedia(
+    state: WorkoutState,
+    exerciseImageService: ExerciseImageService?,
+    journal: WorkoutJournal,
+    onEditNote: (SessionNoteEdit) -> Unit
+) {
     val item = state.currentItem ?: return
     androidx.compose.runtime.key(item.exerciseId) {
-        item.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNotes(it) }
+        ExerciseNotesCard(
+            notes = item.notes,
+            logs = journal.logs?.filter { it.exerciseId == item.exerciseId },
+            target = journal.logs?.let { workoutLogOf(it, state, item) },
+            tab = journal.tab,
+            onTabChange = journal.onTabChange,
+            onEditNote = onEditNote,
+            noTargetText = stringResource(R.string.exercise_journal_no_set),
+            collapseNotes = true
+        )
         if (item.imagePaths.isNotEmpty()) {
             ExerciseImageSlideshow(
                 imagePaths = item.imagePaths,

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.offlinelabs.nutcracker.data.network.NetworkPolicy
+import com.offlinelabs.nutcracker.ui.components.ExerciseNotesTab
 import com.offlinelabs.nutcracker.data.workout.PaceMotion
 import com.offlinelabs.nutcracker.data.workout.WorkoutSettingsDefaults
 import java.util.Locale
@@ -75,6 +76,7 @@ class SettingsManager(context: Context) {
         private const val KEY_WORKOUT_HOLD_TOP = "workout_hold_top_seconds"
         private const val KEY_WORKOUT_HOLD_BOTTOM = "workout_hold_bottom_seconds"
         private const val KEY_WORKOUT_PACE_MOTION = "workout_pace_motion"
+        private const val KEY_EXERCISE_NOTES_TAB = "exercise_notes_tab"
     }
 
     private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
@@ -140,6 +142,11 @@ class SettingsManager(context: Context) {
     var workoutPaceMotion: PaceMotion
         get() = enumPref(KEY_WORKOUT_PACE_MOTION, WorkoutSettingsDefaults.PACE_MOTION)
         set(value) = putEnumPref(KEY_WORKOUT_PACE_MOTION, value)
+
+    /** Whether an exercise's notes card opens on its notes or on its journal: the last one used. */
+    var exerciseNotesTab: ExerciseNotesTab
+        get() = enumPref(KEY_EXERCISE_NOTES_TAB, ExerciseNotesTab.NOTES)
+        set(value) = putEnumPref(KEY_EXERCISE_NOTES_TAB, value)
 
     /** Which thumb scrolls the lists (observable, so the lists follow a change right away). */
     var scrollHand by mutableStateOf(enumPref(KEY_SCROLL_HAND, ScrollHand.RIGHT))

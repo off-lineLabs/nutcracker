@@ -633,7 +633,6 @@
     <string name="default_weight">Peso padrão</string>
     <string name="maximum_weight">Peso máximo</string>
     <string name="default_minutes">Minutos padrão</string>
-    <string name="notes_label">Notas:</string>
     <string name="search_exercises_placeholder">Buscar exercícios…</string>
 
     <!-- Barcode scanner -->
@@ -1095,6 +1094,17 @@
     <string name="instead_of_format">Em vez de %1$s</string>
     <string name="workout_notes_expand">Mostrar todas as notas</string>
     <string name="workout_notes_collapse">Mostrar menos notas</string>
+    <string name="exercise_notes_tab">Notas</string>
+    <string name="exercise_journal_tab">Diário</string>
+    <string name="exercise_notes_empty">Sem notas. Você pode adicioná-las ao editar o exercício.</string>
+    <string name="exercise_journal_empty">Ainda não há notas de sessões.</string>
+    <string name="exercise_journal_no_set">Conclua uma série para escrever a nota desta sessão.</string>
+    <string name="exercise_journal_no_check_in">Registre este exercício para escrever a primeira nota.</string>
+    <string name="exercise_journal_add_note">Adicionar nota · %1$s</string>
+    <string name="exercise_journal_edit_note">Editar nota · %1$s</string>
+    <string name="exercise_journal_note_title">Sessão de %1$s</string>
+    <string name="exercise_journal_note_label">Nota</string>
+    <string name="exercise_journal_note_for">Nota da sessão de %1$s</string>
     <string name="workout_rir_label">RIR %1$d</string>
     <string name="workout_rir_cd">Meta: %1$d repetições em reserva</string>
     <string name="workout_swap_to_cd">Trocar para %1$s</string>

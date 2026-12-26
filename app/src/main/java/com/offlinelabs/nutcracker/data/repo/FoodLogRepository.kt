@@ -234,6 +234,10 @@ interface FoodLogRepository {
     fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>>
     fun getRecentExerciseLogs(limit: Int = 10): Flow<List<ExerciseLog>>
     fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?>
+    /** Every check-in of these exercises, oldest first. */
+    fun getLogsForExercises(exerciseIds: List<Long>): Flow<List<ExerciseLog>>
+    /** Sets the note of one check-in (null removes it) and nothing else. */
+    suspend fun updateExerciseLogNote(logId: Long, note: String?)
     fun getMaxWeightForExercise(exerciseId: Long): Flow<Double?>
     /** Heaviest logged weight per exercise id; exercises never logged are absent. */
     fun getMaxWeights(): Flow<Map<Long, Double>>
@@ -558,6 +562,8 @@ class OfflineFoodLogRepository(
     override fun getExerciseLogsByDate(date: String): Flow<List<DailyExerciseEntry>> = exerciseLogDao.getDailyExerciseSummary(date)
     override fun getRecentExerciseLogs(limit: Int): Flow<List<ExerciseLog>> = exerciseLogDao.getRecentLogs(limit)
     override fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?> = exerciseLogDao.getLastLogForExercise(exerciseId)
+    override fun getLogsForExercises(exerciseIds: List<Long>): Flow<List<ExerciseLog>> = exerciseLogDao.getLogsForExercises(exerciseIds)
+    override suspend fun updateExerciseLogNote(logId: Long, note: String?) = exerciseLogDao.updateNote(logId, note)
     override fun getMaxWeightForExercise(exerciseId: Long): Flow<Double?> = exerciseLogDao.getMaxWeightForExercise(exerciseId)
     override fun getMaxWeights(): Flow<Map<Long, Double>> = exerciseLogDao.getMaxWeights()
     override fun getDailyExerciseCalories(date: String): Flow<Double> = exerciseLogDao.getDailyExerciseCalories(date)

@@ -285,6 +285,14 @@ interface ExerciseLogDao {
     """)
     fun getLastLogForExercise(exerciseId: Long): Flow<ExerciseLog?>
 
+    /** Every check-in of [exerciseIds], oldest first (for the exercise's journal). */
+    @Query("SELECT * FROM exercise_logs WHERE exerciseId IN (:exerciseIds) ORDER BY logDate, logDateTime, id")
+    fun getLogsForExercises(exerciseIds: List<Long>): Flow<List<ExerciseLog>>
+
+    /** Writes only the note of a check-in, so sets ticked meanwhile are never overwritten. */
+    @Query("UPDATE exercise_logs SET notes = :note WHERE id = :logId")
+    suspend fun updateNote(logId: Long, note: String?)
+
     // Get maximum weight recorded for a specific exercise
     @Query("""
         SELECT MAX(weight) FROM exercise_logs 
