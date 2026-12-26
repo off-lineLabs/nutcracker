@@ -32,6 +32,13 @@ class ValueWheelA11yTest {
     }
 
     @Test
+    fun closeReport_onlyATurnedWheelShowingAnotherValue() {
+        assertEquals(10.0, wheelCloseReport(10.0, 5.0)!!, 0.0)
+        assertNull(wheelCloseReport(5.0, 5.0))
+        assertNull(wheelCloseReport(null, 5.0))
+    }
+
+    @Test
     fun thumbwheelSnap_roundsToTenthsAndKeepsMinimum() {
         assertEquals(1.3, snapThumbwheelValue(1.26), 1e-9)
         assertEquals(0.1, snapThumbwheelValue(-3.0), 1e-9)

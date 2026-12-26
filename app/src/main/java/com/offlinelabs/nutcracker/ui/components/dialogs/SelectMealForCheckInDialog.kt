@@ -107,8 +107,8 @@ fun MealPickerContent(
     /** Rows put their controls (the amount box) on the left, away from a scrolling right thumb. */
     controlsFirst: Boolean = false,
     /**
-     * The check-ins of the day shown. A meal type group counts its own and those without a type,
-     * other groups all of them ([groupDayLogs]).
+     * The check-ins of the day shown. A meal type group counts its own (a food's first group also
+     * those without one of its types), other groups all of them ([groupDayLogs]).
      */
     dayCheckIns: List<MealCheckIn> = emptyList(),
     /** Serving multiplier of each food's last check-in (where its wheel starts outside meal types). */
@@ -189,6 +189,8 @@ fun MealPickerContent(
     // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
     // two. They survive rows scrolling out of view (reset when the tab leaves composition).
     val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
+    // Each food's meal types in order: the first group takes the check-ins without a type of its own
+    val typeIds = remember(groups) { mealTypeIdsByMeal(groups) }
 
     // One food row (and its log list) under [categoryId]; hidden foods pass [onRestore] and are
     // logged without a meal type like the ungrouped view
@@ -199,7 +201,8 @@ fun MealPickerContent(
                 meal,
                 wheelStartMultiplier(meal.id, categoryId, lastServingsByCategory, lastServings)
             )
-            val logs = remember(dayCheckIns, meal.id, categoryId) { groupDayLogs(dayCheckIns, meal.id, categoryId) }
+            val types = typeIds[meal.id].orEmpty()
+            val logs = remember(dayCheckIns, meal.id, categoryId, types) { groupDayLogs(dayCheckIns, meal.id, categoryId, types) }
             val portion = portions[portionKey] ?: start
             val expanded = logs.count > 0 && expandedRowKey == rowKey
             val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
@@ -305,7 +308,7 @@ fun MealPickerContent(
                     }
                 }
                 val draggable = canReorder(group)
-                // A meal type group counts the check-ins made under it and those without a type
+                // A meal type group counts the check-ins made under it (see groupDayLogs)
                 val categoryId = group.mealCategoryId
                 items(group.items, key = { reorder.itemKey(group.key, it) }) { meal ->
                     val rowKey = reorder.itemKey(group.key, meal)

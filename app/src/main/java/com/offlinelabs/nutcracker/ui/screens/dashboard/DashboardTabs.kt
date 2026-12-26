@@ -43,6 +43,7 @@ import com.offlinelabs.nutcracker.data.model.Meal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.ExercisePickerContent
 import com.offlinelabs.nutcracker.ui.components.dialogs.MealPickerContent
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypesOf
 import com.offlinelabs.nutcracker.ui.components.dialogs.UpdatePlan
 import com.offlinelabs.nutcracker.ui.components.dialogs.toMealCheckIn
 import com.offlinelabs.nutcracker.ui.components.dialogs.quickCheckIn
@@ -318,8 +319,12 @@ private fun DashboardState.checkInExerciseSets(exercise: Exercise, sessionLogId:
     }
 }
 
-/** Quick check-in of a food from its row: the portion wheel, on the day shown, under the group's meal type. */
+/**
+ * Quick check-in of a food from its row: the portion wheel, on the day shown, under the group's meal
+ * type, or else the food's own when it has exactly one.
+ */
 private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Double, mealCategoryId: Long?) {
+    val type = mealCategoryId ?: mealTypesOf(meal.id, mealCategories, mealCategoryLinks).singleOrNull()?.id
     coroutineScope.launch {
         try {
             foodLogRepository.insertMealCheckIn(
@@ -327,7 +332,7 @@ private fun DashboardState.quickCheckInMeal(meal: Meal, servingMultiplier: Doubl
                     mealId = meal.id,
                     servingSize = servingMultiplier,
                     customDateTime = newCheckInDateTime(),
-                    mealCategoryId = mealCategoryId
+                    mealCategoryId = type
                 )
             )
             showCheckInLoggedSnackbar(context.getString(R.string.check_in_completed_success))

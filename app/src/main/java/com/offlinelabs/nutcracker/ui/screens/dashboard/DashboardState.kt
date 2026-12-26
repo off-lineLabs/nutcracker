@@ -97,7 +97,9 @@ internal class DashboardSavedState(
     val showRoutines: MutableState<Boolean>,
     val editingRoutineId: MutableState<Long?>,
     val showAddPillDialog: MutableState<Boolean>,
-    val editingPillId: MutableState<Long?>
+    val editingPillId: MutableState<Long?>,
+    val checkInMealId: MutableState<Long?>,
+    val editMealCheckInId: MutableState<Long?>
 )
 
 /** A "Logged" check-in snackbar, told apart from other messages by its type. */
@@ -195,7 +197,15 @@ internal class DashboardState(
     var showFoodInfoDialog by mutableStateOf<FoodInfo?>(null)
     var showServingSizeDialog by mutableStateOf<FoodInfo?>(null)
     var currentBarcode by mutableStateOf<String?>(null)
-    var showCheckInMealDialog by mutableStateOf<Meal?>(null)
+    // The food check-in dialogs survive rotation: only ids are saved, the objects are looked up again
+    private var checkInMealId by saved.checkInMealId
+    private var checkInMealCopy by mutableStateOf<Meal?>(null)
+    var showCheckInMealDialog: Meal?
+        get() = checkInMealId?.let { id -> checkInMealCopy?.takeIf { it.id == id } ?: meals.find { it.id == id } }
+        set(meal) {
+            checkInMealCopy = meal
+            checkInMealId = meal?.id
+        }
     var showAddExerciseDialog by mutableStateOf(false)
     var showCheckInExerciseDialog by mutableStateOf<Exercise?>(null)
     var showUnifiedExerciseDetailDialog by mutableStateOf<Exercise?>(null)
@@ -206,7 +216,24 @@ internal class DashboardState(
     var lastExerciseLog by mutableStateOf<ExerciseLog?>(null)
     var maxExerciseWeight by mutableStateOf<Double?>(null)
     var showCalendarDialog by mutableStateOf(false)
-    var showEditMealDialog by mutableStateOf<DailyNutritionEntry?>(null)
+    private var editMealCheckInId by saved.editMealCheckInId
+    private var editMealCheckInCopy by mutableStateOf<DailyNutritionEntry?>(null)
+    var showEditMealDialog: DailyNutritionEntry?
+        get() = editMealCheckInId?.let { id ->
+            editMealCheckInCopy?.takeIf { it.checkInId == id } ?: dailyMealCheckIns.find { it.checkInId == id }
+        }
+        set(entry) {
+            editMealCheckInCopy = entry
+            editMealCheckInId = entry?.checkInId
+        }
+
+    /**
+     * Forgets a restored edit dialog whose check-in isn't on the day shown (the date went back to
+     * today meanwhile), so it doesn't reopen by itself when that day is visited again.
+     */
+    fun dropRestoredMealEditIfMissing() {
+        if (editMealCheckInCopy == null && showEditMealDialog == null) editMealCheckInId = null
+    }
     var showEditExerciseDialog by mutableStateOf<DailyExerciseEntry?>(null)
     // Supplement dialogs: saveable; the edited pill is re-resolved from [pills] by id
     var editingPillId by saved.editingPillId
@@ -619,7 +646,9 @@ internal fun rememberDashboardState(
         showRoutines = rememberSaveable { mutableStateOf(false) },
         editingRoutineId = rememberSaveable { mutableStateOf<Long?>(null) },
         showAddPillDialog = rememberSaveable { mutableStateOf(false) },
-        editingPillId = rememberSaveable { mutableStateOf<Long?>(null) }
+        editingPillId = rememberSaveable { mutableStateOf<Long?>(null) },
+        checkInMealId = rememberSaveable { mutableStateOf<Long?>(null) },
+        editMealCheckInId = rememberSaveable { mutableStateOf<Long?>(null) }
     )
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     return remember {
@@ -722,7 +751,10 @@ internal fun DashboardState.CollectDashboardData(
 
     // Data of the day shown
     LaunchedEffect(selectedDateString, refreshCheckIns) {
-        foodLogRepository.getCheckInsByDate(selectedDateString).collectLatest { dailyMealCheckIns = it }
+        foodLogRepository.getCheckInsByDate(selectedDateString).collectLatest {
+            dailyMealCheckIns = it
+            dropRestoredMealEditIfMissing()
+        }
     }
     LaunchedEffect(selectedDateString) {
         // Switch choices are for one day: leaving the day forgets them

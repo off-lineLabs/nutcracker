@@ -757,6 +757,7 @@
     <string name="reorder_handle_description">Reordenar %1$s</string>
     <string name="group_meal_type">Comida</string>
     <string name="group_no_meal_type">Sin tipo de comida</string>
+    <string name="check_in_meal_type_label">Tipo de comida</string>
     <string name="meal_categories_label">Tipos de comida</string>
     <string name="meal_categories_manage">Editar tipos de comida</string>
     <string name="meal_category_breakfast">Desayuno</string>

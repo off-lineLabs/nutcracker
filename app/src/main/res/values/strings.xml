@@ -831,6 +831,7 @@
     <string name="reorder_handle_description">Reorder %1$s</string>
     <string name="group_meal_type">Meal</string>
     <string name="group_no_meal_type">No meal type</string>
+    <string name="check_in_meal_type_label">Meal type</string>
     <string name="meal_categories_label">Meal types</string>
     <string name="meal_categories_manage">Edit meal types</string>
     <string name="meal_category_breakfast">Breakfast</string>

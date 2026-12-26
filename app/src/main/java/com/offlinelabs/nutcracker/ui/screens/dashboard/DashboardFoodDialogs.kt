@@ -26,6 +26,7 @@ import com.offlinelabs.nutcracker.ui.components.dialogs.FoodInfoDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.GoogleCodeScannerDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.ServingSizeDialog
 import com.offlinelabs.nutcracker.ui.components.dialogs.UnifiedMealDetailsDialog
+import com.offlinelabs.nutcracker.ui.components.dialogs.mealTypesOf
 import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoriesDialog
 import com.offlinelabs.nutcracker.util.logger.AppLogger
 import com.offlinelabs.nutcracker.ui.navigation.LocalNavigator
@@ -94,6 +95,7 @@ private fun DashboardState.AddMealDialogHost() {
 private fun DashboardState.CheckInMealDialogHost(mealToCheckIn: Meal) {
     CheckInMealDialog(
         meal = mealToCheckIn,
+        mealTypes = mealTypesOf(mealToCheckIn.id, mealCategories, mealCategoryLinks),
         defaultDateTime = remember(mealToCheckIn) { newCheckInDateTime() },
         onDismiss = { showCheckInMealDialog = null },
         onCheckIn = { mealCheckIn ->

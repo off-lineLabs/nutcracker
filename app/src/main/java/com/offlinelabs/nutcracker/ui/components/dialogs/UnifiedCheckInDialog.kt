@@ -3,6 +3,8 @@ package com.offlinelabs.nutcracker.ui.components.dialogs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +45,11 @@ import com.offlinelabs.nutcracker.data.model.ExerciseCategoryMapper
 import com.offlinelabs.nutcracker.data.model.ExerciseLog
 import com.offlinelabs.nutcracker.data.model.ExerciseType
 import com.offlinelabs.nutcracker.data.model.Meal
+import com.offlinelabs.nutcracker.data.model.MealCategory
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 import com.offlinelabs.nutcracker.data.model.ServingSizeUnit
 import com.offlinelabs.nutcracker.ui.components.DateTimePicker
+import com.offlinelabs.nutcracker.ui.components.mealcategory.MealCategoryChip
 import com.offlinelabs.nutcracker.ui.components.form.FormColors
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.form.FormDialog
@@ -80,7 +85,9 @@ fun <T : CheckInData> UnifiedCheckInDialog(
     
     // Meal-specific parameters
     meal: Meal? = null,
-    existingMealCheckIn: MealCheckIn? = null
+    existingMealCheckIn: MealCheckIn? = null,
+    /** The food's meal types in category order, offered as single-choice chips; empty shows none. */
+    mealTypes: List<MealCategory> = emptyList()
 ) {
     // Determine if this is an exercise or meal check-in
     val isExercise = exercise != null
@@ -107,6 +114,7 @@ fun <T : CheckInData> UnifiedCheckInDialog(
         MealCheckInContent(
             meal = meal!!,
             existingMealCheckIn = existingMealCheckIn,
+            mealTypes = mealTypes,
             isEditMode = isEditMode,
             defaultDateTime = defaultDateTime,
             onDismiss = onDismiss,
@@ -349,6 +357,7 @@ private fun ExerciseCheckInBody(
 private fun MealCheckInContent(
     meal: Meal,
     existingMealCheckIn: MealCheckIn?,
+    mealTypes: List<MealCategory>,
     isEditMode: Boolean,
     defaultDateTime: Date?,
     onDismiss: () -> Unit,
@@ -356,21 +365,29 @@ private fun MealCheckInContent(
     onDelete: (() -> Unit)? = null
 ) {
     val editing = if (isEditMode) existingMealCheckIn else null
-    var servingSize by remember { mutableDoubleStateOf(editing?.servingSize ?: 1.0) }
-    var notes by remember { mutableStateOf(visibleCheckInNotes(editing?.notes)) }
-    var selectedDateTime by remember {
+    // Saveable: the typed values survive rotation
+    var servingSize by rememberSaveable { mutableDoubleStateOf(editing?.servingSize ?: 1.0) }
+    var notes by rememberSaveable { mutableStateOf(visibleCheckInNotes(editing?.notes)) }
+    var selectedDateTime by rememberSaveable {
         mutableStateOf(editing?.let { parseStoredDateTime(it.checkInDateTime) } ?: defaultDateTime ?: Date())
     }
     var dateTimeValid by remember { mutableStateOf(true) }
     // Values the form opened with: Back only asks to discard when one of them was edited (E-019)
-    val initialServing = remember { servingSize }
-    val initialNotes = remember { notes }
-    val initialDateTime = remember { selectedDateTime }
+    val initialServing = rememberSaveable { servingSize }
+    val initialNotes = rememberSaveable { notes }
+    val initialDateTime = rememberSaveable { selectedDateTime }
+
+    // Meal type chips: only a tap is stored, so the preselection follows types that load late
+    var typeTouched by rememberSaveable { mutableStateOf(false) }
+    var pickedType by rememberSaveable { mutableStateOf<Long?>(null) }
+    val typeIds = mealTypes.map { it.id }
+    val selectedType = checkInMealType(editing != null, editing?.mealCategoryId, typeIds, typeTouched, pickedType)
+    val initialType = checkInMealType(editing != null, editing?.mealCategoryId, typeIds, false, null)
 
     val baseServing = meal.servingSize_value
 
     // Manual amount (in the meal's serving unit), kept in sync with the thumbwheel
-    var manualInput by remember {
+    var manualInput by rememberSaveable {
         mutableStateOf(formatDecimal(multiplierToAmount(servingSize, baseServing), maxFractionDigits = 2))
     }
     var isUserTyping by remember { mutableStateOf(false) }
@@ -401,7 +418,8 @@ private fun MealCheckInContent(
     FormDialog(
         title = if (isEditMode) stringResource(R.string.edit_check_in_title) else stringResource(R.string.check_in_meal_title, meal.name),
         onDismissRequest = onDismiss,
-        isDirty = servingSize != initialServing || notes != initialNotes || selectedDateTime != initialDateTime,
+        isDirty = servingSize != initialServing || notes != initialNotes || selectedDateTime != initialDateTime ||
+            selectedType != initialType,
         actions = {
             FormDialogActions(
                 confirmText = stringResource(if (isEditMode) R.string.update else R.string.check_in),
@@ -414,7 +432,8 @@ private fun MealCheckInContent(
                             checkInDate = dateFormatter.format(selectedDateTime),
                             checkInDateTime = dateTimeFormatter.format(selectedDateTime),
                             servingSize = servingSize,
-                            notes = checkInNotesToSave(notes, editing.notes)
+                            notes = checkInNotesToSave(notes, editing.notes),
+                            mealCategoryId = selectedType
                         )
                     } else {
                         // Create new check-in with custom timestamp
@@ -422,7 +441,8 @@ private fun MealCheckInContent(
                             mealId = meal.id,
                             servingSize = servingSize,
                             notes = notes.takeIf { it.isNotBlank() },
-                            customDateTime = selectedDateTime
+                            customDateTime = selectedDateTime,
+                            mealCategoryId = selectedType
                         )
                     }
                     onCheckIn(checkIn)
@@ -451,11 +471,18 @@ private fun MealCheckInContent(
             amountError = amountError?.let { stringResource(it.messageRes) },
             totalCalories = totalCalories,
             notes = notes,
-            onNotesChange = { notes = it }
+            onNotesChange = { notes = it },
+            mealTypes = mealTypes,
+            selectedType = selectedType,
+            onTypeClick = { id ->
+                pickedType = if (selectedType == id) null else id
+                typeTouched = true
+            }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MealCheckInBody(
     meal: Meal,
@@ -470,7 +497,10 @@ private fun MealCheckInBody(
     amountError: String?,
     totalCalories: Int,
     notes: String,
-    onNotesChange: (String) -> Unit
+    onNotesChange: (String) -> Unit,
+    mealTypes: List<MealCategory> = emptyList(),
+    selectedType: Long? = null,
+    onTypeClick: (Long) -> Unit = {}
 ) {
     val colors = FormDefaults.colors()
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -500,6 +530,21 @@ private fun MealCheckInBody(
                 onDateTimeChanged = onDateTimeChanged,
                 onValidityChanged = onDateTimeValidityChanged
             )
+        }
+
+        if (mealTypes.isNotEmpty()) {
+            FormSection(header = stringResource(R.string.check_in_meal_type_label), colors = colors) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    mealTypes.forEach { type ->
+                        MealCategoryChip(
+                            category = type,
+                            selected = type.id == selectedType,
+                            onClick = { onTypeClick(type.id) },
+                            colors = colors
+                        )
+                    }
+                }
+            }
         }
 
         FormSection(header = stringResource(R.string.serving_size), colors = colors) {

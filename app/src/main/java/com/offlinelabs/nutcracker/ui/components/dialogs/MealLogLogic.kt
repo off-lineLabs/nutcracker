@@ -1,6 +1,9 @@
 package com.offlinelabs.nutcracker.ui.components.dialogs
 
+import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.data.model.Meal
+import com.offlinelabs.nutcracker.data.model.MealCategory
+import com.offlinelabs.nutcracker.data.model.MealCategoryMeal
 import com.offlinelabs.nutcracker.data.model.MealCheckIn
 
 /*
@@ -31,13 +34,16 @@ data class GroupDayLogs(
 )
 
 /**
- * The check-ins of [mealId] in [dayCheckIns] that count for the group [categoryId]: in a meal type
- * group those of that type plus those without a type; outside one (null) all of them. [latest]
- * is the newest by (checkInDateTime, id).
+ * The check-ins of [mealId] in [dayCheckIns] that count for the group [categoryId], so that each
+ * one is in exactly one meal type group. [typeIds] are the food's meal types in category order:
+ * a check-in of one of them counts for that group only; one without a type, or with a type the
+ * food doesn't have (any more), for the first. Outside meal type groups (null) all of them count.
+ * [latest] is the newest by (checkInDateTime, id).
  */
-fun groupDayLogs(dayCheckIns: List<MealCheckIn>, mealId: Long, categoryId: Long?): GroupDayLogs {
+fun groupDayLogs(dayCheckIns: List<MealCheckIn>, mealId: Long, categoryId: Long?, typeIds: List<Long>): GroupDayLogs {
     val matching = dayCheckIns.filter {
-        it.mealId == mealId && (categoryId == null || it.mealCategoryId == null || it.mealCategoryId == categoryId)
+        it.mealId == mealId && (categoryId == null ||
+            categoryId == (it.mealCategoryId?.takeIf { type -> type in typeIds } ?: typeIds.firstOrNull()))
     }
     val latest = matching.maxWithOrNull(compareBy<MealCheckIn>({ it.checkInDateTime }, { it.id }))
     return GroupDayLogs(
@@ -47,6 +53,29 @@ fun groupDayLogs(dayCheckIns: List<MealCheckIn>, mealId: Long, categoryId: Long?
         others = matching.filter { it !== latest }
     )
 }
+
+/** Each food's meal type ids in the order of the meal type [groups] shown (category order). */
+fun mealTypeIdsByMeal(groups: List<ListGroup<Meal>>): Map<Long, List<Long>> =
+    groups.flatMap { group -> group.mealCategoryId?.let { id -> group.items.map { it.id to id } }.orEmpty() }
+        .groupBy({ it.first }, { it.second })
+
+/** The meal types [mealId] belongs to, in the order of [categories] (the visible ones). */
+fun mealTypesOf(mealId: Long, categories: List<MealCategory>, links: List<MealCategoryMeal>): List<MealCategory> {
+    val ids = links.filter { it.mealId == mealId }.map { it.categoryId }.toSet()
+    return categories.filter { it.id in ids }
+}
+
+/**
+ * The meal type a check-in dialog shows as selected, and saves: the user's [picked] one once a chip
+ * was tapped ([touched]; null = deselected). Before that an edit keeps the [stored] type, even one
+ * the food doesn't have, and a new check-in takes the food's type when it has exactly one.
+ */
+fun checkInMealType(isEdit: Boolean, stored: Long?, typeIds: List<Long>, touched: Boolean, picked: Long?): Long? =
+    when {
+        touched -> picked
+        isEdit -> stored
+        else -> typeIds.singleOrNull()
+    }
 
 /** The group's logs oldest first, as the expanded row lists them. */
 fun GroupDayLogs.inOrder(): List<MealCheckIn> =

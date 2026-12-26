@@ -20,8 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Unticking in a routine / meal type group removes that group's check-ins plus the ones without
- * a group (they show there too), and leaves other groups' check-ins alone.
+ * Unticking in a routine group removes that group's check-ins plus the ones without a group (they
+ * show there too), and leaves other groups' check-ins alone. Also the "last logged" queries.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -71,7 +71,7 @@ class CheckInContextDaoTest {
     }
 
     @Test
-    fun removeMealCheckInsInCategory_keepsOtherCategories_andLastServing() = runBlocking {
+    fun lastServing_comesFromTheMostRecentCheckIn() = runBlocking {
         db.mealDao().insertMeal(
             Meal(name = "Banana", calories = 90, carbohydrates_g = 0.0, protein_g = 0.0, fat_g = 0.0, fiber_g = 0.0,
                 sodium_mg = 0.0, servingSize_value = 100.0, servingSize_unit = ServingSizeUnit.GRAMS)
@@ -81,8 +81,5 @@ class CheckInContextDaoTest {
         checkIns.insertMealCheckIn(MealCheckIn(mealId = banana, checkInDate = day, checkInDateTime = "$day 08:00:00", servingSize = 1.0, mealCategoryId = 1))
         checkIns.insertMealCheckIn(MealCheckIn(mealId = banana, checkInDate = day, checkInDateTime = "$day 16:00:00", servingSize = 1.5, mealCategoryId = 4))
         assertEquals(mapOf(banana to 1.5), checkIns.getLastServings().first())
-
-        checkIns.removeCheckInsForMealOnDate(banana, day, 1)
-        assertEquals(listOf(4L), checkIns.getAllMealCheckInsSync().map { it.mealCategoryId })
     }
 }

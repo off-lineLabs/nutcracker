@@ -57,7 +57,7 @@ class FoodAmountLogicTest {
     @Test fun logTime_malformedIsEmpty() = assertEquals("", logTime(ci(1, 1.0, time = "2026-01-01")))
 
     @Test fun logAgain_twoLogsShow400Times2() {
-        val logs = groupDayLogs(listOf(ci(1, 1.0), ci(2, 1.0, time = "2026-01-01 09:00:00")), 1, 5)
+        val logs = groupDayLogs(listOf(ci(1, 1.0), ci(2, 1.0, time = "2026-01-01 09:00:00")), 1, 5, listOf(5L))
         assertEquals(400.0, loggedAmount(logs.totalMultiplier, meal()), 0.0)
         assertEquals(2, logs.count)
         assertEquals(2L, logs.latest!!.id)

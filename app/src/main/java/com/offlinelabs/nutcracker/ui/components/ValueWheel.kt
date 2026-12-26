@@ -83,6 +83,18 @@ internal fun adjacentValue(values: List<Double>, current: Double, delta: Int): D
     return values.getOrNull(index + delta)
 }
 
+/**
+ * What a closing wheel still has to report: the [centred] value when it differs from the [shown]
+ * one, else null. [centred] is null for a wheel that was never turned.
+ */
+internal fun wheelCloseReport(centred: Double?, shown: Double): Double? = centred?.takeIf { it != shown }
+
+/** Lets the owner of a [ValueWheel] read the value in its centre at once, also while it moves. */
+class ValueWheelReadout {
+    /** The centred value of a wheel that has been turned, else null. */
+    var turnedValue: () -> Double? = { null }
+}
+
 /** "42" for whole values, otherwise one decimal ("42.5"). */
 fun formatWheelValue(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.getDefault(), "%.1f", value)
@@ -110,18 +122,21 @@ fun ValuePicker(
 ) {
     var open by remember { mutableStateOf(false) }
     val currentOnClose by rememberUpdatedState(onClose)
-    val close = {
-        if (open) {
-            open = false
-            currentOnClose()
-        }
-    }
     val accent = FormDefaults.colors().accent
     // Assistive tech can't drag a wheel: Increase/Decrease actions and a slider-like range step the
     // value to its neighbour in [values] (S-045). The latest value/values are read when invoked.
     val currentValue by rememberUpdatedState(value)
     val currentValues by rememberUpdatedState(values)
     val currentOnChange by rememberUpdatedState(onValueChange)
+    val readout = remember { ValueWheelReadout() }
+    // The value shown is reported before onClose: a wheel still moving hasn't reported it yet
+    val close = {
+        if (open) {
+            wheelCloseReport(readout.turnedValue(), currentValue)?.let { currentOnChange(it) }
+            open = false
+            currentOnClose()
+        }
+    }
     val increaseLabel = stringResource(R.string.increase)
     val decreaseLabel = stringResource(R.string.decrease)
     val openLabel = stringResource(R.string.value_picker_open_action)
@@ -216,7 +231,9 @@ fun ValuePicker(
                     ValueWheel(
                         values = values,
                         value = value,
-                        onValueChange = onValueChange,
+                        // After closing, a late report must not differ from what was saved
+                        onValueChange = { if (open) currentOnChange(it) },
+                        readout = readout,
                         unit = null,
                         contentDescription = contentDescription,
                         width = width + 8.dp,
@@ -256,7 +273,9 @@ fun ValueWheel(
     /** A floating wheel: opaque with a shadow (the [ValuePicker]'s). */
     elevated: Boolean = false,
     /** Told when the wheel starts and stops moving. */
-    onScrollingChange: ((Boolean) -> Unit)? = null
+    onScrollingChange: ((Boolean) -> Unit)? = null,
+    /** Filled in so the owner can read the centred value without waiting for [onValueChange]. */
+    readout: ValueWheelReadout? = null
 ) {
     val startIndex = remember(values) { values.indices.minByOrNull { abs(values[it] - value) } ?: 0 }
     // With padding of half the window above and below, the first visible item is the centred one
@@ -275,6 +294,15 @@ fun ValueWheel(
         }
     }
 
+    val currentValues by rememberUpdatedState(values)
+    var turned by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(readout) {
+        readout?.turnedValue = {
+            currentValues.getOrNull(centredIndex)?.takeIf { turned || listState.isScrollInProgress }
+        }
+        onDispose { readout?.turnedValue = { null } }
+    }
+
     // A tick per value passed, and report the value once the wheel stops
     LaunchedEffect(listState) {
         snapshotFlow { centredIndex }.distinctUntilChanged().drop(1).collect {
@@ -283,13 +311,13 @@ fun ValueWheel(
     }
     LaunchedEffect(listState, values) {
         snapshotFlow { listState.isScrollInProgress }.distinctUntilChanged().collect { scrolling ->
+            if (scrolling) turned = true
             currentOnScrolling?.invoke(scrolling)
             if (!scrolling) values.getOrNull(centredIndex)?.let { if (it != currentValue) currentOnChange(it) }
         }
     }
-    // Closed while still moving (e.g. a tap outside the floating wheel mid-fling): keep the value
-    // shown in the centre, which the "stopped" report above would never deliver
-    val currentValues by rememberUpdatedState(values)
+    // Removed while still moving: keep the value shown in the centre, which the "stopped" report
+    // above would never deliver
     androidx.compose.runtime.DisposableEffect(listState) {
         onDispose {
             currentValues.getOrNull(centredIndex)?.let { if (it != currentValue) currentOnChange(it) }
