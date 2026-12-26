@@ -65,7 +65,7 @@ internal fun imageAspectRatio(file: File): Float? {
 /**
  * Swipeable image area of an exercise (local files via [exerciseImageService]) with page dots.
  *
- * @param height fixed height of the card (200 dp in the details dialog).
+ * @param height fixed height of the card.
  * @param wholeImages shows the images uncropped over the full width, as tall as the tallest of them
  *   needs ([height] is ignored).
  * @param autoAdvanceMillis when set and there are several images, flips to the next one this often.

@@ -148,6 +148,7 @@ fun UnifiedExerciseDetailsDialog(
                         ExerciseImageSlideshow(
                             imagePaths = imagePaths,
                             exerciseImageService = exerciseImageService,
+                            wholeImages = true,
                             recoveryExerciseId = exercise.id,
                             recoveryName = exercise.name
                         )

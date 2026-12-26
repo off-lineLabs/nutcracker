@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An exercise checked in outside a routine no longer ticks that exercise in your routines; only check-ins made in a routine count for it
 - In Settings, the backup option is titled "Save to Google account", and the last section is now "Information" and includes the app version
 - The titles of the values in workout mode (reps, weight) are centered
-- Workout mode shows the exercise's pictures whole instead of cropped, and its instructions in full
+- Workout mode and the exercise's details show its pictures whole instead of cropped, and workout mode shows its instructions in full
 
 ### Fixed
 - A food checked in without a meal type showed as checked in under every meal it belongs to; it now shows once, under the food's first meal type
