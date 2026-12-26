@@ -103,9 +103,8 @@ fun loggedAmount(totalMultiplier: Double, meal: Meal): Double =
     roundPortion(totalMultiplier * baseServing(meal), meal.servingSize_unit)
         .takeIf { it > 0 } ?: portionStep(meal.servingSize_unit)
 
-/** Serving multiplier to store for a wheel [amount], never below [MIN_SERVING_MULTIPLIER]. */
-fun amountToLogMultiplier(amount: Double, meal: Meal): Double =
-    maxOf(MIN_SERVING_MULTIPLIER, portionMultiplier(amount, meal))
+/** Serving multiplier to store for a box's [amount] (above zero), exactly as shown. */
+fun amountToLogMultiplier(amount: Double, meal: Meal): Double = portionMultiplier(amount, meal)
 
 /**
  * New serving multiplier for [log] from its amount wheel, or null when the wheel still shows the

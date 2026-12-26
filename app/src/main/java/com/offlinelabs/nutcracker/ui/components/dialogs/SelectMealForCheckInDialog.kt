@@ -55,7 +55,12 @@ import com.offlinelabs.nutcracker.ui.components.AddActionSheet
 import com.offlinelabs.nutcracker.ui.components.EmptyState
 import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
+import com.offlinelabs.nutcracker.ui.components.LocalValueEditing
+import com.offlinelabs.nutcracker.ui.components.ValueEdit
+import com.offlinelabs.nutcracker.ui.components.ValueInputKind
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
+import com.offlinelabs.nutcracker.ui.components.amountDecimals
+import com.offlinelabs.nutcracker.ui.components.rememberEditedRowKeeper
 import com.offlinelabs.nutcracker.ui.components.formatWheelValue
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.ui.layout.layout
@@ -181,6 +186,7 @@ fun MealPickerContent(
 
     val reorder = rememberGroupedReorderState(groups, prefix = "meal") { it.id }
     val lazyListState = rememberLazyListState()
+    val editedRow = rememberEditedRowKeeper(lazyListState)
     // A drag auto-scrolls from below a stuck group heading
     val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
     val reorderableState = rememberReorderableLazyListState(
@@ -191,7 +197,7 @@ fun MealPickerContent(
     }
     // Only one row's swipe panel is open at a time, and one row's log list
     var openRowKey by remember { mutableStateOf<String?>(null) }
-    var expandedRowKey by remember { mutableStateOf<String?>(null) }
+    var expandedRowKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Pending amounts per (meal id, group's meal type): one food shown under two meal types keeps
     // two. They survive rows scrolling out of view (reset when the tab leaves composition).
     val portions = remember { mutableStateMapOf<Pair<Long, Long?>, Double>() }
@@ -214,7 +220,7 @@ fun MealPickerContent(
             val updateLog: (MealCheckIn, Double) -> Unit = { log, amount ->
                 logUpdateMultiplier(amount, log, meal)?.let { onUpdateCheckIn(log, it) }
             }
-            Column {
+            CompositionLocalProvider(LocalValueEditing provides editedRow(rowKey)) { Column {
                 MealRow(
                     meal = meal,
                     controlsFirst = controlsFirst,
@@ -260,7 +266,7 @@ fun MealPickerContent(
                         onLogAgain = { onQuickCheckIn(meal, amountToLogMultiplier(start, meal), categoryId) }
                     )
                 }
-            }
+            } }
         }
 
     // Rows span the full width; the other items keep the screen's side padding
@@ -479,6 +485,7 @@ private fun MealRow(
                         onValueChange = onPortionChange,
                         unit = unit,
                         contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(portion), unit),
+                        edit = amountEdit(meal, unit),
                         width = amountWidth,
                         inlineUnit = true
                     )
@@ -651,6 +658,16 @@ private fun novaLevelName(group: Int): Int = when (group) {
     else -> R.string.nova_level_4
 }
 
+/** How a food's amount box is typed. */
+@Composable
+private fun amountEdit(meal: Meal, unit: String) = ValueEdit(
+    kind = ValueInputKind.AMOUNT,
+    title = stringResource(R.string.value_edit_amount, meal.name),
+    label = stringResource(R.string.amount),
+    unit = unit,
+    maxDecimals = amountDecimals(meal.servingSize_unit)
+)
+
 /**
  * The amount wheel of one logged check-in: it starts at the log's amount, and the value it settles
  * on is passed to [onUpdate] once it closes (so turning it writes one change, with one Undo).
@@ -675,6 +692,7 @@ private fun LogAmountPicker(
         onValueChange = { pending = it },
         unit = unit,
         contentDescription = stringResource(R.string.quick_wheel_description, meal.name, formatWheelValue(pending), unit),
+        edit = amountEdit(meal, unit),
         width = width,
         height = height,
         inlineUnit = inlineUnit,

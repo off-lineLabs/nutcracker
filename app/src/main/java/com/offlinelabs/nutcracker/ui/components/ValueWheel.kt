@@ -5,6 +5,21 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.input.KeyboardType
+import com.offlinelabs.nutcracker.ui.components.form.NumberEditDialog
+import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
+import com.offlinelabs.nutcracker.ui.components.lists.LocalRowDragBlock
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +56,6 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -95,14 +109,51 @@ class ValueWheelReadout {
     var turnedValue: () -> Double? = { null }
 }
 
-/** "42" for whole values, otherwise one decimal ("42.5"). */
-fun formatWheelValue(value: Double): String =
-    if (value % 1.0 == 0.0) value.toLong().toString() else String.format(java.util.Locale.getDefault(), "%.1f", value)
+/** "42" for whole values, otherwise up to three decimals ("42.5", "41.25"). */
+fun formatWheelValue(value: Double): String = formatDecimal(value, maxFractionDigits = 3)
+
+/** How a [ValuePicker]'s value is typed (a long press on the box). */
+data class ValueEdit(
+    val kind: ValueInputKind,
+    /** What is edited, for the dialog's "Edit …" title. */
+    val title: String,
+    /** The field's label. */
+    val label: String,
+    val unit: String,
+    val maxDecimals: Int = 1
+)
+
+/** Told when a box's typing dialog opens and closes (see [rememberEditedRowKeeper]). */
+val LocalValueEditing = compositionLocalOf<(Boolean) -> Unit> { {} }
+
+/**
+ * Keeps the row of an open typing dialog composed across a rotation: the dialog belongs to its row,
+ * which a shorter screen may otherwise leave scrolled out. Provide the returned function's result
+ * for a row's key as [LocalValueEditing].
+ */
+@Composable
+fun rememberEditedRowKeeper(listState: LazyListState): (key: Any) -> (Boolean) -> Unit {
+    var editedIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        val index = editedIndex ?: return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > index }
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollToItem(index)
+    }
+    return remember(listState) {
+        { key ->
+            { editing ->
+                editedIndex = if (editing) listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index else null
+            }
+        }
+    }
+}
 
 /**
  * A number box that only shows the chosen value (so scrolling a list can't change it by
  * accident). Tapping it opens a wheel floating over it (springing open vertically, the row
  * doesn't move); the wheel closes itself shortly after it stops, or on a tap on it or outside.
+ * A long press opens a dialog to type the value instead ([edit]); saving it does what settling the
+ * wheel there does.
  *
  * @param unit shown under the value, or after it with [inlineUnit] (compact boxes).
  * @param onClose called when the wheel closes (e.g. to save the settled value once).
@@ -114,6 +165,7 @@ fun ValuePicker(
     onValueChange: (Double) -> Unit,
     unit: String?,
     contentDescription: String,
+    edit: ValueEdit,
     modifier: Modifier = Modifier,
     width: Dp = 56.dp,
     height: Dp = 44.dp,
@@ -121,12 +173,19 @@ fun ValuePicker(
     onClose: () -> Unit = {}
 ) {
     var open by remember { mutableStateOf(false) }
+    // The wheel's list, fixed while it is open and always holding the value it opened on
+    var openValues by remember { mutableStateOf(values) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var initialDraft by rememberSaveable { mutableStateOf("") }
+    val onEditing = LocalValueEditing.current
     val currentOnClose by rememberUpdatedState(onClose)
     val accent = FormDefaults.colors().accent
     // Assistive tech can't drag a wheel: Increase/Decrease actions and a slider-like range step the
     // value to its neighbour in [values] (S-045). The latest value/values are read when invoked.
     val currentValue by rememberUpdatedState(value)
-    val currentValues by rememberUpdatedState(values)
+    val listWithValue = remember(values, value) { withWheelValue(values, value) }
+    val currentValues by rememberUpdatedState(listWithValue)
     val currentOnChange by rememberUpdatedState(onValueChange)
     val readout = remember { ValueWheelReadout() }
     // The value shown is reported before onClose: a wheel still moving hasn't reported it yet
@@ -147,20 +206,59 @@ fun ValuePicker(
             currentOnClose()
         }
     }
+    val openWheel = {
+        openValues = withWheelValue(values, value)
+        open = true
+    }
+    val typeLabel = stringResource(R.string.type_value_action)
+    val startTyping = {
+        if (!open) {
+            draft = formatWheelValue(currentValue)
+            initialDraft = draft
+            editing = true
+            onEditing(true)
+        }
+    }
+    val stopTyping = {
+        editing = false
+        onEditing(false)
+    }
+    val blockRowDrag by rememberUpdatedState(LocalRowDragBlock.current)
+    DisposableEffect(Unit) { onDispose { blockRowDrag(false) } }
+    val shape = RoundedCornerShape(10.dp)
     // The box keeps its look; the layout leaves room for a 48 dp touch target around it (S-046)
     Box(modifier = modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
         Surface(
-            onClick = { open = true },
-            shape = RoundedCornerShape(10.dp),
+            shape = shape,
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
             border = BorderStroke(1.dp, if (open) accent else MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .size(width = width, height = height)
+                .clip(shape)
+                // A press here is the box's: the row around it must not start a long-press drag
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        blockRowDrag(true)
+                        try {
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                            } while (event.changes.any { it.pressed })
+                        } finally {
+                            blockRowDrag(false)
+                        }
+                    }
+                }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = openLabel,
+                    onLongClickLabel = typeLabel,
+                    onLongClick = startTyping,
+                    onClick = openWheel
+                )
                 .semantics {
                     this.contentDescription = contentDescription
                     stateDescription = valueText
-                    role = Role.Button
-                    onClick(label = openLabel) { open = true; true }
                     val list = currentValues
                     if (list.size > 1) {
                         progressBarRangeInfo = ProgressBarRangeInfo(
@@ -169,11 +267,12 @@ fun ValuePicker(
                             steps = (list.size - 2).coerceAtLeast(0)
                         )
                         setProgress { target -> nearestValue(list, target.toDouble())?.let(setTo); true }
-                        customActions = listOf(
-                            CustomAccessibilityAction(increaseLabel) { adjacentValue(list, currentValue, 1)?.let(setTo); true },
-                            CustomAccessibilityAction(decreaseLabel) { adjacentValue(list, currentValue, -1)?.let(setTo); true }
-                        )
                     }
+                    customActions = listOfNotNull(
+                        CustomAccessibilityAction(typeLabel) { startTyping(); true },
+                        if (list.size > 1) CustomAccessibilityAction(increaseLabel) { adjacentValue(list, currentValue, 1)?.let(setTo); true } else null,
+                        if (list.size > 1) CustomAccessibilityAction(decreaseLabel) { adjacentValue(list, currentValue, -1)?.let(setTo); true } else null
+                    )
                 }
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -229,7 +328,7 @@ fun ValuePicker(
                         .clickable(interactionSource = null, indication = null) { close() }
                 ) {
                     ValueWheel(
-                        values = values,
+                        values = openValues,
                         value = value,
                         // After closing, a late report must not differ from what was saved
                         onValueChange = { if (open) currentOnChange(it) },
@@ -247,6 +346,32 @@ fun ValuePicker(
                     )
                 }
             }
+        }
+        if (editing) {
+            val error = validateValueInput(edit.kind, draft, edit.maxDecimals)
+            NumberEditDialog(
+                title = edit.title,
+                label = edit.label,
+                unit = edit.unit,
+                value = draft,
+                onValueChange = { draft = it },
+                error = error,
+                keyboardType = if (edit.kind == ValueInputKind.WEIGHT || edit.kind == ValueInputKind.AMOUNT) {
+                    KeyboardType.Decimal
+                } else {
+                    KeyboardType.Number
+                },
+                onConfirm = {
+                    parseValueInput(edit.kind, draft, edit.maxDecimals)?.let { typed ->
+                        stopTyping()
+                        // The text as it was filled in changes nothing, even if it shows fewer decimals
+                        if (draft != formatWheelValue(currentValue)) setTo(typed)
+                    }
+                },
+                onDismiss = stopTyping,
+                focusOnOpen = true,
+                selectAll = draft == initialDraft
+            )
         }
     }
 }

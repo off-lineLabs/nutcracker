@@ -316,7 +316,7 @@
     <string name="analytics_month">Mês</string>
     
     <!-- Additional hardcoded strings found in UI components -->
-    <string name="serving_multiplier_format">%1$.1fx</string>
+    <string name="serving_multiplier_format">%1$sx</string>
     <string name="slide_to_change">Deslize para mudar</string>
     <string name="time_separator">:</string>
     <string name="language_change_message">Idioma alterado. O app será reiniciado para aplicar o novo idioma.</string>
@@ -1103,4 +1103,11 @@
     <string name="workout_exercise_rest_hint">Descanso do exercício</string>
     <string name="workout_own_rest_dialog_hint">Este é o descanso próprio do exercício. Altera apenas este descanso, não a configuração de tempo de descanso.</string>
     <string name="workout_setting_rest_own_hint">O exercício atual tem seu próprio descanso</string>
+    <string name="type_value_action">Digitar um valor</string>
+    <string name="value_edit_amount">quantidade de %1$s</string>
+    <string name="value_edit_weight">peso de %1$s</string>
+    <string name="value_edit_reps">repetições de %1$s</string>
+    <string name="value_edit_minutes">minutos de %1$s</string>
+    <string name="value_edit_set_weight">peso de %1$s, série %2$d</string>
+    <string name="value_edit_set_reps">repetições de %1$s, série %2$d</string>
 </resources>

@@ -22,8 +22,8 @@ class FoodAmountLogicTest {
     @Test fun loggedAmount_isTotalInUnit() = assertEquals(400.0, loggedAmount(2.0, meal()), 0.0)
 
     @Test fun loggedAmount_roundsLikeTheWheel() {
-        assertEquals(33.0, loggedAmount(1.0 / 3, meal(100.0, ServingSizeUnit.GRAMS)), 0.0)
-        assertEquals(0.3, loggedAmount(1.0 / 3, meal(1.0, ServingSizeUnit.LITERS)), 1e-9)
+        assertEquals(33.3, loggedAmount(1.0 / 3, meal(100.0, ServingSizeUnit.GRAMS)), 0.0)
+        assertEquals(0.333, loggedAmount(1.0 / 3, meal(1.0, ServingSizeUnit.LITERS)), 1e-9)
     }
 
     @Test fun loggedAmount_isAWheelValue() {
@@ -35,22 +35,22 @@ class FoodAmountLogicTest {
         assertTrue(portionWheelValues(pieces, ServingSizeUnit.PIECES).any { kotlin.math.abs(it - pieces) < 1e-9 })
     }
 
-    @Test fun loggedAmount_neverZero() = assertEquals(10.0, loggedAmount(0.001, meal()), 0.0)
+    @Test fun loggedAmount_neverZero() = assertEquals(10.0, loggedAmount(0.0001, meal()), 0.0)
 
     @Test fun logMultiplier_isAmountOverServing() = assertEquals(2.0, amountToLogMultiplier(400.0, meal()), 1e-9)
 
-    @Test fun logMultiplier_clampedToMinimum() =
-        assertEquals(MIN_SERVING_MULTIPLIER, amountToLogMultiplier(5.0, meal(1000.0)), 1e-9)
+    @Test fun logMultiplier_keepsSmallAmounts() =
+        assertEquals(0.005, amountToLogMultiplier(5.0, meal(1000.0)), 1e-9)
 
     @Test fun update_200To400() = assertEquals(2.0, logUpdateMultiplier(400.0, ci(1, 1.0), meal())!!, 1e-9)
 
     @Test fun update_unchangedWheelIsNull() {
-        // 33.3 g shown as 33: an untouched wheel must not round the log
-        assertNull(logUpdateMultiplier(33.0, ci(1, 1.0 / 3), meal(100.0, ServingSizeUnit.GRAMS)))
+        // 33.33 g shown as 33.3: an untouched wheel must not round the log
+        assertNull(logUpdateMultiplier(33.3, ci(1, 1.0 / 3), meal(100.0, ServingSizeUnit.GRAMS)))
     }
 
-    @Test fun update_clampedToMinimum() =
-        assertEquals(MIN_SERVING_MULTIPLIER, logUpdateMultiplier(5.0, ci(1, 1.0), meal(1000.0))!!, 1e-9)
+    @Test fun update_keepsSmallAmounts() =
+        assertEquals(0.005, logUpdateMultiplier(5.0, ci(1, 1.0), meal(1000.0))!!, 1e-9)
 
     @Test fun logTime_isHourAndMinute() = assertEquals("15:40", logTime(ci(1, 1.0, time = "2026-01-01 15:40:12")))
 

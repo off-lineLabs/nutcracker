@@ -393,7 +393,7 @@
     <string name="analytics_month">Month</string>
     
     <!-- Additional hardcoded strings found in UI components -->
-    <string name="serving_multiplier_format">%1$.1fx</string>
+    <string name="serving_multiplier_format">%1$sx</string>
     <string name="slide_to_change">Slide to change</string>
     <string name="time_separator">:</string>
     <string name="language_change_message">Language changed. The app will restart to apply the new language.</string>
@@ -1174,4 +1174,11 @@
     <string name="workout_exercise_rest_hint">Exercise rest</string>
     <string name="workout_own_rest_dialog_hint">This is the exercise\'s own rest. It changes only this rest, not the rest time setting.</string>
     <string name="workout_setting_rest_own_hint">The current exercise has its own rest time</string>
+    <string name="type_value_action">Type a value</string>
+    <string name="value_edit_amount">%1$s amount</string>
+    <string name="value_edit_weight">%1$s weight</string>
+    <string name="value_edit_reps">%1$s reps</string>
+    <string name="value_edit_minutes">%1$s minutes</string>
+    <string name="value_edit_set_weight">%1$s, set %2$d weight</string>
+    <string name="value_edit_set_reps">%1$s, set %2$d reps</string>
 </resources>

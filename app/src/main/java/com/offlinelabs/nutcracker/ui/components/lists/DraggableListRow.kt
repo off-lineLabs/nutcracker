@@ -48,6 +48,12 @@ import sh.calvin.reorderable.ReorderableLazyListState
  */
 val LocalReorderActions = compositionLocalOf<List<CustomAccessibilityAction>> { emptyList() }
 
+/**
+ * Lets a control inside a [DraggableListRow] that has its own long press (a value box) switch the
+ * row's long-press drag off while it is pressed: pass true on the press and false on release.
+ */
+val LocalRowDragBlock = compositionLocalOf<(Boolean) -> Unit> { {} }
+
 /** The row's move callbacks (null = can't move that way), for the handle's tap menu (S-069). */
 class ReorderMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
 
@@ -131,6 +137,8 @@ fun LazyItemScope.DraggableListRow(
         } else {
             emptyList()
         }
+        var dragBlocked by remember { mutableStateOf(false) }
+        val blockDrag = remember { { blocked: Boolean -> dragBlocked = blocked } }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,6 +147,7 @@ fun LazyItemScope.DraggableListRow(
                 .then(
                     if (enabled) {
                         Modifier.longPressDraggableHandle(
+                            enabled = !dragBlocked,
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDragStopped = { currentOnDragStopped() }
                         )
@@ -151,6 +160,7 @@ fun LazyItemScope.DraggableListRow(
             Box(modifier = Modifier.weight(1f)) {
                 CompositionLocalProvider(
                     LocalReorderActions provides moveActions,
+                    LocalRowDragBlock provides blockDrag,
                     LocalReorderMoves provides ReorderMoves(if (enabled) onMoveUp else null, if (enabled) onMoveDown else null)
                 ) { content(handleModifier) }
             }

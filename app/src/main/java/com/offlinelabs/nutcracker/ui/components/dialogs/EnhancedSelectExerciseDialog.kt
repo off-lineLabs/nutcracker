@@ -31,7 +31,11 @@ import com.offlinelabs.nutcracker.ui.theme.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.offlinelabs.nutcracker.ui.components.LocalValueEditing
+import com.offlinelabs.nutcracker.ui.components.ValueEdit
+import com.offlinelabs.nutcracker.ui.components.ValueInputKind
 import com.offlinelabs.nutcracker.ui.components.ValuePicker
+import com.offlinelabs.nutcracker.ui.components.rememberEditedRowKeeper
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -210,11 +214,12 @@ private fun MainExerciseSelectionContent(
     val wheelValues = remember { mutableStateMapOf<Long, Double>() }
     val repsValues = remember { mutableStateMapOf<Long, Int>() }
     // Set lists: one open at a time; per exercise, the sets changed on their own and the added ones
-    var expandedRowKey by remember { mutableStateOf<String?>(null) }
+    var expandedRowKey by rememberSaveable { mutableStateOf<String?>(null) }
     val weightChanges = remember { mutableStateMapOf<Long, Map<Int, Double>>() }
     val repsChanges = remember { mutableStateMapOf<Long, Map<Int, Int>>() }
     val addedSets = remember { mutableStateMapOf<Long, Int>() }
     val lazyListState = rememberLazyListState()
+    val editedRow = rememberEditedRowKeeper(lazyListState)
     // A drag auto-scrolls from below a stuck group heading
     val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
     val reorderableState = rememberReorderableLazyListState(
@@ -313,7 +318,7 @@ private fun MainExerciseSelectionContent(
                         } else null,
                         // The handle lives in the swipe panel instead of beside the card
                         showHandle = false
-                    ) { handleModifier ->
+                    ) { handleModifier -> CompositionLocalProvider(LocalValueEditing provides editedRow(rowKey)) {
                         // A routine group counts only the check-ins made under it
                         val routineId = group.routineId
                         // The row may show its alternative instead (flipped by the user, or a stand-in already done)
@@ -423,7 +428,7 @@ private fun MainExerciseSelectionContent(
                                 )
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -498,6 +503,12 @@ private fun SetList(
                         unit = kg,
                         inlineUnit = true,
                         contentDescription = stringResource(R.string.quick_wheel_description, exerciseName, formatWheelValue(set.weight), kg),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.WEIGHT,
+                            title = stringResource(R.string.value_edit_set_weight, exerciseName, i + 1),
+                            label = stringResource(R.string.exercise_weight_label),
+                            unit = kg
+                        ),
                         width = 72.dp,
                         height = 36.dp
                     )
@@ -509,6 +520,12 @@ private fun SetList(
                         unit = null,
                         inlineUnit = true,
                         contentDescription = stringResource(R.string.quick_wheel_description, exerciseName, set.reps.toString(), repsUnit),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.REPS,
+                            title = stringResource(R.string.value_edit_set_reps, exerciseName, i + 1),
+                            label = stringResource(R.string.reps),
+                            unit = repsUnit
+                        ),
                         width = 44.dp,
                         height = 36.dp
                     )
@@ -792,6 +809,29 @@ private fun ExerciseRow(
                     onValueChange = onWheelChange,
                     unit = unit,
                     contentDescription = stringResource(R.string.quick_wheel_description, exercise.name, formatWheelValue(wheelValue), unit),
+                    edit = ValueEdit(
+                        kind = when (type) {
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> ValueInputKind.WEIGHT
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> ValueInputKind.MINUTES
+                            com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> ValueInputKind.REPS
+                        },
+                        title = stringResource(
+                            when (type) {
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> R.string.value_edit_weight
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> R.string.value_edit_minutes
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> R.string.value_edit_reps
+                            },
+                            exercise.name
+                        ),
+                        label = stringResource(
+                            when (type) {
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.STRENGTH -> R.string.exercise_weight_label
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.CARDIO -> R.string.minutes
+                                com.offlinelabs.nutcracker.data.model.ExerciseType.BODYWEIGHT -> R.string.reps
+                            }
+                        ),
+                        unit = unit
+                    ),
                     width = 56.dp
                 )
                 if (isStrength) {
@@ -801,6 +841,12 @@ private fun ExerciseRow(
                         onValueChange = { onRepsChange(it.toInt()) },
                         unit = repsUnit,
                         contentDescription = stringResource(R.string.quick_wheel_description, exercise.name, repsValue.toString(), repsUnit),
+                        edit = ValueEdit(
+                            kind = ValueInputKind.REPS,
+                            title = stringResource(R.string.value_edit_reps, exercise.name),
+                            label = stringResource(R.string.reps),
+                            unit = repsUnit
+                        ),
                         width = 48.dp
                     )
                 }

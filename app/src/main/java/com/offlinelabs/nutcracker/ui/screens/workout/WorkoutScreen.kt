@@ -161,7 +161,7 @@ import com.offlinelabs.nutcracker.ui.components.exercise.InstructionsCard
 import com.offlinelabs.nutcracker.ui.components.form.FormDefaults
 import com.offlinelabs.nutcracker.ui.components.form.FormDialog
 import com.offlinelabs.nutcracker.ui.components.form.FormDialogActions
-import com.offlinelabs.nutcracker.ui.components.form.NumericInputRow
+import com.offlinelabs.nutcracker.ui.components.form.NumberEditDialog
 import com.offlinelabs.nutcracker.ui.components.form.formatDecimal
 import com.offlinelabs.nutcracker.ui.components.workout.NextUp
 import com.offlinelabs.nutcracker.ui.components.workout.PhaseCue
@@ -697,29 +697,17 @@ fun WorkoutContent(
             else parseWholeNumber(draft, allowZero = !isMinutes)?.let { apply(it, null) }
             editTarget = EDIT_NONE
         }
-        FormDialog(
-            title = stringResource(R.string.workout_edit_value, label),
-            onDismissRequest = { editTarget = EDIT_NONE },
-            actions = {
-                FormDialogActions(
-                    confirmText = stringResource(R.string.save),
-                    onConfirm = confirm,
-                    onDismiss = { editTarget = EDIT_NONE },
-                    confirmEnabled = error == null
-                )
-            }
-        ) {
-            NumericInputRow(
-                label = label,
-                value = draft,
-                onValueChange = { draft = it },
-                unit = unit,
-                errorText = error?.let { stringResource(it.messageRes) },
-                imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { if (error == null) confirm() }),
-                keyboardType = if (isWeight) KeyboardType.Decimal else KeyboardType.Number
-            )
-        }
+        NumberEditDialog(
+            title = label,
+            label = label,
+            unit = unit,
+            value = draft,
+            onValueChange = { draft = it },
+            error = error,
+            keyboardType = if (isWeight) KeyboardType.Decimal else KeyboardType.Number,
+            onConfirm = confirm,
+            onDismiss = { editTarget = EDIT_NONE }
+        )
     }
     // The set went away (workout complete) while the dialog was open
     LaunchedEffect(item == null, state.lastDoneSet == null) {

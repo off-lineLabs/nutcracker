@@ -567,7 +567,7 @@ private fun MealCheckInBody(
 
             // Current value display
             Text(
-                text = stringResource(R.string.serving_multiplier_format, servingSize),
+                text = stringResource(R.string.serving_multiplier_format, servingMultiplierText(servingSize)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.content,
                 modifier = Modifier.fillMaxWidth(),
