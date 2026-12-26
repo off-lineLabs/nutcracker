@@ -1272,7 +1272,9 @@ private fun ValueStepper(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
-                color = accent.contentSecondary
+                color = accent.contentSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FilledIconButton(onClick = onMinus, modifier = Modifier.size(buttonSize), colors = buttonColors) {

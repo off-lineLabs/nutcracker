@@ -10,7 +10,6 @@
     <string name="just_check_in">Apenas registrar</string>
     <string name="amount">Quantidade</string>
     <string name="app_name">NutCracker</string>
-    <string name="app_version">Versão do app</string>
     <string name="bodyweight">Peso corporal</string>
     <string name="calories">Kcal</string>
     <string name="calories_burned">Calorias queimadas</string>
@@ -141,7 +140,7 @@
     <string name="kcal_per_set">Kcal por série</string>
     <string name="kg_unit">kg</string>
     <string name="language">Idioma</string>
-    <string name="legal_information">Informações legais</string>
+    <string name="information">Informações</string>
     <string name="license_info">GNU GPL v3</string>
     <string name="light_theme">Tema claro</string>
     <string name="max_weight_recorded">Peso máximo: %1$.1f kg</string>
@@ -1067,8 +1066,8 @@
     <string name="tutorial_offline_mode_description">Os recursos online (busca no banco de alimentos, código de barras, imagens de exercícios melhores) precisam de internet. Você pode mudar isso em Configurações quando quiser.</string>
     <string name="tutorial_offline_mode_connected">Ficar conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente offline</string>
-    <string name="settings_cloud_backup_title">Backup do Android</string>
-    <string name="settings_cloud_backup_switch">Backup do Android (conta Google)</string>
+    <string name="settings_cloud_backup_title">Salvar na conta Google</string>
+    <string name="settings_cloud_backup_switch">Backup do Android</string>
     <string name="settings_cloud_backup_explanation">Desativado por padrão. Quando ativado, o Android copia periodicamente o banco de dados do seu diário alimentar e as configurações para o backup da sua conta Google, e também para um celular novo durante uma transferência entre aparelhos (cabo ou Wi-Fi). Fotos, arquivos de backup exportados e registros do app nunca são incluídos. Quando desativado, o Android não faz backup nem transfere nada deste app. Para guardar suas fotos, use Exportar banco de dados.</string>
     <string name="tutorial_cloud_backup_title">Aliás, fazer backup no Google?</string>
     <string name="tutorial_cloud_backup_description">O Android pode copiar seu diário alimentar para a sua conta Google. As fotos nunca são incluídas. De qualquer forma, você pode exportar todos os seus dados quando quiser em Configurações › Banco de dados, e mudar esta escolha lá também.</string>

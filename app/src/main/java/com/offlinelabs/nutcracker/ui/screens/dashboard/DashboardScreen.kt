@@ -12,6 +12,11 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import com.offlinelabs.nutcracker.ui.components.lists.LocalPageGradient
+import com.offlinelabs.nutcracker.ui.components.lists.PageGradient
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -174,23 +179,31 @@ private fun DashboardState.DashboardScaffold(
         floatingActionButtonPosition = if (controlsFirst) FabPosition.End else FabPosition.Start,
         containerColor = Color.Transparent
     ) { scaffoldPaddingValues ->
+        // The lists' sticky headings repaint the part of this gradient behind them
+        val pageGradient = remember { PageGradient() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned {
+                    pageGradient.top = it.positionInWindow().y
+                    pageGradient.height = it.size.height.toFloat()
+                }
                 .background(brush = Brush.verticalGradient(colors = listOf(gradientStartColor, gradientEndColor)))
                 .padding(scaffoldPaddingValues)
         ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = !tutorialState.isActive
-            ) { page ->
-                when (page) {
-                    // The lists sit directly on the page, using the full width
-                    DASHBOARD_PAGE_FOOD -> FoodTab()
-                    DASHBOARD_PAGE_EXERCISE -> ExerciseTab()
-                    // Home sits on the page too: grouped by spacing and section headers (S-037)
-                    else -> HomeTab()
+            CompositionLocalProvider(LocalPageGradient provides pageGradient) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = !tutorialState.isActive
+                ) { page ->
+                    when (page) {
+                        // The lists sit directly on the page, using the full width
+                        DASHBOARD_PAGE_FOOD -> FoodTab()
+                        DASHBOARD_PAGE_EXERCISE -> ExerciseTab()
+                        // Home sits on the page too: grouped by spacing and section headers (S-037)
+                        else -> HomeTab()
+                    }
                 }
             }
         }

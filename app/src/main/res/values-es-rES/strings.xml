@@ -13,7 +13,6 @@
     <string name="all">Todo</string>
     <string name="amount">Cantidad</string>
     <string name="app_name">NutCracker</string>
-    <string name="app_version">Versión de la app</string>
     <string name="bodyweight">Peso corporal</string>
     <string name="calories">Kcal</string>
     <string name="calories_burned">Calorías quemadas</string>
@@ -144,7 +143,7 @@
     <string name="kcal_per_set">Kcal por serie</string>
     <string name="kg_unit">kg</string>
     <string name="language">Idioma</string>
-    <string name="legal_information">Información legal</string>
+    <string name="information">Información</string>
     <string name="license_info">GNU GPL v3</string>
     <string name="light_theme">Tema claro</string>
     <string name="max_weight_recorded">Peso máximo: %1$.1f kg</string>
@@ -1067,8 +1066,8 @@
     <string name="tutorial_offline_mode_description">Las funciones en línea (búsqueda en la base de alimentos, códigos de barras, mejores imágenes de ejercicios) necesitan internet. Puedes cambiarlo en Ajustes cuando quieras.</string>
     <string name="tutorial_offline_mode_connected">Seguir conectado</string>
     <string name="tutorial_offline_mode_offline">Totalmente sin conexión</string>
-    <string name="settings_cloud_backup_title">Copia de seguridad de Android</string>
-    <string name="settings_cloud_backup_switch">Copia de seguridad de Android (cuenta de Google)</string>
+    <string name="settings_cloud_backup_title">Guardar en la cuenta de Google</string>
+    <string name="settings_cloud_backup_switch">Copia de seguridad de Android</string>
     <string name="settings_cloud_backup_explanation">Desactivada por defecto. Si la activas, Android copia periódicamente la base de datos de tu diario de comidas y los ajustes a la copia de seguridad de tu cuenta de Google, y también a un teléfono nuevo durante una transferencia entre dispositivos (cable o Wi-Fi). Las fotos, los archivos de copia exportados y los registros de la app nunca se incluyen. Si está desactivada, Android no copia ni transfiere nada de esta app. Para conservar tus fotos, usa Exportar base de datos.</string>
     <string name="tutorial_cloud_backup_title">Por cierto, ¿copia de seguridad en Google?</string>
     <string name="tutorial_cloud_backup_description">Android puede copiar tu diario de comidas a tu cuenta de Google. Las fotos nunca se incluyen. En cualquier caso, puedes exportar todos tus datos cuando quieras en Configuración › Base de datos, y cambiar esta elección allí también.</string>

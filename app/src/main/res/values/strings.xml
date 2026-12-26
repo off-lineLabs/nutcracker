@@ -297,9 +297,8 @@
 
     <!-- Unit names -->
 
-    <string name="app_version">App version</string>
     <string name="version_info">Version %1$s (%2$d)</string>
-    <string name="legal_information">Legal information</string>
+    <string name="information">Information</string>
     <string name="publisher_brand">OFFLINE LABS</string>
     <string name="license_info">GNU GPL v3</string>
     <string name="terms_of_use">Terms of use</string>
@@ -1138,8 +1137,8 @@
     <string name="tutorial_offline_mode_description">Online features (food database search, barcode lookups, better exercise pictures) need the internet. You can change this in Settings any time.</string>
     <string name="tutorial_offline_mode_connected">Stay connected</string>
     <string name="tutorial_offline_mode_offline">Fully offline</string>
-    <string name="settings_cloud_backup_title">Android backup</string>
-    <string name="settings_cloud_backup_switch">Android backup (Google account)</string>
+    <string name="settings_cloud_backup_title">Save to Google account</string>
+    <string name="settings_cloud_backup_switch">Android backup</string>
     <string name="settings_cloud_backup_explanation">Off by default. When on, Android periodically copies your food log database and settings to your Google account backup, and also to a new phone during a device-to-device transfer (cable or Wi-Fi). Photos, exported backup files and app logs are never included. When off, Android backs up and transfers nothing from this app. To keep your photos, use Export database.</string>
     <string name="tutorial_cloud_backup_title">By the way, back up to Google?</string>
     <string name="tutorial_cloud_backup_description">Android can copy your food log to your Google account. Photos are never included. Either way, you can export all your data yourself any time in Settings › Database, and change this choice there too.</string>

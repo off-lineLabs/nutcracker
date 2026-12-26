@@ -65,7 +65,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
-import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeaderHeight
 import com.offlinelabs.nutcracker.ui.components.lists.QuickCheckRow
 import com.offlinelabs.nutcracker.ui.components.lists.QuickTouchSize
 import com.offlinelabs.nutcracker.ui.components.lists.SwipeAction
@@ -180,7 +181,12 @@ fun MealPickerContent(
 
     val reorder = rememberGroupedReorderState(groups, prefix = "meal") { it.id }
     val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    // A drag auto-scrolls from below a stuck group heading
+    val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
+    val reorderableState = rememberReorderableLazyListState(
+        lazyListState,
+        scrollThresholdPadding = PaddingValues(top = stuckHeight)
+    ) { from, to ->
         reorder.move(from.key, to.key)
     }
     // Only one row's swipe panel is open at a time, and one row's log list
@@ -303,9 +309,7 @@ fun MealPickerContent(
             }
             reorder.groups.forEach { group ->
                 group.title?.let { title ->
-                    item(key = "meal_header_${group.key}") {
-                        ListGroupHeader(groupTitleText(title), Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp))
-                    }
+                    stickyGroupHeader("meal_header_${group.key}") { groupTitleText(title) }
                 }
                 val draggable = canReorder(group)
                 // A meal type group counts the check-ins made under it (see groupDayLogs)
@@ -332,12 +336,7 @@ fun MealPickerContent(
                 }
             }
             if (showHidden && hiddenMeals.isNotEmpty()) {
-                item(key = "hidden_header") {
-                    ListGroupHeader(
-                        stringResource(R.string.group_hidden),
-                        Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp)
-                    )
-                }
+                stickyGroupHeader("hidden_header") { stringResource(R.string.group_hidden) }
                 items(hiddenMeals, key = { "hidden_${it.id}" }) { meal ->
                     mealEntry(meal, null, "hidden_${meal.id}", false, Modifier) { onRestoreMeal(meal) }
                 }

@@ -50,7 +50,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.offlinelabs.nutcracker.data.ListGroup
 import com.offlinelabs.nutcracker.ui.components.lists.DraggableListRow
 import com.offlinelabs.nutcracker.ui.components.lists.GroupedReorderState
-import com.offlinelabs.nutcracker.ui.components.lists.ListGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeader
+import com.offlinelabs.nutcracker.ui.components.lists.stickyGroupHeaderHeight
 import com.offlinelabs.nutcracker.ui.components.lists.groupTitleText
 import com.offlinelabs.nutcracker.ui.components.lists.rememberGroupedReorderState
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -214,7 +215,12 @@ private fun MainExerciseSelectionContent(
     val repsChanges = remember { mutableStateMapOf<Long, Map<Int, Int>>() }
     val addedSets = remember { mutableStateMapOf<Long, Int>() }
     val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+    // A drag auto-scrolls from below a stuck group heading
+    val stuckHeight = if (reorder.groups.any { it.title != null }) stickyGroupHeaderHeight() else 0.dp
+    val reorderableState = rememberReorderableLazyListState(
+        lazyListState,
+        scrollThresholdPadding = PaddingValues(top = stuckHeight)
+    ) { from, to ->
         reorder.move(from.key, to.key) // moves across groups are ignored
     }
 
@@ -278,9 +284,7 @@ private fun MainExerciseSelectionContent(
                 // An empty routine still shows (with a hint), so a newly created one is visible
                 if (group.items.isEmpty() && group.routineId == null) return@forEach
                 group.title?.let { title ->
-                    item(key = "exercise_header_${group.key}") {
-                        ListGroupHeader(groupTitleText(title), Modifier.listSidePadding().padding(top = 12.dp, bottom = 6.dp))
-                    }
+                    stickyGroupHeader("exercise_header_${group.key}") { groupTitleText(title) }
                 }
                 if (group.items.isEmpty()) {
                     item(key = "exercise_empty_${group.key}") {
